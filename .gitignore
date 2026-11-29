@@ -44,6 +44,7 @@ replay_pid*
 .kotlin/
 
 data/
+!front/src/data/
 db_data/
 mongodb_data/
 mongo_data/

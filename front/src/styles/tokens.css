@@ -1,26 +1,56 @@
-/* Figma "AX_UX_Guidline" 와이어프레임 변수 그대로 옮김 */
+/* Figma "AX_UX_Guidline" · 06 DESIGN SYSTEM / 10 HF / 11~16 UX 디자인 가이드 값 */
 :root {
+  /* 12 색 · 글과 구분선 */
   --ink: #22252d;
+  --body: #4a5362;
   --muted: #7b808c;
   --line: #e7e9ee;
+  /* 12 색 · 선택과 바탕 */
+  --blue: #445ad2;
+  --pale: #f1f3ff;
   --bg: #f7f8fa;
-  --ax-ux-paper: #ffffff;
-  --ax-ux-body: #4a5362;
+  --paper: #ffffff;
+  --cover-blue: #6eb3eb;
+  /* 12 색 · 완료와 주의 */
+  --success: #3d755a;
+  --warning: #86632d;
+  /* HF / Auth 오류 */
+  --error: #b42318;
+  --error-surface: #fff4f2;
+  /* HF 입력칸·테두리 버튼 */
+  --input-border: #8b93a1;
+  --outline-border: #7b808c;
 
+  /* 기존 이름 호환 */
+  --ax-ux-paper: var(--paper);
+  --ax-ux-body: var(--body);
+
+  /* 13 여백 */
   --space-4: 4px;
   --space-8: 8px;
+  --space-12: 12px;
   --space-16: 16px;
   --space-24: 24px;
   --space-32: 32px;
   --space-48: 48px;
+  --space-64: 64px;
 
+  /* 13 모서리 · 14 버튼 */
+  --radius-6: 6px;
   --radius-8: 8px;
   --radius-16: 16px;
 
+  /* 13 화면 배치 */
   --rail-width: 64px;
   --sidebar-width: 240px;
   --content-width: 1280px;
-  --button-small: 40px;
+  --ai-panel-width: 400px;
+  --nav-item-height: 44px;
+
+  /* 14 버튼 높이: 표 안 32 · 데스크톱 기본 36 · 터치 44 */
+  --button-32: 32px;
+  --button-36: 36px;
+  --button-44: 44px;
 
   --font-heading: 'Pretendard', 'Noto Sans KR', sans-serif;
   --font-body: 'Noto Sans KR', 'Pretendard', sans-serif;
