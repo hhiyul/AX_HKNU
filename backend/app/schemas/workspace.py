@@ -145,10 +145,19 @@ class MessageOut(BaseModel):
     target_doc_id: str | None = None
     target_section_id: str | None = None
     request_id: str | None = None
+    # Restored terminal status, including runs with no assistant message.
+    run_outcome: dict[str, Any] | None = None
     # 항목별 AI 후보 {doc_id, section_id, base_revision, base_draft_revision, text, references}
     candidate: dict[str, Any] | None = None
     # 할 일 후보 [{proposal_id, title, suggested_date, note, task_id, task_status}]. 등록했으면 task_id가 있다
     proposals: list[dict[str, Any]] | None = None
+    # 채팅에서 AI가 사용자 요청대로 실제 등록한 일정 [{id, title, date}]
+    registered_tasks: list[dict[str, Any]] = []
+    source_keys: list[str] = []
+    source_manifest: list[dict[str, Any]] = []
+    assist_action: str | None = None
+    checked_revision: int | None = None
+    continuation_of: str | None = None
     # 이 답변에서 저장한 정리 내용과 산출물. 저장하지 않았으면 null.
     record_key: str | None = None
     doc_key: str | None = None

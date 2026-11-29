@@ -241,6 +241,9 @@ COLLECTIONS = {
             "source_doc_id": ["objectId"],
             "source_section_id": ["string"],
             "source_proposal_id": ["objectId"],
+            # 채팅에서 AI가 사용자 요청으로 등록한 일정: 실행 id와 실행 안 중복 방지 키
+            "source_run_id": ["string"],
+            "source_command_key": ["string"],
             "deleted_at": ["date"],
         },
     ),
@@ -288,7 +291,18 @@ COLLECTIONS = {
 
 UNIQUE = {"unique": True}
 
+COLLECTIONS.update({
+    "products": build_schema({**OWNED, **TIMESTAMPS, "revision": "int", "status": enum("draft", "registered"), "name": "string", "options": "array"},
+                             {"deleted_at": ["date"], "quantity_initialized_at": ["date"]}),
+    "contacts": build_schema({"user_id": "objectId", **TIMESTAMPS, "revision": "int", "name": "string", "scope": enum("project", "brand")},
+                             {"project_id": ["objectId"], "brand_id": ["objectId"], "deleted_at": ["date"]}),
+    "task_registrations": build_schema({"user_id": "objectId", "project_id": "objectId", "created_at": "date", "results": "array"}, {}),
+})
+
 INDEXES = {
+    "products": [([("project_id", ASCENDING), ("updated_at", DESCENDING)], {})],
+    "contacts": [([("user_id", ASCENDING), ("project_id", ASCENDING), ("brand_id", ASCENDING)], {})],
+    "task_registrations": [([("project_id", ASCENDING)], {})],
     "users": [([("email", ASCENDING)], UNIQUE)],
     "brands": [([("user_id", ASCENDING), ("created_at", DESCENDING)], {})],
     "projects": [
@@ -310,6 +324,9 @@ INDEXES = {
         # 같은 AI 제안은 일정 하나만
         ([("user_id", ASCENDING), ("source_proposal_id", ASCENDING)],
          {"unique": True, "partialFilterExpression": {"source_proposal_id": {"$type": "objectId"}}}),
+        # 같은 실행에서 같은 제목·날짜는 일정 하나만
+        ([("user_id", ASCENDING), ("source_command_key", ASCENDING)],
+         {"unique": True, "partialFilterExpression": {"source_command_key": {"$type": "string"}}}),
     ],
     "ai_runs": [
         ([("project_id", ASCENDING), ("created_at", DESCENDING)], {}),
