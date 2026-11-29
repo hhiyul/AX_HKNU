@@ -5,7 +5,7 @@ import { PageHeading } from '../components/ui.jsx'
 export default function Placeholder({ section, title }) {
   return (
     <Shell section={section}>
-      <PageHeading title={title} subtitle="와이어프레임 반영 예정" />
+      <PageHeading title={title} subtitle="HF 화면 반영 예정" />
     </Shell>
   )
 }

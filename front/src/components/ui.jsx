@@ -1,9 +1,15 @@
-// 와이어프레임 공통 원본(WF / Controls, Wire / Start, AX UI) 대응 컴포넌트
+// HF 공통 원본(HF / Workspace, AX / Button, Wire / Start) 대응 컴포넌트
+import { useEffect } from 'react'
+import checkIcon from '../assets/icon-selected.svg'
+import closeIcon from '../assets/icon-close.svg'
 
-export function Button({ variant, href, children, ...rest }) {
-  const className = ['btn', variant && `btn--${variant}`].filter(Boolean).join(' ')
-  if (href) return <a className={className} href={`#${href}`} {...rest}>{children}</a>
-  return <button type="button" className={className} {...rest}>{children}</button>
+// AX / Button · 14 버튼과 입력칸
+// tone: 'blue'(가장 중요한 일) | 'ink'(차분한 주요 버튼) | 'soft'(곁에서 돕는 일) | 'ghost' | 기본은 테두리
+// size: 32(표 안) | 36(데스크톱 기본) | 44(터치)
+export function Button({ tone, size = 36, href, className, children, ...rest }) {
+  const cls = ['btn', tone && `btn--${tone}`, size !== 36 && `btn--${size}`, className].filter(Boolean).join(' ')
+  if (href) return <a className={cls} href={`#${href}`} {...rest}>{children}</a>
+  return <button type="button" className={cls} {...rest}>{children}</button>
 }
 
 export function Card({ muted, gap8, className, children }) {
@@ -21,14 +27,14 @@ export function InfoCard({ title, body }) {
   )
 }
 
-// WF / Product / Metric
+// HF / Workspace / metric
 export function MetricCard({ label, value, note }) {
   return (
-    <Card gap8>
+    <div className="metric">
       <p className="t-ui">{label}</p>
-      <p className="t-section">{value}</p>
+      <p className="t-page">{value}</p>
       <p className="t-ui">{note}</p>
-    </Card>
+    </div>
   )
 }
 
@@ -53,17 +59,17 @@ export function StatusCard({ title, state, body }) {
   )
 }
 
-// Wire / Start / Photo Placeholder
-export function PhotoPlaceholder({ label, meta = '대표 이미지', width = 208 }) {
+// HF / Workspace / photo
+export function Photo({ src, alt = '', label, meta = '대표 이미지', width = 208 }) {
   return (
     <div className="photo" style={{ width }}>
-      <div className="photo__image t-ui">{label}</div>
+      <div className="photo__image t-ui">{src ? <img src={src} alt={alt} /> : label}</div>
       <p className="t-ui">{meta}</p>
     </div>
   )
 }
 
-// Wire / Start / Textarea
+// HF / Workspace / textarea
 export function TextField({ label, placeholder, help, id, ...rest }) {
   return (
     <div className="field">
@@ -80,16 +86,130 @@ export function SuggestedAction({ title, body, action = '시작하기', href }) 
     <a className="suggested" href={href ? `#${href}` : undefined} role={href ? undefined : 'button'} tabIndex={0}>
       <p className="t-row-title">{title}</p>
       <p>{body}</p>
-      <p>{action}</p>
+      <p className="suggested__action">{action}</p>
     </a>
   )
 }
 
-export function PageHeading({ title, subtitle }) {
+export function PageHeading({ title, subtitle, actions }) {
   return (
     <header className="page-heading container">
-      <h1 className="t-page">{title}</h1>
-      {subtitle && <p className="t-control">{subtitle}</p>}
+      <div className="page-heading__row">
+        <h1 className="t-page">{title}</h1>
+        {actions && <div className="btn-row btn-row--tight">{actions}</div>}
+      </div>
+      {subtitle && <p className="t-control page-heading__sub">{subtitle}</p>}
     </header>
   )
+}
+
+// 작업 화면 기본 틀: 제목 · 스크롤 본문 · 아래 고정 버튼 줄
+export function Page({ title, subtitle, actions, footer, children }) {
+  return (
+    <>
+      <PageHeading title={title} subtitle={subtitle} actions={actions} />
+      <div className="viewport">
+        <div className="container stack-32">{children}</div>
+      </div>
+      {footer && <PinnedFooter {...footer} />}
+    </>
+  )
+}
+
+// Pinned footer / Sticky action bar
+export function PinnedFooter({ note, children }) {
+  return (
+    <div className="pinned-footer">
+      <div className="container pinned-footer__bar">
+        <p className="t-ui pinned-footer__note">{note}</p>
+        {children}
+      </div>
+    </div>
+  )
+}
+
+// 왼쪽 입력 848 · 오른쪽 도움 400
+export function FormLayout({ aside, children }) {
+  return (
+    <div className="form-layout">
+      <div className="form-layout__main">{children}</div>
+      {aside && <aside className="form-layout__aside">{aside}</aside>}
+    </div>
+  )
+}
+
+// HF / Workspace / field (한 줄 입력)
+export function Field({ label, help, id, multiline, className, ...rest }) {
+  const Tag = multiline ? 'textarea' : 'input'
+  return (
+    <div className={['field', className].filter(Boolean).join(' ')}>
+      <label className="t-control" htmlFor={id}>{label}</label>
+      <Tag id={id} className={multiline ? 'field__input' : 'field__input field__input--line'} {...rest} />
+      {help && <p className="t-ui">{help}</p>}
+    </div>
+  )
+}
+
+// HF / Workspace / Choice: 고르면 옅은 배경 + 체크
+export function Choice({ selected, onClick, children }) {
+  return (
+    <button type="button" className="choice" aria-pressed={!!selected} onClick={onClick}>
+      <span>{children}</span>
+      {selected && <img src={checkIcon} width="16" height="16" alt="" />}
+    </button>
+  )
+}
+
+// 여러 개를 고를 수 있는 Choice 묶음
+export function ChoiceGroup({ label, help, options, value, onChange, multiple = true }) {
+  const toggle = (o) => {
+    if (!multiple) return onChange([o])
+    onChange(value.includes(o) ? value.filter((v) => v !== o) : [...value, o])
+  }
+  return (
+    <div className="field" role="group" aria-label={label}>
+      <p className="t-control">{label}</p>
+      <div className="choice-row">
+        {options.map((o) => <Choice key={o} selected={value.includes(o)} onClick={() => toggle(o)}>{o}</Choice>)}
+      </div>
+      {help && <p className="t-ui c-body">{help}</p>}
+    </div>
+  )
+}
+
+export function Divider() {
+  return <div className="divider" />
+}
+
+// WF / Dialog / Surface + Header + Dim. size: small 640 · medium 960 · large 1120
+export function Dialog({ title, size = 'small', onClose, children, actions, labelledBy }) {
+  const titleId = labelledBy || `dialog-${title}`
+  useEffect(() => {
+    const onKey = (e) => e.key === 'Escape' && onClose?.()
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onClose])
+  return (
+    <div className="dialog-dim" onMouseDown={(e) => e.target === e.currentTarget && onClose?.()}>
+      <div className={`dialog dialog--${size}`} role="dialog" aria-modal="true" aria-labelledby={titleId}>
+        <div className="dialog__header">
+          <h2 id={titleId} className="t-section">{title}</h2>
+          <button type="button" className="icon-btn" aria-label="닫기" onClick={onClose} autoFocus>
+            <img src={closeIcon} width="24" height="24" alt="" />
+          </button>
+        </div>
+        {children}
+        {actions && <div className="dialog__actions">{actions}</div>}
+      </div>
+    </div>
+  )
+}
+
+// Toast: 먹색 바탕 · 흰 글자. 3초 뒤 사라진다.
+export function Toast({ message, onDone }) {
+  useEffect(() => {
+    const t = setTimeout(() => onDone?.(), 3000)
+    return () => clearTimeout(t)
+  }, [onDone])
+  return <div className="toast" role="status">{message}</div>
 }
