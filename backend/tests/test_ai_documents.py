@@ -67,7 +67,8 @@ async def test_document_mode_saves_doc_on_answer(db, setup):
     runtime, run_id = await run(db, setup, provider, "정리해 줘", mode="document")
     message = await last_answer(db)
     assert (message["doc"]["title"], message["doc"]["content"]) == ("칠보 팔찌 상품 기획서", body)
-    assert {"type": "plan", "id": "ck_01", "revision": 1} in message["doc"]["sources"]
+    # 상품기획은 제품이 맡는다. 예전 기획 항목(plan) 출처는 더 생기지 않는다.
+    assert not any(source["type"] == "plan" for source in message["doc"]["sources"])
     assert DOCUMENT_HINT in provider.calls[0]["input"][0]["content"]
     assert "route_document" not in tool_names(provider.calls[0])
     events = [(e["kind"], e["content"]) async for e in runtime.events.subscribe(str(run_id))]

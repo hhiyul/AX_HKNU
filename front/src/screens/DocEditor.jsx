@@ -1,143 +1,282 @@
-// 항목형 문서 편집(프로토타입 문서 편집 틀). 목차 → 현재 항목: 질문·가이드, 본문(임시 저장·저장·검토 완료), AI 도움, 할 일 제안.
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { docs, download, errorText } from '../api/index.js'
-import { go, paths, setLeaveGuard } from '../router.js'
-import { Progress, StateBadge, TEMPLATE_NAME } from '../components/ui.jsx'
-import DocAssist from './DocAssist.jsx'
-import TaskProposals from './TaskProposals.jsx'
+// 07~09 문서 항목 작성 — 백엔드 /projects/{id}/docs/{docId}/sections/*
+// 항목마다: 임시 입력(입력칸을 벗어나면 저장) → 항목 저장 → 직접 검토 완료.
+// 오른쪽 AI 도움: 초안·다듬기·확인 후보를 받아 비교한 뒤 임시 입력으로 반영한다(HF-DOC-13/15).
+import { useEffect, useRef, useState } from 'react'
+import Shell from '../components/Shell.jsx'
+import { Button, Choice, Dialog, LoadState, Toast } from '../components/ui.jsx'
+import {
+  applyCandidate, assistSection, discardDraft, getDoc, proposeTasks, reviewSection, saveDraft, saveSection, sectionMessages, TEMPLATE,
+} from '../api/docs.js'
+import { createTask, today } from '../api/tasks.js'
+import { AssistContextDialog, InspectionDialog } from '../components/DocHelpers.jsx'
+import { Proposals } from './Conversation.jsx'
+import { useLoad } from '../api/client.js'
+import { useRun } from '../api/chat.js'
+import { paths } from '../router.js'
+import { useWorkspace } from '../workspace.jsx'
 
-export default function DocEditor({ projectId, docId, sectionId }) {
-  const [doc, setDoc] = useState(null)
-  const [value, setValue] = useState('')
-  const [notice, setNotice] = useState(null)
-  const [preview, setPreview] = useState(null)
+const STATE = { UNWRITTEN: '미작성', WRITING: '작성 중 · 직접 검토 필요', REVIEWED: '검토 완료' }
+const ACTIONS = [['draft', '초안 만들기'], ['refine', '다듬기'], ['check', '빠진 내용 확인']]
+const conflictMsg = (err) => (err.code === 'REVISION_CONFLICT' ? '다른 곳에서 먼저 수정했어요. 새로고침 후 다시 시도해주세요.' : err.message)
 
-  const load = useCallback(() => docs.get(projectId, docId).then(setDoc).catch((err) => setNotice({ error: errorText(err) })),
-    [projectId, docId])
-  useEffect(() => { load() }, [load])
+// HF-DOC-15 기존 글과 수정안 비교
+function CompareDialog({ section, before, after, outdated, onClose, onApply }) {
+  return (
+    <Dialog title="기존 글과 수정안을 비교하세요." size="compare" onClose={onClose}
+      actions={<><Button onClick={onClose}>취소</Button><Button tone="blue" onClick={onApply}>{outdated ? '그래도 반영' : '확인하고 반영'}</Button></>}>
+      <p className="t-control">반영 대상 · {section.title}</p>
+      {outdated && <p className="t-ui auth-field__error">후보를 만든 뒤 글이 바뀌었어요. 반영하면 지금 임시 입력을 후보로 바꿔요.</p>}
+      <div className="compare">
+        <div className="compare__card">
+          <p className="t-row-title">기존 글</p>
+          <p className="t-control pre">{before || '아직 작성한 내용이 없어요.'}</p>
+        </div>
+        <div className="compare__card compare__card--ai">
+          <p className="t-row-title">AI 수정안</p>
+          <p className="t-control pre">{after}</p>
+        </div>
+      </div>
+      <p className="t-ui">반영 후 직접 수정·저장·검토할 수 있어요.</p>
+    </Dialog>
+  )
+}
 
-  const current = doc?.sections.find((s) => s.section_id === (sectionId || doc.last_section_id)) || doc?.sections[0]
-  const base = current ? (current.draft ?? current.text) : ''
-  useEffect(() => { setValue(base) }, [current?.section_id, base])
-  const dirty = Boolean(current) && value !== base
-  const replace = (section) => setDoc((now) => (now
-    ? { ...now, sections: now.sections.map((s) => (s.section_id === section.section_id ? section : s)) } : now))
+function SectionCard({ s, value, onChange, onBlur, onSave, onReview, onAi, onDiscard, busy, refEl }) {
+  const dirty = value !== s.text
+  return (
+    <section className="doc-section" id={s.section_id} ref={refEl}>
+      <h2 className="t-section">{s.title}{s.required ? '' : ' · 선택'}</h2>
+      <p className="t-control">{s.question}</p>
+      <div className="field">
+        <label className="visually-hidden" htmlFor={`sec-${s.section_id}`}>{s.title}</label>
+        <textarea id={`sec-${s.section_id}`} className="field__input" rows={8} maxLength={20000} value={value}
+          placeholder={s.guide || '내용을 입력하세요.'} onChange={(e) => onChange(e.target.value)} onBlur={onBlur} />
+        {s.guide && <p className="t-ui">{s.guide}</p>}
+      </div>
+      <div className="row">
+        <p className="t-ui" style={{ flex: 1 }}>
+          {dirty ? (s.has_draft || value ? '임시 입력 · 항목 저장 전' : '입력 전') : STATE[s.state]}
+        </p>
+        {s.has_draft && <Button disabled={busy} onClick={onDiscard}>임시 입력 지우기</Button>}
+        <Button tone="blue" disabled={busy || !dirty} onClick={onSave}>항목 저장</Button>
+        <Button disabled={busy || dirty || !s.text || s.state === 'REVIEWED'} onClick={onReview}>검토 완료</Button>
+        <Button tone="soft" onClick={onAi}>AI 도움</Button>
+      </div>
+    </section>
+  )
+}
 
-  // 다른 항목·다른 화면으로 갈 때 쓰던 글을 임시 저장한다. 저장에 실패하면 머물지 버릴지 묻는다.
-  // 가드는 한 번만 걸고, 그때그때의 글은 ref로 읽는다.
-  const latest = useRef(null)
-  useLayoutEffect(() => { latest.current = { dirty, value, current } })
-  useEffect(() => setLeaveGuard(async () => {
-    const { dirty: unsaved, value: text, current: section } = latest.current
-    if (!unsaved) return true
-    try {
-      replace(await docs.saveDraft(projectId, docId, section.section_id, text, section.draft_revision))
-      setNotice({ ok: `「${section.title}」에 쓰던 글을 임시 저장했어요.` })
-      return true
-    } catch {
-      return window.confirm('쓰던 글을 임시 저장하지 못했어요. 저장하지 않고 이동할까요?\n(취소를 누르면 이 화면에 남아요. 이동하면 쓰던 글은 사라져요.)')
-    }
-  }), [projectId, docId]) // eslint-disable-line react-hooks/exhaustive-deps
-  // 새로고침·창 닫기는 저장할 틈이 없으니 브라우저 확인 창을 띄운다.
+function Editor({ doc: initial, section }) {
+  const { project } = useWorkspace()
+  const [doc, setDoc] = useState(initial)
+  const sections = doc.sections
+  const [values, setValues] = useState(() => Object.fromEntries(sections.map((s) => [s.section_id, s.draft ?? s.text])))
+  const [active, setActive] = useState(sections.find((s) => s.section_id === section)?.section_id || sections[0].section_id)
+  const [busy, setBusy] = useState(false)
+  const [toast, setToast] = useState('')
+  const [ask, setAsk] = useState('')
+  const [history, setHistory] = useState([])
+  const [compare, setCompare] = useState(null)
+  const [dialog, setDialog] = useState(null) // 'inspect' | 'context'
+  const run = useRun(project.id)
+  const refs = useRef({})
+  const cur = sections.find((s) => s.section_id === active)
+
+  const putSection = (out) => setDoc((d) => ({ ...d, sections: d.sections.map((s) => (s.section_id === out.section_id ? { ...s, ...out } : s)) }))
+  const reloadDoc = async () => setDoc(await getDoc(project.id, doc.id))
+
+  useEffect(() => { refs.current[section]?.scrollIntoView({ block: 'start' }) }, [section])
+  // 고른 항목의 AI 기록을 불러온다.
   useEffect(() => {
-    if (!dirty) return undefined
-    const warn = (event) => { event.preventDefault(); event.returnValue = '' }
-    window.addEventListener('beforeunload', warn)
-    return () => window.removeEventListener('beforeunload', warn)
-  }, [dirty])
+    let alive = true
+    sectionMessages(project.id, doc.id, active).then((m) => alive && setHistory(m), () => alive && setHistory([]))
+    return () => { alive = false }
+  }, [project.id, doc.id, active])
 
-  if (!doc || !current) {
-    return <div className="workspace-page">{notice?.error ? <div className="notice error">{notice.error}</div> : <p className="muted">불러오는 중…</p>}</div>
+  const jump = (id) => {
+    setActive(id)
+    refs.current[id]?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
-  const act = async (work, message) => {
+
+  const draftOnBlur = async (s) => {
+    const v = values[s.section_id]
+    if (v === (s.draft ?? s.text)) return
+    try { putSection(await saveDraft(project.id, doc.id, s.section_id, v, s.draft_revision)) } catch (err) { setToast(conflictMsg(err)) }
+  }
+  const save = async (s) => {
+    setBusy(true)
     try {
-      const section = await work()
-      replace(section)
-      setNotice(message ? { ok: message } : null)
-      load()
+      putSection(await saveSection(project.id, doc.id, s.section_id, values[s.section_id], s.revision))
+      await reloadDoc()
+      setToast('항목을 저장했어요.')
+    } catch (err) { setToast(conflictMsg(err)) } finally { setBusy(false) }
+  }
+  const review = async (s) => {
+    setBusy(true)
+    try {
+      putSection(await reviewSection(project.id, doc.id, s.section_id, s.revision))
+      await reloadDoc()
+      setToast('검토 완료로 표시했어요.')
+    } catch (err) { setToast(conflictMsg(err)) } finally { setBusy(false) }
+  }
+
+  const discard = async (s) => {
+    setBusy(true)
+    try {
+      putSection(await discardDraft(project.id, doc.id, s.section_id, s.draft_revision))
+      setValues((v) => ({ ...v, [s.section_id]: s.text }))
+      setToast('임시 입력을 지우고 저장된 글로 되돌렸어요.')
+    } catch (err) { setToast(conflictMsg(err)) } finally { setBusy(false) }
+  }
+
+  const askTasks = async () => {
+    if (run.status === 'running') return
+    try {
+      await draftOnBlur(cur)
+      const { run_id: runId } = await proposeTasks(project.id, doc.id, active, ask.trim())
+      setAsk('')
+      await run.follow(runId)
+      setHistory(await sectionMessages(project.id, doc.id, active))
+    } catch (err) { setToast(err.code === 'RUN_ACTIVE' ? '이 프로젝트에서 AI가 이미 답변을 만들고 있어요. 끝난 뒤 다시 시도해주세요.' : err.message) }
+  }
+
+  const register = async (p) => {
+    try {
+      await createTask(project.id, { title: p.title, date: p.suggested_date || today(), note: p.note || '', source_proposal_id: p.proposal_id })
+      setHistory((h) => h.map((m) => (m.proposals ? { ...m, proposals: m.proposals.map((x) => (x.proposal_id === p.proposal_id ? { ...x, registered: true } : x)) } : m)))
+      setToast('할 일을 일정에 등록했어요.')
+    } catch (err) { setToast(err.message) }
+  }
+
+  const askAi = async (action) => {
+    if (run.status === 'running') return
+    try {
+      // 지금 입력이 임시 입력으로 저장돼 있어야 AI가 같은 글을 본다.
+      await draftOnBlur(cur)
+      const { run_id: runId } = await assistSection(project.id, doc.id, active, action, ask.trim())
+      setAsk('')
+      await run.follow(runId)
+      setHistory(await sectionMessages(project.id, doc.id, active))
+    } catch (err) { setToast(err.code === 'RUN_ACTIVE' ? '이 프로젝트에서 AI가 이미 답변을 만들고 있어요. 끝난 뒤 다시 시도해주세요.' : err.message) }
+  }
+
+  const apply = async (msg, confirm) => {
+    try {
+      const out = await applyCandidate(project.id, doc.id, active, msg.id, cur.draft_revision, confirm)
+      putSection(out)
+      setValues((v) => ({ ...v, [active]: out.draft ?? out.text }))
+      setCompare(null)
+      setToast('AI 수정안을 반영했어요. 확인 후 항목을 저장하세요.')
     } catch (err) {
-      setNotice({ error: err.status === 409 ? '다른 곳에서 먼저 바뀌었어요. 최신 내용을 불러왔어요.' : errorText(err) })
-      load()
+      if (err.code === 'CANDIDATE_OUTDATED') setCompare({ msg, outdated: true })
+      else setToast(conflictMsg(err))
     }
   }
-  // 쓰던 글은 이동할 때 가드가 임시 저장한다.
-  const select = (id) => {
-    if (id === current.section_id) return
-    if (!dirty) setNotice(null)
-    go(paths.doc(projectId, docId), { s: id })
-  }
-  const openPreview = async () => {
-    try { setPreview(await docs.preview(projectId, docId)) } catch (err) { setNotice({ error: errorText(err) }) }
-  }
-  const save = (fmt) => download(docs.exportUrl(projectId, docId, fmt), `${doc.title}.${fmt}`).catch(() => setNotice({ error: '내보내기를 하지 못했어요.' }))
+
+  const p = doc.progress
+  const latest = [...history].reverse().find((m) => m.role === 'ASSISTANT')
 
   return (
-    <div className="workspace-page">
-      <div className="doc-editor">
-        <header className="page-head row between wrap">
-          <div>
-            <div className="eyebrow">{TEMPLATE_NAME[doc.template_id] || 'DOCUMENT'}</div>
-            <h1>{doc.title}</h1>
-            <Progress value={doc.progress.required_reviewed} total={doc.progress.required_total} />
+    <div className="editor">
+      <div className="editor__doc">
+        <header className="editor__header">
+          <div className="row">
+            <div className="table__identity" style={{ flex: 1 }}>
+              <h1 className="t-section">{doc.title}</h1>
+              <p className="t-ui">{project.name} · {TEMPLATE[doc.template_id]?.label}</p>
+            </div>
+            <Button onClick={() => setDialog('inspect')}>문서 점검</Button>
+            <Button href={paths.docManage(doc.id)}>문서 관리</Button>
+            <Button tone="ink" href={paths.review(doc.id)}>검토하기</Button>
           </div>
-          <div className="row wrap">
-            <button type="button" className="small" onClick={() => go(paths.docs(projectId))}>← 저장함</button>
-            <button type="button" className="small" onClick={openPreview}>미리보기</button>
-            <button type="button" className="small" onClick={() => save('pdf')}>PDF</button>
-            <button type="button" className="small" onClick={() => save('docx')}>DOCX</button>
+          <div className="row t-ui">
+            <p style={{ flex: 1 }}>항목마다 저장하고 직접 검토해 완료로 표시해요.</p>
+            <p>직접 확인 {p.required_reviewed + p.optional_reviewed}/{p.required_total + p.optional_total}</p>
+          </div>
+          <div className="choice-row choice-row--tight choice-row--scroll">
+            {sections.map((s) => (
+              <Choice key={s.section_id} selected={active === s.section_id} onClick={() => jump(s.section_id)}>
+                {s.section_id} {s.state === 'REVIEWED' ? '✓' : ''}
+              </Choice>
+            ))}
           </div>
         </header>
-
-        <nav className="section-tabs" aria-label="문서 항목">
-          {doc.sections.map((s) => (
-            <button key={s.section_id} type="button" aria-current={s.section_id === current.section_id ? 'true' : undefined} onClick={() => select(s.section_id)}>
-              <span className={`state-dot ${s.state}`} aria-hidden="true" />{s.title}{s.required ? '' : ' (선택)'}
-            </button>
-          ))}
-        </nav>
-
-        <section className="editor-paper">
-          <div className="row between">
-            <label className="eyebrow" htmlFor="section-body">{current.title}</label>
-            <StateBadge state={current.state} />
+        <div className="editor__scroll">
+          <div className="editor__content">
+            {sections.map((s) => (
+              <SectionCard key={s.section_id} s={s} value={values[s.section_id] ?? ''} busy={busy}
+                refEl={(el) => { refs.current[s.section_id] = el }}
+                onChange={(v) => { setActive(s.section_id); setValues((cur0) => ({ ...cur0, [s.section_id]: v })) }}
+                onBlur={() => draftOnBlur(s)}
+                onSave={() => save(s)} onReview={() => review(s)} onAi={() => setActive(s.section_id)} onDiscard={() => discard(s)} />
+            ))}
           </div>
-          <p className="section-question">{current.question}</p>
-          <p className="muted small">{current.guide}</p>
-          <div className="divider" />
-          {current.has_draft && !dirty && <div className="notice warn" style={{ marginBottom: 12 }}>임시 작성 중인 글이에요. 저장해야 문서에 반영돼요.</div>}
-          <textarea id="section-body" className="editor-body" value={value} onChange={(e) => setValue(e.target.value)}
-            placeholder="여기에 직접 써 주세요. 모르는 내용은 '확인 필요'로 남겨도 돼요." />
-          {notice?.error && <div className="notice error">{notice.error}</div>}
-          {notice?.ok && <div className="notice">{notice.ok}</div>}
-          <footer className="editor-foot">
-            <span>{value.length}자</span>
-            <div className="editor-actions">
-              <button type="button" disabled={!dirty} onClick={() => act(() => docs.saveDraft(projectId, docId, current.section_id, value, current.draft_revision), '임시 저장했어요.')}>임시 저장</button>
-              <button type="button" className="primary" disabled={!value.trim() || (!dirty && !current.has_draft)}
-                onClick={() => act(() => docs.save(projectId, docId, current.section_id, value, current.revision), '저장했어요. 내용을 확인했으면 검토 완료를 눌러 주세요.')}>저장하기</button>
-              <button type="button" className="blue" disabled={dirty || current.has_draft || current.state !== 'WRITING'}
-                onClick={() => act(() => docs.review(projectId, docId, current.section_id, current.revision), '검토 완료로 표시했어요.')}>검토 완료</button>
-            </div>
-          </footer>
-        </section>
-
-        <div className="gap" />
-        <DocAssist projectId={projectId} doc={doc} section={current}
-          onApplied={(section) => { replace(section); setNotice({ ok: 'AI 후보를 임시 입력에 넣었어요. 확인 후 저장해 주세요.' }); load() }} />
-        <div className="gap" />
-        <TaskProposals projectId={projectId} docId={docId} section={current} />
-
-        {preview && (
-          <>
-            <div className="gap" />
-            <section className="card">
-              <div className="row between"><h2>미리보기</h2><button type="button" className="small" onClick={() => setPreview(null)}>닫기</button></div>
-              {preview.has_unsaved_drafts && <div className="notice warn" style={{ marginTop: 12 }}>저장하지 않은 임시 글은 미리보기와 내보내기에 들어가지 않아요.</div>}
-              <p style={{ marginTop: 12 }}>{preview.text}</p>
-            </section>
-          </>
-        )}
+        </div>
       </div>
+
+      <aside className="ai-panel" aria-label="AI 도움">
+        <div className="ai-panel__context">
+          <div className="row">
+            <p className="t-row-title" style={{ flex: 1 }}>AI 도움</p>
+            <Button onClick={() => setDialog('context')}>참고할 자료 고르기</Button>
+          </div>
+          <p className="t-ui c-body">{cur.section_id} · {cur.title} · 프로젝트 정보와 고른 자료를 참고해요</p>
+        </div>
+        <div className="ai-panel__scroll">
+          {history.filter((m) => m.role === 'USER' || m.candidate || m.content || m.proposals?.length).slice(-6).map((m) => (
+            m.role === 'USER'
+              ? <p key={m.id} className="ai-panel__ask">{m.content}</p>
+              : (
+                <div key={m.id} className="ai-panel__answer">
+                  {(m.candidate?.text || m.content) && <p className="t-control pre">{m.candidate?.text || m.content}</p>}
+                  {m.proposals?.length > 0 && <Proposals items={m.proposals} onRegister={register} />}
+                  {m.candidate && m.id === latest?.id && (
+                    <div className="btn-row btn-row--tight">
+                      <Button tone="ink" onClick={() => setCompare({ msg: m })}>수정안 비교</Button>
+                    </div>
+                  )}
+                </div>
+              )
+          ))}
+          {run.status === 'running' && (
+            <div className="ai-panel__answer">
+              <p className="t-control pre">{run.text || run.note || '답변을 만들고 있어요…'}</p>
+              <div className="btn-row"><Button onClick={run.stop}>생성 중지</Button></div>
+            </div>
+          )}
+          {run.status === 'failed' && <p className="t-ui auth-field__error">답변을 만들지 못했어요. 다시 시도해주세요.</p>}
+          {!history.length && run.status === 'idle' && (
+            <p className="t-ui c-body">아래에서 원하는 도움을 고르세요. 후보는 비교한 뒤 반영돼요.</p>
+          )}
+        </div>
+        <div className="ai-panel__composer" style={{ flexDirection: 'column', alignItems: 'stretch' }}>
+          <div className="btn-row btn-row--tight">
+            {ACTIONS.map(([k, l]) => <Button key={k} disabled={run.status === 'running'} onClick={() => askAi(k)}>{l}</Button>)}
+            <Button disabled={run.status === 'running'} onClick={askTasks}>할 일 후보</Button>
+          </div>
+          <input className="compact-input" placeholder="원하는 방향을 적어주세요 (선택)" aria-label="AI에게 요청"
+            value={ask} maxLength={2000} onChange={(e) => setAsk(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && askAi(values[active] ? 'refine' : 'draft')} />
+        </div>
+      </aside>
+      {compare && (
+        <CompareDialog section={cur} before={values[active]} after={compare.msg.candidate.text} outdated={compare.outdated}
+          onClose={() => setCompare(null)} onApply={() => apply(compare.msg, !!compare.outdated)} />
+      )}
+      {dialog === 'inspect' && <InspectionDialog doc={doc} onJump={jump} onClose={() => setDialog(null)} />}
+      {dialog === 'context' && (
+        <AssistContextDialog doc={doc} sectionId={active} onClose={() => setDialog(null)} onSaved={() => setToast('참고할 자료를 저장했어요.')} />
+      )}
+      {toast && <Toast message={toast} onDone={() => setToast('')} />}
     </div>
+  )
+}
+
+export default function DocEditor({ id, section }) {
+  const { project } = useWorkspace()
+  const res = useLoad(() => getDoc(project.id, id), [project.id, id])
+  return (
+    <Shell section="docs">
+      <LoadState res={res}>{res.data && <Editor key={res.data.id} doc={res.data} section={section} />}</LoadState>
+    </Shell>
   )
 }

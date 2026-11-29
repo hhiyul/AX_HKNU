@@ -28,7 +28,8 @@ async def test_project_needs_only_a_name(client, login):
     assert project["brand_id"] is None and project["description"] is None
     assert project["current_step"] == "overview"
     assert (project["stage"], project["status"], project["revision"]) == ("planning", "active", 1)
-    assert (project["note"], project["next_action"], project["plan_filled"]) == (None, None, 0)
+    assert (project["note"], project["next_action"]) == (None, None)
+    assert "plan_filled" not in project
     assert [entry["text"] for entry in project["recent"]] == ["프로젝트 생성"]
 
 
@@ -113,14 +114,14 @@ async def test_archive_trash_and_restore(client, login):
     kept = await create_project(client, "진행 중")
     project = await create_project(client, "정리할 프로젝트")
     url = f"/projects/{project['id']}"
-    await client.put(f"{url}/items/plan/ck_01", json={"content": "칠보 팔찌", "revision": 1})
+    record = (await client.post(f"{url}/items/record", json={"title": "정리", "content": "칠보 팔찌"})).json()
 
     archived = (await client.patch(url, json={"status": "archived", "revision": 1})).json()
     assert archived["status"] == "archived" and archived["archived_at"]
     assert await listed(client) == [kept["id"]]
     assert await listed(client, status="archived") == [project["id"]]
     # 보관함·휴지통에 있는 동안에는 작업실을 열 수 없다.
-    blocked = await client.get(f"{url}/items/plan")
+    blocked = await client.get(f"{url}/items/record")
     assert blocked.status_code == 409 and blocked.json()["code"] == "PROJECT_NOT_ACTIVE"
 
     assert (await client.delete(url)).status_code == 204
@@ -133,7 +134,7 @@ async def test_archive_trash_and_restore(client, login):
     assert (restored["status"], restored["archived_at"], restored["deleted_at"]) == ("active", None, None)
     assert restored["recent"][0]["text"] == "휴지통에서 복원"
     # 자료는 그대로 돌아온다.
-    assert (await client.get(f"{url}/items/plan/ck_01")).json()["content"] == "칠보 팔찌"
+    assert (await client.get(f"{url}/items/record/{record['key']}")).json()["content"] == "칠보 팔찌"
     assert (await client.get("/projects", params={"status": "gone"})).status_code == 422
 
 
@@ -145,7 +146,7 @@ async def test_other_users_project_is_404(client, login):
     assert (await client.get(url)).status_code == 404
     assert (await client.patch(url, json={"name": "x", "revision": 1})).status_code == 404
     assert (await client.delete(url)).status_code == 404
-    for path in ("items/plan", "items/record", "economics", "messages", "overview", "projection"):
+    for path in ("items/record", "products", "messages", "overview", "projection"):
         assert (await client.get(f"{url}/{path}")).status_code == 404, path
 
 
@@ -159,10 +160,9 @@ async def test_permanent_delete_removes_everything_under_it(client, login, db):
     project = await create_project(client)
     other = await create_project(client, "다른 프로젝트")
     url = f"/projects/{project['id']}"
-    await client.put(f"{url}/items/plan/ck_01", json={"content": "칠보 팔찌", "revision": 1})
     await client.post(f"{url}/items/record", json={"title": "정리", "content": "내용"})
     await client.post(f"{url}/items/document", json={"title": "기획서", "content": "본문"})
-    await client.put(f"{url}/economics", json={"cost": {"material": 3000}, "revision": 0})
+    await client.post(f"/projects/{other['id']}/items/record", json={"title": "다른 정리", "content": "남는 내용"})
     await client.post(f"{url}/messages", json={"content": "안녕"})
     # 다른 프로젝트가 이 프로젝트를 참고 자료로 걸어 둔 경우
     other_url = f"/projects/{other['id']}"
@@ -175,13 +175,13 @@ async def test_permanent_delete_removes_everything_under_it(client, login, db):
     assert (await client.delete(url)).status_code == 204
     # 휴지통에 있는 동안에는 자료가 그대로다.
     mine = {"project_id": ObjectId(project["id"])}
-    # 기획 6개 항목 + 정리 내용 + 산출물
-    assert await db["items"].count_documents(mine) == 8
+    # 정리 내용 + 산출물
+    assert await db["items"].count_documents(mine) == 2
     assert (await client.delete(url, params={"permanent": "true"})).status_code == 204
-    for name in ("items", "cost_sheets", "messages"):
+    for name in ("items", "messages"):
         assert await db[name].count_documents(mine) == 0, name
-    # 다른 프로젝트의 기획 항목은 남는다.
-    assert await db["items"].count_documents({}) == 6
+    # 다른 프로젝트의 자료는 남는다.
+    assert await db["items"].count_documents({"project_id": ObjectId(other["id"])}) == 1
     assert (await client.get(other_url)).json()["chip_refs"] == []
     assert (await client.get(url)).status_code == 404
 

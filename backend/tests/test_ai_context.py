@@ -6,8 +6,8 @@ from app.ai.context import history_summary_text
 from app.services import ai_context, chat
 from app.services.store import utcnow
 
-# 빈 프로젝트도 오늘 날짜는 늘 넘긴다(문서·일정·원가·정산·메모는 있을 때만).
-OWN_KEYS = ["project_basic", "linked_brand", *[f"ck_0{n}" for n in range(1, 7)], "today"]
+# 빈 프로젝트도 오늘 날짜는 늘 넘긴다(문서·일정·정산·메모는 있을 때만). 상품기획은 products(제품)이다.
+OWN_KEYS = ["project_basic", "linked_brand", "products", "today"]
 
 
 @pytest.fixture
@@ -27,7 +27,7 @@ async def test_sections_cover_this_project(client, db, me):
     pid = await make_project(client, "칠보 팔찌")
     sections = await ai_context.build_sections(db, await load(db, pid), me)
     assert list(sections) == OWN_KEYS
-    assert sections["ck_01"]["state"] == "SKIPPED"
+    assert sections["products"]["items"] == []
     assert sections["project_basic"]["name"] == "칠보 팔찌"
     assert {section["source"] for section in sections.values()} == {"this_project"}
 
@@ -35,14 +35,14 @@ async def test_sections_cover_this_project(client, db, me):
 async def test_references_included_with_prefixed_keys(client, db, me):
     pid = await make_project(client, "칠보 팔찌")
     rid = await make_project(client, "지난 팔찌")
-    res = await client.put(f"/projects/{rid}/items/plan/ck_02", json={"content": "선물 고객", "revision": 1})
-    assert res.status_code == 200, res.text
+    res = await client.post(f"/projects/{rid}/products", json={"name": "지난 반지", "intent": "선물 고객"})
+    assert res.status_code == 201, res.text
     assert (await client.patch(f"/projects/{pid}", json={"chip_refs": [rid], "revision": 1})).status_code == 200
     sections = await ai_context.build_sections(db, await load(db, pid), me)
-    ref = sections[f"ref:{rid}:ck_02"]
-    assert ref["content"] == "선물 고객"
+    ref = sections[f"ref:{rid}:products"]
+    assert [p["intent"] for p in ref["items"]] == ["선물 고객"]
     assert (ref["source"], ref["project_name"]) == ("reference_project", "지난 팔찌")
-    assert sections["ck_02"]["content"] is None
+    assert sections["products"]["items"] == []
 
 
 async def test_references_skip_foreign_trashed_and_missing(client, db, me, login):

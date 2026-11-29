@@ -50,21 +50,22 @@ async def test_document_export_rejects_other_formats_and_owners(client, url, log
     assert (await client.get(f"{base}/md")).status_code == 404
 
 
-async def test_plan_export_lists_six_items_and_records(client, url, db):
-    await client.put(f"{url}/items/plan/ck_01", json={"content": "칠보 팔찌", "revision": 1})
-    await client.put(f"{url}/items/plan/ck_05", json={"content": "35,000원", "amount": 35000, "revision": 1})
+async def test_plan_export_lists_products_and_records(client, url, db):
+    product = {"name": "칠보 팔찌", "intent": "선물용", "material": "은", "process": "소성", "photo_ids": [],
+               "cost": 12000, "sale_price": 35000, "price_estimated": True, "quantity_date": "2026-11-26",
+               "options": [{"name": "청색", "size": "M", "color": "청색", "sale_price": 0, "initial_quantity": 1,
+                            "produced_quantity": 0, "sold_quantity": 0, "replenishment_threshold": 0}], "status": "registered"}
+    assert (await client.post(f"{url}/products", json=product)).status_code == 201
     await client.post(f"{url}/items/record", json={"title": "고객 정리", "content": "30대 직장인"})
     res = await client.get(f"{url}/plan-export/md")
     assert res.status_code == 200 and res.headers["content-type"].startswith("text/markdown")
     text = res.text
-    assert text.startswith("# 저장된 상품 기획 · 칠보 팔찌")
-    assert "## 1. 상품선정 · 작성됨\n\n칠보 팔찌" in text
-    assert "## 2. 고객선정 · 미작성\n\n(내용 없음)" in text
-    assert "ck_0" not in text
-    assert "금액: 35,000원" in text
+    assert text.startswith("# 상품 기획 · 칠보 팔찌")
+    assert "## 칠보 팔찌 · 등록 완료" in text
+    assert "- 판매가: 35,000원 (예상)" in text and "- 제작원가: 12,000원" in text and "- 옵션: 청색" in text
     assert "## AI와 함께 정리한 내용: 고객 정리\n\n30대 직장인" in text
     plain = (await client.get(f"{url}/plan-export/txt")).text
-    assert "#" not in plain and "1. 상품선정 · 작성됨" in plain
+    assert "#" not in plain and "칠보 팔찌 · 등록 완료" in plain
     assert (await client.get(f"{url}/plan-export/html")).status_code == 422
 
 

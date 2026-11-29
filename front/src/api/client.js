@@ -1,64 +1,68 @@
-// 백엔드 호출의 공통 처리. 화면 코드는 fetch를 직접 쓰지 않고 이 파일을 통해 부른다.
-// 다른 화면(조원 프론트)으로 바꿀 때 src/api 폴더를 그대로 가져가면 된다.
+import { useEffect, useState } from 'react'
 
-export const API_BASE = (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/$/, '')
+// 백엔드(FastAPI) 호출 공통 코드.
+// 화면과 같은 주소의 /api 로 부르고(개발: vite proxy, 배포: nginx), 로그인은 httpOnly 쿠키로 유지된다.
+export const BASE = (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/$/, '')
 
+// 'sample'이면 백엔드 없이 샘플 데이터로만 화면을 본다(로그인 확인도 건너뜀).
+export const SAMPLE_MODE = import.meta.env.VITE_API_MODE === 'sample'
+
+// 백엔드 오류 응답 { code, message } 를 그대로 담는다.
 export class ApiError extends Error {
-  constructor(status, code, message, data) {
-    super(message || code || `HTTP ${status}`)
+  constructor(status, code, message) {
+    super(message)
+    this.name = 'ApiError'
     this.status = status
     this.code = code
-    this.data = data
   }
 }
 
-// 사용자에게 보여 줄 오류 문구. 백엔드 message가 있으면 그대로 쓴다.
-export function errorText(error) {
-  if (error instanceof ApiError) return error.message
-  return '연결에 실패했습니다. 잠시 뒤 다시 시도해 주세요.'
-}
-
-export async function request(method, path, { body, query, idempotencyKey, raw } = {}) {
-  const url = new URL(API_BASE + path, window.location.origin)
-  for (const [key, value] of Object.entries(query || {})) {
-    if (value !== undefined && value !== null && value !== '') url.searchParams.set(key, value)
-  }
-  const headers = {}
-  let payload
+export async function api(path, { method = 'GET', body, signal, headers } = {}) {
+  const init = { method, credentials: 'include', signal, headers: { ...headers } }
   if (body instanceof FormData) {
-    payload = body
+    init.body = body // 파일 업로드: Content-Type은 브라우저가 정한다
   } else if (body !== undefined) {
-    headers['Content-Type'] = 'application/json'
-    payload = JSON.stringify(body)
+    init.headers['Content-Type'] = 'application/json'
+    init.body = JSON.stringify(body)
   }
-  if (idempotencyKey) headers['Idempotency-Key'] = idempotencyKey
-  const response = await fetch(url, { method, headers, body: payload, credentials: 'include' })
-  if (raw) {
-    if (!response.ok) throw new ApiError(response.status, 'HTTP_ERROR', '파일을 받지 못했습니다.')
-    return response
-  }
-  const text = await response.text()
-  let data = null
+  let res
   try {
-    data = text ? JSON.parse(text) : null
-  } catch {
-    data = text
+    res = await fetch(`${BASE}${path}`, init)
+  } catch (err) {
+    if (err.name === 'AbortError') throw err
+    throw new ApiError(0, 'NETWORK_ERROR', '서버에 연결할 수 없어요. 잠시 후 다시 시도해 주세요.')
   }
-  if (!response.ok) {
-    const detail = data && typeof data === 'object' ? data : {}
-    throw new ApiError(response.status, detail.code, detail.message, detail)
+  if (res.status === 204) return null
+  const data = await res.json().catch(() => null)
+  if (!res.ok) {
+    throw new ApiError(res.status, data?.code || `HTTP_${res.status}`, data?.message || '요청을 처리하지 못했어요.')
   }
   return data
 }
 
-export const api = {
-  get: (path, options) => request('GET', path, options),
-  post: (path, body, options) => request('POST', path, { ...options, body }),
-  put: (path, body, options) => request('PUT', path, { ...options, body }),
-  patch: (path, body, options) => request('PATCH', path, { ...options, body }),
-  del: (path, options) => request('DELETE', path, options),
+// 화면에서 목록·상세를 불러올 때: const { data, error, loading, reload, setData } = useLoad(() => listX(id), [id])
+export function useLoad(load, deps) {
+  const [state, setState] = useState({ data: null, error: null, loading: true })
+  const [tick, setTick] = useState(0)
+  useEffect(() => {
+    let alive = true
+    setState((s) => ({ ...s, loading: true }))
+    load().then(
+      (data) => alive && setState({ data, error: null, loading: false }),
+      (error) => alive && setState({ data: null, error, loading: false }),
+    )
+    return () => { alive = false }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [...deps, tick])
+  return {
+    ...state,
+    reload: () => setTick((t) => t + 1),
+    setData: (data) => setState((s) => ({ ...s, data: typeof data === 'function' ? data(s.data) : data })),
+  }
 }
 
-export function newKey() {
-  return `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`
-}
+export const get = (path, opts) => api(path, { ...opts, method: 'GET' })
+export const post = (path, body, opts) => api(path, { ...opts, method: 'POST', body })
+export const put = (path, body, opts) => api(path, { ...opts, method: 'PUT', body })
+export const patch = (path, body, opts) => api(path, { ...opts, method: 'PATCH', body })
+export const del = (path, opts) => api(path, { ...opts, method: 'DELETE' })

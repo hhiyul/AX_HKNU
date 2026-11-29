@@ -1,4 +1,4 @@
-"""정산 수입·지출 내역 API. 원가·판매가격 비교는 /projects/{id}/economics에 따로 있다."""
+"""정산 수입·지출 내역 API. 제품의 제작원가·판매가는 제품 정보(/products)에 있다."""
 from fastapi import APIRouter, Depends, Query
 
 from app.deps import Workspace
