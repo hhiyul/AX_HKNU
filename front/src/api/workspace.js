@@ -1,7 +1,7 @@
 // 백엔드 /brands · /projects (backend/app/routers/brands.py, projects.py)
 // BrandOut: { id, name, description, target_customer, keywords[], colors[], status, ... }
 // ProjectOut: { id, brand_id, name, description, stage, status, revision, ... }
-import { del, get, patch, post } from './client.js'
+import { del, get, patch, post, uuid } from './client.js'
 
 export const listBrands = () => get('/brands?limit=100')
 export const createBrand = (body) => post('/brands', body)
@@ -18,4 +18,4 @@ export const deleteProjectForever = (id) => del(`/projects/${id}?permanent=true`
 export const updateProject = (id, body) => patch(`/projects/${id}`, body)
 // 같은 저장 요청이 두 번 들어가지 않게 Idempotency-Key를 붙인다.
 export const createProject = (body) =>
-  post('/projects', body, { headers: { 'Idempotency-Key': crypto.randomUUID() } })
+  post('/projects', body, { headers: { 'Idempotency-Key': uuid() } })
