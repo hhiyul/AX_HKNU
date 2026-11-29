@@ -1,0 +1,27 @@
+/* Figma "AX_UX_Guidline" 와이어프레임 변수 그대로 옮김 */
+:root {
+  --ink: #22252d;
+  --muted: #7b808c;
+  --line: #e7e9ee;
+  --bg: #f7f8fa;
+  --ax-ux-paper: #ffffff;
+  --ax-ux-body: #4a5362;
+
+  --space-4: 4px;
+  --space-8: 8px;
+  --space-16: 16px;
+  --space-24: 24px;
+  --space-32: 32px;
+  --space-48: 48px;
+
+  --radius-8: 8px;
+  --radius-16: 16px;
+
+  --rail-width: 64px;
+  --sidebar-width: 240px;
+  --content-width: 1280px;
+  --button-small: 40px;
+
+  --font-heading: 'Pretendard', 'Noto Sans KR', sans-serif;
+  --font-body: 'Noto Sans KR', 'Pretendard', sans-serif;
+}
