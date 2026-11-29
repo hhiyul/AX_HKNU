@@ -1,13 +1,64 @@
 // HF-PRD-06 기본 정보 / HF-PRD-07 옵션과 가격 / HF-PRD-08 수량과 등록 확인 / HF-PRD-09 필수 입력 안내
-import { useState } from 'react'
+// 단계를 넘길 때마다 작성 중(draft)으로 저장하고 ?id= 로 이어서 연다. 마지막 단계에서 등록(registered)한다.
+import { useRef, useState } from 'react'
 import closeIcon from '../assets/icon-close.svg'
-import productPhoto from '../assets/product-bracelet.png'
 import Shell from '../components/Shell.jsx'
-import { Button, ChoiceGroup, Field, FormLayout, InfoCard, Photo, PinnedFooter, Section } from '../components/ui.jsx'
-import { project } from '../data/sample.js'
+import { Button, ChoiceGroup, Field, FormLayout, InfoCard, LoadState, PinnedFooter, Section, Toast } from '../components/ui.jsx'
+import { createProduct, listProducts, photoUrl, updateProduct, uploadPhoto } from '../api/products.js'
+import { useLoad } from '../api/client.js'
 import { go, paths } from '../router.js'
+import { useWorkspace } from '../workspace.jsx'
 
 const STEPS = ['기본 정보', '옵션·가격', '수량·확인']
+const digits = (v) => String(v ?? '').replace(/\D/g, '')
+const num = (v) => (digits(v) === '' ? null : Number(digits(v)))
+const comma = (v) => (digits(v) === '' ? '' : Number(digits(v)).toLocaleString('ko-KR'))
+const uniq = (a) => [...new Set(a.filter(Boolean))]
+
+// 저장된 제품 → 입력 상태
+function fromProduct(p) {
+  const options = p?.options || []
+  return {
+    id: p?.id, revision: p?.revision,
+    name: p?.name || '', intent: p?.intent || '', material: p?.material || '', process: p?.process || '',
+    photo_ids: p?.photo_ids || [],
+    cost: p?.cost ?? '', sale_price: p?.sale_price ?? '', price_estimated: p?.price_estimated ?? false,
+    colors: uniq(options.map((o) => o.color)), sizes: uniq(options.map((o) => o.size)),
+    prices: Object.fromEntries(options.map((o) => [o.name, o.sale_price ?? ''])),
+    quantity_date: p?.quantity_date || '',
+    qty: Object.fromEntries(options.map((o) => [o.name, {
+      made: o.initial_quantity == null && o.produced_quantity == null ? '' : (o.initial_quantity || 0) + (o.produced_quantity || 0),
+      sold: o.sold_quantity ?? '', min: o.replenishment_threshold ?? '',
+    }])),
+  }
+}
+
+// 컬러 × 크기 조합. 한쪽만 있으면 그쪽만으로 옵션을 만든다(등록 때 빠진 값을 안내받음).
+function combos(f) {
+  const colors = f.colors.length ? f.colors : ['']
+  const sizes = f.sizes.length ? f.sizes : ['']
+  if (!f.colors.length && !f.sizes.length) return []
+  return colors.flatMap((color) => sizes.map((size) => ({ name: [color, size].filter(Boolean).join(' / '), color, size })))
+}
+
+// 입력 상태 → 저장 요청
+function toBody(f, status) {
+  const body = {
+    name: f.name.trim(), intent: f.intent.trim(), material: f.material.trim(), process: f.process.trim(),
+    photo_ids: f.photo_ids, cost: num(f.cost), sale_price: num(f.sale_price), price_estimated: f.price_estimated,
+    quantity_date: f.quantity_date || null, status,
+    options: combos(f).map((o) => {
+      const q = f.qty[o.name] || {}
+      return {
+        ...o, sale_price: num(f.prices[o.name]),
+        initial_quantity: q.made === '' || q.made == null ? null : 0,
+        produced_quantity: num(q.made), sold_quantity: num(q.sold), replenishment_threshold: num(q.min),
+      }
+    }),
+  }
+  if (f.revision) body.revision = f.revision
+  return body
+}
 
 function Steps({ current }) {
   return (
@@ -49,14 +100,59 @@ function RequiredField({ id, label, value, onChange, multiline, missing, placeho
   )
 }
 
-function BasicStep({ data, set }) {
-  const missing = ['intent', 'process'].filter((k) => !data[k].trim())
-  const names = { intent: '제작 의도', process: '제작 과정' }
-  const ok = missing.length === 0 && data.name.trim() && data.material.trim()
+// 제품 사진: 올리면 바로 /assets 에 저장하고 id만 제품에 담는다.
+function Photos({ ids, onChange, onError }) {
+  const { project, brand } = useWorkspace()
+  const input = useRef(null)
+  const [busy, setBusy] = useState(false)
+  const add = async (e) => {
+    const files = [...e.target.files]
+    e.target.value = ''
+    if (!files.length) return
+    setBusy(true)
+    try {
+      const added = []
+      for (const file of files) added.push((await uploadPhoto(file, { projectId: project.id, brandId: brand?.id })).id)
+      onChange([...ids, ...added])
+    } catch (err) {
+      onError(err.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <div className="field">
+      <p className="t-control">제품 사진 · 필수</p>
+      {ids.length > 0 && (
+        <div className="row">
+          {ids.map((pid, i) => (
+            <figure key={pid} className="photo photo--thumb">
+              <img src={photoUrl(pid)} alt={i === 0 ? '대표 사진' : `상세 이미지 ${i}`} />
+              <button type="button" className="icon-btn photo__remove" aria-label="사진 삭제"
+                onClick={() => onChange(ids.filter((x) => x !== pid))}>
+                <img src={closeIcon} width="24" height="24" alt="" />
+              </button>
+              <figcaption className="t-ui">{i === 0 ? '대표 사진' : '상세 이미지'}</figcaption>
+            </figure>
+          ))}
+        </div>
+      )}
+      <input ref={input} type="file" accept="image/png,image/jpeg,image/webp" multiple hidden onChange={add} />
+      <div className="btn-row"><Button disabled={busy} onClick={() => input.current.click()}>{busy ? '올리는 중…' : '사진 추가'}</Button></div>
+      <p className="t-ui">PNG·JPEG·WebP 사진을 올릴 수 있어요.</p>
+    </div>
+  )
+}
+
+function BasicStep({ f, set, setF, save, busy, onError }) {
+  const names = { name: '제품명', intent: '제작 의도', material: '소재', process: '제작 과정' }
+  const missing = Object.keys(names).filter((k) => !f[k].trim())
+  const ok = missing.length === 0
+  const { project } = useWorkspace()
   return (
     <>
       <Heading step={1} title="제품의 기본 정보를 기록하세요"
-        subtitle={`${project.name} · ${ok ? '내용을 입력하면 작성 중인 제품으로 보관해요.' : '입력할 항목을 확인해주세요.'}`} />
+        subtitle={`${project.name} · ${ok ? '다음 단계로 넘어가면 작성 중인 제품으로 저장해요.' : '입력할 항목을 확인해주세요.'}`} />
       <div className="viewport">
         <div className="container stack-32">
           <FormLayout aside={
@@ -66,8 +162,8 @@ function BasicStep({ data, set }) {
                 <p className="t-ui">1 / 3 · 기본 정보</p>
                 <p className="t-control">다음 단계에서 컬러·크기별 옵션과 가격을 입력해요.</p>
                 <div className="divider" />
-                <p className="t-ui">작성 중 · 내용 저장됨</p>
-                <p className="t-control">나중에 프로젝트 홈에서 이어서 입력할 수 있어요.</p>
+                <p className="t-ui">{f.id ? '작성 중 · 저장됨' : '아직 저장 전'}</p>
+                <p className="t-control">나중에 제품 목록에서 이어서 입력할 수 있어요.</p>
               </div>
               {!ok && (
                 <div className="card">
@@ -78,28 +174,22 @@ function BasicStep({ data, set }) {
               )}
             </>
           }>
-            <div className="field">
-              <p className="t-control">제품 사진 · 필수</p>
-              <div className="row">
-                <Photo src={productPhoto} />
-                <Photo src={productPhoto} meta="상세 이미지" />
-              </div>
-              <div className="btn-row"><Button>사진 추가</Button></div>
-            </div>
-            <RequiredField id="p-name" label="제품명 · 필수" value={data.name} onChange={set('name')} missing={!data.name.trim()} />
-            <RequiredField id="p-intent" multiline label="제작 의도 · 필수" value={data.intent} onChange={set('intent')}
-              missing={!data.intent.trim()} placeholder="제작 의도를 입력하세요." />
-            <RequiredField id="p-material" label="소재 · 필수" value={data.material} onChange={set('material')} missing={!data.material.trim()} />
-            <RequiredField id="p-process" multiline label="제작 과정 · 필수" value={data.process} onChange={set('process')}
-              missing={!data.process.trim()} placeholder="제작 과정을 입력하세요."
+            <Photos ids={f.photo_ids} onChange={(ids) => setF({ ...f, photo_ids: ids })} onError={onError} />
+            <RequiredField id="p-name" label="제품명 · 필수" value={f.name} onChange={set('name')} missing={!f.name.trim()} />
+            <RequiredField id="p-intent" multiline label="제작 의도 · 필수" value={f.intent} onChange={set('intent')}
+              missing={!f.intent.trim()} placeholder="제작 의도를 입력하세요." />
+            <RequiredField id="p-material" label="소재 · 필수" value={f.material} onChange={set('material')} missing={!f.material.trim()} />
+            <RequiredField id="p-process" multiline label="제작 과정 · 필수" value={f.process} onChange={set('process')}
+              missing={!f.process.trim()} placeholder="제작 과정을 입력하세요."
               help="순서대로 정리하면 제작 계획에 활용할 수 있어요." />
           </FormLayout>
         </div>
       </div>
-      <PinnedFooter note={ok ? '작성 중 · 내용 저장됨' : `입력 필요 · ${missing.map((k) => names[k]).join('·')}`}>
+      <PinnedFooter note={ok ? (f.id ? '작성 중 · 저장됨' : '입력 완료') : `입력 필요 · ${missing.map((k) => names[k]).join('·')}`}>
         <div className="btn-row btn-row--tight">
           <Button href={paths.products}>나가기</Button>
-          <Button tone="ink" disabled={!ok} onClick={() => go(`${paths.productNew}?step=2`)}>다음: 옵션·가격</Button>
+          <Button disabled={busy || !f.name.trim()} onClick={() => save('draft')}>임시 저장</Button>
+          <Button tone="ink" disabled={!ok || busy} onClick={() => save('draft', 2)}>다음: 옵션·가격</Button>
         </div>
       </PinnedFooter>
     </>
@@ -120,8 +210,9 @@ function OptionValue({ label, onRemove }) {
 function OptionDimension({ label, values, setValues, placeholder, addLabel }) {
   const [draft, setDraft] = useState('')
   const add = () => {
-    if (!draft.trim()) return
-    setValues([...values, draft.trim()])
+    const v = draft.trim()
+    if (!v || values.includes(v)) return
+    setValues([...values, v])
     setDraft('')
   }
   return (
@@ -131,7 +222,7 @@ function OptionDimension({ label, values, setValues, placeholder, addLabel }) {
         {values.map((v) => <OptionValue key={v} label={v} onRemove={() => setValues(values.filter((x) => x !== v))} />)}
       </div>
       <div className="row">
-        <input className="compact-input" aria-label={placeholder} placeholder={placeholder} value={draft}
+        <input className="compact-input" aria-label={placeholder} placeholder={placeholder} value={draft} maxLength={100}
           onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && add()} />
         <Button onClick={add}>{addLabel}</Button>
       </div>
@@ -139,89 +230,89 @@ function OptionDimension({ label, values, setValues, placeholder, addLabel }) {
   )
 }
 
-function OptionStep() {
-  const [basis, setBasis] = useState(['실제 기록'])
-  const [colors, setColors] = useState(['레드', '블루'])
-  const [sizes, setSizes] = useState(['S · 둘레 16cm', 'M · 둘레 18cm'])
-  const combos = colors.flatMap((c) => sizes.map((s) => `${c} / ${s.split(' · ')[0]}`))
+function OptionStep({ f, setF, save, busy }) {
+  const list = combos(f)
+  const ok = f.colors.length && f.sizes.length && digits(f.cost) !== '' && digits(f.sale_price) !== ''
   return (
     <>
       <Heading step={2} title="컬러·크기별 옵션과 가격을 정리하세요"
-        subtitle="칠보 컬러 팔찌 · 기본 금액을 적용하고 필요한 옵션만 수정할 수 있어요." />
+        subtitle={`${f.name} · 기본 금액을 적용하고 필요한 옵션만 수정할 수 있어요.`} />
       <div className="viewport">
         <div className="container stack-32">
           <Section title="기본 가격">
             <div className="field-row">
-              <Field id="p-cost" label="기본 제작원가 (원) · 필수" inputMode="numeric" defaultValue="12,000" />
-              <Field id="p-price" label="기본 판매가 (원) · 필수" inputMode="numeric" defaultValue="30,000" />
+              <Field id="p-cost" label="기본 제작원가 (원) · 필수" inputMode="numeric" value={comma(f.cost)}
+                onChange={(e) => setF({ ...f, cost: digits(e.target.value) })} />
+              <Field id="p-price" label="기본 판매가 (원) · 필수" inputMode="numeric" value={comma(f.sale_price)}
+                onChange={(e) => setF({ ...f, sale_price: digits(e.target.value) })} />
               <ChoiceGroup label="가격 정보 기준 · 필수" help="제작 전이라면 예상 가격으로 기록할 수 있어요."
-                options={['실제 기록', '예상값']} value={basis} onChange={setBasis} multiple={false} />
+                options={['실제 기록', '예상값']} value={[f.price_estimated ? '예상값' : '실제 기록']}
+                onChange={([v]) => setF({ ...f, price_estimated: v === '예상값' })} multiple={false} />
             </div>
           </Section>
           <Section title="옵션 구성">
             <div className="field-row">
-              <OptionDimension label="컬러 · 필수" values={colors} setValues={setColors} placeholder="컬러 이름 입력" addLabel="컬러 추가" />
-              <OptionDimension label="크기·규격 · 필수" values={sizes} setValues={setSizes} placeholder="규격명·치수 입력" addLabel="크기·규격 추가" />
+              <OptionDimension label="컬러 · 필수" values={f.colors} setValues={(colors) => setF({ ...f, colors })} placeholder="컬러 이름 입력" addLabel="컬러 추가" />
+              <OptionDimension label="크기·규격 · 필수" values={f.sizes} setValues={(sizes) => setF({ ...f, sizes })} placeholder="규격명·치수 입력" addLabel="크기·규격 추가" />
             </div>
-            <p className="t-control">컬러 {colors.length}개 × 크기 {sizes.length}개 = 옵션 {combos.length}개 · 아래에서 조합과 가격을 확인하세요.</p>
-            <p className="t-ui">값을 추가하면 조합이 생성됩니다. 제작·판매 이력이 있는 옵션은 삭제 대신 사용 중지로 관리합니다.</p>
+            <p className="t-control">컬러 {f.colors.length}개 × 크기 {f.sizes.length}개 = 옵션 {f.colors.length * f.sizes.length}개 · 아래에서 조합과 가격을 확인하세요.</p>
+            <p className="t-ui">값을 추가하면 조합이 생성됩니다.</p>
           </Section>
-          <Section title="옵션별 가격">
+          <Section title="옵션별 판매가">
             <div className="table">
               <div className="table__head t-ui">
                 <span className="table__grow">옵션</span>
-                <span className="table__grow">제작원가 · 필수</span>
-                <span className="table__grow">판매가 · 필수</span>
+                <span className="table__grow">판매가</span>
                 <span style={{ width: 168 }}>금액 기준</span>
               </div>
-              {combos.map((o) => {
-                const custom = o.endsWith('/ M')
+              {list.map((o) => {
+                const own = digits(f.prices[o.name]) !== ''
                 return (
-                  <div key={o} className="table__row table__row--input">
-                    <span className="table__grow t-control">{o}</span>
-                    <input className="table__grow compact-input" aria-label={`${o} 제작원가`} defaultValue={custom ? '13,000원' : '12,000원'} />
-                    <input className="table__grow compact-input" aria-label={`${o} 판매가`} defaultValue={custom ? '35,000원' : '30,000원'} />
-                    <span className="t-ui" style={{ width: 168 }}>{custom ? '개별 금액' : '기본 금액 적용'}</span>
+                  <div key={o.name} className="table__row table__row--input">
+                    <span className="table__grow t-control">{o.name}</span>
+                    <input className="table__grow compact-input" inputMode="numeric" aria-label={`${o.name} 판매가`}
+                      placeholder={f.sale_price ? `${comma(f.sale_price)}원 (기본)` : '기본 판매가 적용'}
+                      value={comma(f.prices[o.name])}
+                      onChange={(e) => setF({ ...f, prices: { ...f.prices, [o.name]: digits(e.target.value) } })} />
+                    <span className="t-ui" style={{ width: 168 }}>{own ? '개별 금액' : '기본 금액 적용'}</span>
                   </div>
                 )
               })}
             </div>
-            <p className="t-ui">옵션의 금액을 수정해도 다른 옵션의 금액은 유지돼요.</p>
+            <p className="t-ui">비워 두면 기본 판매가를 적용해요. 제작원가는 제품 기본값 하나로 관리해요.</p>
           </Section>
         </div>
       </div>
-      <PinnedFooter note="작성 중 · 내용 저장됨">
+      <PinnedFooter note={ok ? '다음 단계로 넘어가면 저장해요.' : '기본 가격과 컬러·크기를 입력해주세요.'}>
         <div className="btn-row btn-row--tight">
           <Button href={paths.products}>나가기</Button>
-          <Button href={`${paths.productNew}?step=1`}>이전: 기본 정보</Button>
-          <Button tone="ink" href={`${paths.productNew}?step=3`}>다음: 수량·확인</Button>
+          <Button disabled={busy} onClick={() => save('draft', 1)}>이전: 기본 정보</Button>
+          <Button tone="ink" disabled={!ok || busy} onClick={() => save('draft', 3)}>다음: 수량·확인</Button>
         </div>
       </PinnedFooter>
     </>
   )
 }
 
-const QTY = [
-  { option: '레드 / S', made: 30, sold: 6 },
-  { option: '레드 / M', made: 20, sold: 4 },
-  { option: '블루 / S', made: 30, sold: 5 },
-  { option: '블루 / M', made: 20, sold: 5 },
-]
-
-function QuantityStep() {
-  const [rows, setRows] = useState(QTY.map((r) => ({ ...r, min: 5 })))
-  const made = rows.reduce((s, r) => s + (Number(r.made) || 0), 0)
-  const sold = rows.reduce((s, r) => s + (Number(r.sold) || 0), 0)
-  const update = (i, key) => (e) => setRows(rows.map((r, j) => (j === i ? { ...r, [key]: e.target.value.replace(/\D/g, '') } : r)))
+function QuantityStep({ f, setF, save, busy }) {
+  const list = combos(f)
+  const q = (name) => f.qty[name] || { made: '', sold: '', min: '' }
+  const update = (name, key) => (e) => setF({ ...f, qty: { ...f.qty, [name]: { ...q(name), [key]: digits(e.target.value) } } })
+  const made = list.reduce((s, o) => s + (num(q(o.name).made) || 0), 0)
+  const sold = list.reduce((s, o) => s + (num(q(o.name).sold) || 0), 0)
+  const filled = list.every((o) => ['made', 'sold', 'min'].every((k) => digits(q(o.name)[k]) !== ''))
+  const over = list.some((o) => (num(q(o.name).sold) || 0) > (num(q(o.name).made) || 0))
+  const ok = f.quantity_date && filled && !over
   return (
     <>
       <Heading step={3} title="제작 수량과 판매량을 확인하세요"
-        subtitle="칠보 컬러 팔찌 · 실제 제작 수량과 현재까지 판매한 수량을 입력해주세요." />
+        subtitle={`${f.name} · 실제 제작 수량과 현재까지 판매한 수량을 입력해주세요.`} />
       <div className="viewport">
         <div className="container stack-32">
           <div className="row row--top">
-            <Field id="p-basis-date" label="기초 수량 기준일 · 필수" defaultValue="2026.11.25" className="w-400" />
-            <p className="t-ui">이미 보유한 수량과 기존 누적 판매량을 등록합니다.<br />일자가 없는 기존 판매량은 오늘 판매량과 새 정산에 다시 반영하지 않습니다.</p>
+            <Field id="p-basis-date" type="date" label="기초 수량 기준일 · 필수" value={f.quantity_date} className="w-400"
+              onChange={(e) => setF({ ...f, quantity_date: e.target.value })} />
+            <p className="t-ui">이미 보유한 수량과 기존 누적 판매량을 등록합니다.<br />등록한 뒤에는 기초 수량과 기준일을 다시 바꿀 수 없어요.</p>
           </div>
           <div className="cols-3">
             <InfoCard title={`제작 수량 ${made}개`} body="실제로 제작한 수량" />
@@ -237,54 +328,84 @@ function QuantityStep() {
                 <span className="table__grow">현재 재고</span>
                 <span className="table__grow">보충 기준</span>
               </div>
-              {rows.map((r, i) => (
-                <div key={r.option} className="table__row table__row--input">
-                  <span className="t-control" style={{ width: 200 }}>{r.option}</span>
-                  <input className="table__grow compact-input" inputMode="numeric" aria-label={`${r.option} 제작 수량`} value={r.made} onChange={update(i, 'made')} />
-                  <input className="table__grow compact-input" inputMode="numeric" aria-label={`${r.option} 누적 판매량`} value={r.sold} onChange={update(i, 'sold')} />
-                  <output className="table__grow compact-input compact-input--readonly">{(Number(r.made) || 0) - (Number(r.sold) || 0)}</output>
-                  <input className="table__grow compact-input" inputMode="numeric" aria-label={`${r.option} 보충 기준`} value={r.min} onChange={update(i, 'min')} />
+              {list.map((o) => (
+                <div key={o.name} className="table__row table__row--input">
+                  <span className="t-control" style={{ width: 200 }}>{o.name}</span>
+                  <input className="table__grow compact-input" inputMode="numeric" aria-label={`${o.name} 제작 수량`} value={q(o.name).made} onChange={update(o.name, 'made')} />
+                  <input className="table__grow compact-input" inputMode="numeric" aria-label={`${o.name} 누적 판매량`} value={q(o.name).sold} onChange={update(o.name, 'sold')} />
+                  <output className="table__grow compact-input compact-input--readonly">{(num(q(o.name).made) || 0) - (num(q(o.name).sold) || 0)}</output>
+                  <input className="table__grow compact-input" inputMode="numeric" aria-label={`${o.name} 보충 기준`} value={q(o.name).min} onChange={update(o.name, 'min')} />
                 </div>
               ))}
             </div>
-            <p className="t-ui">현재 재고는 제작 수량과 누적 판매량을 기준으로 계산해요. 반품·불량 등은 제품 정보의 재고 조정에서 기록해요.</p>
-            <p className="t-ui">보충 기준은 재고가 줄었을 때 확인할 기준이에요. 오늘 판매량은 날짜별 판매 기록으로 집계해요.</p>
+            {over && <p className="t-ui auth-field__error">누적 판매량이 제작 수량보다 많은 옵션이 있어요.</p>}
+            <p className="t-ui">보충 기준은 재고가 줄었을 때 확인할 기준이에요.</p>
           </Section>
           <div className="card card--muted">
             <div className="status-row">
               <p className="t-row-title">등록할 정보 확인</p>
-              <p className="t-ui" style={{ width: 180 }}>필수 정보 입력 완료</p>
+              <p className="t-ui" style={{ width: 180 }}>{ok ? '필수 정보 입력 완료' : '입력할 정보가 남아 있어요'}</p>
             </div>
-            <p className="t-control">사진 2장 · 제작 의도·소재·제작 과정 입력 완료<br />컬러·크기 4개 옵션 · 원가·판매가·수량 입력 완료</p>
+            <p className="t-control">사진 {f.photo_ids.length}장 · 제작 의도·소재·제작 과정 입력 완료<br />컬러·크기 {list.length}개 옵션 · 판매가·수량 {filled ? '입력 완료' : '입력 중'}</p>
             <p className="t-ui">등록 후 AI에서 제품을 확인하고 다음 작업을 선택할 수 있어요.</p>
           </div>
         </div>
       </div>
-      <PinnedFooter note="필수 정보 입력 완료 · 등록할 수 있어요.">
+      <PinnedFooter note={ok ? '필수 정보 입력 완료 · 등록할 수 있어요.' : '기준일과 옵션별 수량을 입력해주세요.'}>
         <div className="btn-row btn-row--tight">
           <Button href={paths.products}>나가기</Button>
-          <Button href={`${paths.productNew}?step=2`}>이전: 옵션·가격</Button>
-          <Button tone="ink" href={paths.chat}>등록하고 AI로 이어가기</Button>
+          <Button disabled={busy} onClick={() => save('draft', 2)}>이전: 옵션·가격</Button>
+          <Button disabled={busy} onClick={() => save('draft')}>임시 저장</Button>
+          <Button tone="ink" disabled={!ok || busy} onClick={() => save('registered')}>등록하고 AI로 이어가기</Button>
         </div>
       </PinnedFooter>
     </>
   )
 }
 
-// state=missing 이면 HF-PRD-09(필수 입력 안내) 상태로 연다.
-export default function ProductNew({ step = '1', state }) {
-  const [data, setData] = useState(state === 'missing'
-    ? { name: '칠보 컬러 팔찌', intent: '', material: '칠보 장식 · 은 체인', process: '' }
-    : {
-      name: '칠보 컬러 팔찌',
-      intent: '일상의 옷차림에 작은 색을 더할 수 있는 칠보 팔찌를 만듭니다.',
-      material: '칠보 장식 · 은 체인',
-      process: '도안 제작 → 칠보 채색·소성 → 체인 조립 → 검수·포장',
-    })
-  const set = (key) => (e) => setData({ ...data, [key]: e.target.value })
+function Form({ initial, step }) {
+  const { project } = useWorkspace()
+  const [f, setF] = useState(() => fromProduct(initial))
+  const [busy, setBusy] = useState(false)
+  const [toast, setToast] = useState('')
+  const set = (key) => (e) => setF({ ...f, [key]: e.target.value })
+
+  // nextStep이 있으면 그 단계로, registered면 AI 채팅으로 이동한다.
+  const save = async (status, nextStep) => {
+    setBusy(true)
+    try {
+      const body = toBody(f, status)
+      const saved = f.id ? await updateProduct(project.id, f.id, body) : await createProduct(project.id, body)
+      setF((prev) => ({ ...prev, id: saved.id, revision: saved.revision }))
+      if (status === 'registered') go(paths.chat)
+      else if (nextStep) go(`${paths.productNew}?step=${nextStep}&id=${saved.id}`)
+      else { setToast('작성 중인 제품을 저장했어요.'); if (!f.id) go(`${paths.productNew}?step=${step}&id=${saved.id}`) }
+    } catch (err) {
+      setToast(err.code === 'REVISION_CONFLICT' ? '다른 곳에서 먼저 수정했어요. 새로고침 후 다시 저장해주세요.' : err.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const props = { f, setF, set, save, busy, onError: setToast }
+  return (
+    <>
+      {step === '2' ? <OptionStep {...props} /> : step === '3' ? <QuantityStep {...props} /> : <BasicStep {...props} />}
+      {toast && <Toast message={toast} onDone={() => setToast('')} />}
+    </>
+  )
+}
+
+export default function ProductNew({ step = '1', id }) {
+  const { project } = useWorkspace()
+  const res = useLoad(() => (id ? listProducts(project.id).then((l) => l.find((p) => p.id === id) || null) : Promise.resolve(null)), [id, project.id])
   return (
     <Shell section="products">
-      {step === '2' ? <OptionStep /> : step === '3' ? <QuantityStep /> : <BasicStep data={data} set={set} />}
+      {res.loading ? null : (
+        <LoadState res={res}>
+          <Form key={`${id}-${step}`} initial={res.data} step={step} />
+        </LoadState>
+      )}
     </Shell>
   )
 }

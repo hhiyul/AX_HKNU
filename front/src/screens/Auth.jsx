@@ -3,13 +3,26 @@
 import { useEffect, useState } from 'react'
 import { Toast } from '../components/ui.jsx'
 import { go, paths } from '../router.js'
-import { brand, user } from '../data/sample.js'
+import * as authApi from '../api/auth.js'
+import { SAMPLE_MODE } from '../api/client.js'
+import { useSession } from '../session.jsx'
+import { useWorkspace } from '../workspace.jsx'
 import arrowLeft from '../assets/icon-arrow-left.svg'
 import eyeIcon from '../assets/icon-eye.svg'
 import checkIcon from '../assets/icon-selected.svg'
 
 const SAMPLE_EMAIL = 'creator@example.com'
 const SAMPLE_PASSWORD = 'sample-pass'
+const FAILED_MESSAGE = '이메일 또는 비밀번호를 다시 확인해주세요.'
+const PASSWORD_MIN = 8 // backend SignupRequest.password min_length
+
+// 받침에 맞춰 '으로/로'를 붙인다(받침 없음·ㄹ 받침은 '로').
+function withEuro(word) {
+  const code = word.charCodeAt(word.length - 1) - 0xac00
+  if (code < 0 || code > 11171) return `${word}(으)로`
+  const jong = code % 28
+  return `${word}${jong === 0 || jong === 8 ? '로' : '으로'}`
+}
 
 // HF / Auth / Brand Panel
 function BrandPanel() {
@@ -89,26 +102,38 @@ function AuthLink({ href, onClick, children }) {
 
 // HF-LG-01~07 로그인
 export function Login({ state }) {
+  const session = useSession()
   const preset = ['filled', 'failed', 'loading'].includes(state)
   const [email, setEmail] = useState(preset ? SAMPLE_EMAIL : '')
   const [password, setPassword] = useState(preset ? SAMPLE_PASSWORD : '')
   const [missing, setMissing] = useState(state === 'missing')
-  const [failed, setFailed] = useState(state === 'failed')
+  // 실패 안내 문구. 비어 있으면 안내를 숨긴다.
+  const [failed, setFailed] = useState(state === 'failed' ? FAILED_MESSAGE : '')
   const [loading, setLoading] = useState(state === 'loading')
 
+  // 샘플 모드: 처리 중 화면을 잠깐 보여준 뒤 브랜드 선택으로 넘어간다.
   useEffect(() => {
-    if (!loading) return undefined
+    if (!loading || !SAMPLE_MODE) return undefined
     const t = setTimeout(() => go(paths.loginBrand), 1200)
     return () => clearTimeout(t)
   }, [loading])
 
-  const submit = (e) => {
+  const submit = async (e) => {
     e.preventDefault()
-    if (!email.trim() || !password) { setMissing(true); setFailed(false); return }
+    if (loading) return
+    if (!email.trim() || !password) { setMissing(true); setFailed(''); return }
     setMissing(false)
-    if (!email.includes('@')) { setFailed(true); return }
-    setFailed(false)
+    if (!email.includes('@')) { setFailed(FAILED_MESSAGE); return }
+    setFailed('')
     setLoading(true)
+    if (SAMPLE_MODE) return
+    try {
+      session.signedIn(await authApi.login(email.trim(), password))
+      go(paths.loginBrand)
+    } catch (err) {
+      setLoading(false)
+      setFailed(err.status === 401 || err.status === 422 ? FAILED_MESSAGE : err.message)
+    }
   }
 
   return (
@@ -124,17 +149,17 @@ export function Login({ state }) {
           <AuthField id="login-email" label="이메일" type="email" placeholder="name@example.com" autoComplete="username"
             value={email} disabled={loading}
             error={missing && !email.trim() ? '이메일을 입력해 주세요.' : ''}
-            onChange={(e) => { setEmail(e.target.value); setFailed(false) }} />
+            onChange={(e) => { setEmail(e.target.value); setFailed('') }} />
           <AuthField id="login-password" label="비밀번호" password placeholder="비밀번호를 입력해주세요" autoComplete="current-password"
             value={password} disabled={loading}
             error={missing && !password ? '비밀번호를 입력해 주세요.' : ''}
-            onChange={(e) => { setPassword(e.target.value); setFailed(false) }} />
+            onChange={(e) => { setPassword(e.target.value); setFailed('') }} />
         </div>
         <div className="auth__feedback" aria-live="polite">
           {failed && (
             <p className="auth-alert t-ui" role="alert">
               <span className="auth-alert__icon" aria-hidden="true">!</span>
-              이메일 또는 비밀번호를 다시 확인해주세요.
+              {failed}
             </p>
           )}
         </div>
@@ -159,13 +184,27 @@ export function Login({ state }) {
 
 // HF-LG-08 로그인 후 · 브랜드 선택
 export function LoginBrand() {
+  const { user } = useSession()
+  const ws = useWorkspace()
+  // 브랜드를 고르면 그 브랜드의 프로젝트로, 프로젝트가 없으면 프로젝트 만들기로 간다.
+  const enter = (b) => {
+    ws.selectBrand(b.id)
+    go(ws.projects.some((p) => p.brandId === b.id) ? paths.home : paths.setupProject)
+  }
   return (
     <AuthLayout>
       <div className="auth__stack">
-        <AuthHeading title={`반가워요, ${user.name}님`}>관리할 브랜드를 선택하거나 새 브랜드를 만들어보세요.</AuthHeading>
-        <AuthButton href={paths.home}>{brand.name}으로 들어가기</AuthButton>
-        <p className="t-ui c-body">칠보 장신구 · 프로젝트 1개</p>
-        <AuthButton tone="outline" href={paths.setupBrand}>새 브랜드 만들기</AuthButton>
+        <AuthHeading title={`반가워요, ${user?.name || ''}님`}>관리할 브랜드를 선택하거나 새 브랜드를 만들어보세요.</AuthHeading>
+        {ws.brands.map((b) => {
+          const count = ws.projects.filter((p) => p.brandId === b.id).length
+          return (
+            <div key={b.id} className="auth__stack auth__stack--tight">
+              <AuthButton onClick={() => enter(b)}>{withEuro(b.name)} 들어가기</AuthButton>
+              <p className="t-ui c-body">{[b.fields.join(' · '), `프로젝트 ${count}개`].filter(Boolean).join(' · ')}</p>
+            </div>
+          )
+        })}
+        <AuthButton tone={ws.brands.length ? 'outline' : 'primary'} href={`${paths.setupBrand}?new=1`}>새 브랜드 만들기</AuthButton>
         <AuthButton tone="outline" href={paths.login}>로그인으로 돌아가기</AuthButton>
       </div>
     </AuthLayout>
@@ -174,26 +213,50 @@ export function LoginBrand() {
 
 // HF 회원가입
 export function Signup() {
-  const [form, setForm] = useState({ name: user.name, email: SAMPLE_EMAIL, password: SAMPLE_PASSWORD, confirm: SAMPLE_PASSWORD })
-  const [agree, setAgree] = useState(true)
+  const session = useSession()
+  const [form, setForm] = useState(SAMPLE_MODE
+    ? { name: '김창작', email: SAMPLE_EMAIL, password: SAMPLE_PASSWORD, confirm: SAMPLE_PASSWORD }
+    : { name: '', email: '', password: '', confirm: '' })
+  const [agree, setAgree] = useState(SAMPLE_MODE)
   const [tried, setTried] = useState(false)
-  const set = (k) => (e) => setForm({ ...form, [k]: e.target.value })
+  const [busy, setBusy] = useState(false)
+  const [emailTaken, setEmailTaken] = useState('')
+  const [serverError, setServerError] = useState('')
+  const set = (k) => (e) => {
+    setForm({ ...form, [k]: e.target.value })
+    if (k === 'email') setEmailTaken('')
+  }
   const mismatch = form.confirm && form.password !== form.confirm
-  const submit = () => {
+  const shortPassword = form.password && form.password.length < PASSWORD_MIN
+  const emailError = (tried && !form.email.trim() && '이메일을 입력해 주세요.')
+    || (tried && form.email.trim() && !form.email.includes('@') && '이메일 형식을 확인해 주세요.') || emailTaken
+  const submit = async () => {
     setTried(true)
-    if (!form.name.trim() || !form.email.trim() || !form.password || mismatch || !agree) return
-    go(paths.authVerify)
+    setServerError('')
+    if (!form.name.trim() || !form.email.trim() || !form.email.includes('@') || !form.password || shortPassword || mismatch || !agree) return
+    if (SAMPLE_MODE) { go(paths.authVerify); return }
+    setBusy(true)
+    try {
+      // 백엔드는 가입과 함께 로그인 쿠키를 준다. 이메일 인증은 아직 없어 바로 브랜드 설정으로 간다.
+      session.signedIn(await authApi.signup({ email: form.email.trim(), password: form.password, creatorName: form.name.trim() }))
+      go(paths.setupBrand)
+    } catch (err) {
+      setBusy(false)
+      if (err.code === 'EMAIL_TAKEN') setEmailTaken(err.message)
+      else setServerError(err.message)
+    }
   }
   return (
     <AuthLayout>
       <div className="auth__stack">
         <AuthHeading title="회원가입">창작 활동을 한곳에서 관리할 계정을 만드세요.</AuthHeading>
-        <AuthField id="signup-name" label="이름" value={form.name} onChange={set('name')}
+        <AuthField id="signup-name" label="이름" value={form.name} onChange={set('name')} maxLength={50} autoComplete="name"
           error={tried && !form.name.trim() ? '이름을 입력해 주세요.' : ''} />
         <AuthField id="signup-email" label="이메일" type="email" placeholder="name@example.com" value={form.email} onChange={set('email')}
-          error={tried && !form.email.trim() ? '이메일을 입력해 주세요.' : ''} />
+          autoComplete="email" error={emailError || ''} />
         <AuthField id="signup-password" label="비밀번호" password autoComplete="new-password" value={form.password} onChange={set('password')}
-          error={tried && !form.password ? '비밀번호를 입력해 주세요.' : ''} />
+          placeholder={`${PASSWORD_MIN}자 이상`}
+          error={(tried && !form.password && '비밀번호를 입력해 주세요.') || (shortPassword && `비밀번호는 ${PASSWORD_MIN}자 이상이어야 해요.`) || ''} />
         <AuthField id="signup-confirm" label="비밀번호 확인" password autoComplete="new-password" value={form.confirm} onChange={set('confirm')}
           error={mismatch ? '비밀번호가 서로 달라요.' : ''} />
         <button type="button" className="auth-agree t-ui" aria-pressed={agree} onClick={() => setAgree(!agree)}>
@@ -201,8 +264,26 @@ export function Signup() {
           {agree && <img src={checkIcon} alt="" width="16" height="16" />}
         </button>
         {tried && !agree && <p className="t-ui auth-field__error">약관에 동의해야 가입할 수 있어요.</p>}
-        <AuthButton onClick={submit}>인증 메일 보내기</AuthButton>
+        {serverError && (
+          <p className="auth-alert t-ui" role="alert"><span className="auth-alert__icon" aria-hidden="true">!</span>{serverError}</p>
+        )}
+        <AuthButton onClick={submit} disabled={busy} aria-busy={busy}>
+          {busy ? <><span className="auth-spinner" aria-hidden="true" />가입하는 중</> : '인증 메일 보내기'}
+        </AuthButton>
         <AuthButton tone="outline" href={paths.login}>로그인으로 돌아가기</AuthButton>
+      </div>
+    </AuthLayout>
+  )
+}
+
+// 서버·DB 문제로 로그인 상태를 확인하지 못했을 때
+export function SessionError({ error, onRetry }) {
+  return (
+    <AuthLayout>
+      <div className="auth__stack">
+        <AuthHeading title="서버에 연결하지 못했어요">{error?.message || '잠시 후 다시 시도해 주세요.'}</AuthHeading>
+        <AuthButton onClick={onRetry}>다시 시도</AuthButton>
+        <AuthButton tone="outline" href={paths.login}>로그인 화면으로</AuthButton>
       </div>
     </AuthLayout>
   )

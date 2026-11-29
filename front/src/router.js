@@ -51,7 +51,8 @@ export const paths = {
   // 06~10 문서 · 자료
   docNew: '/docs/new',
   docPick: (type) => `/docs/new/${type}`,
-  doc: (type, section) => `/docs/${type}/${section}`,
+  // 문서 id 기준
+  docEdit: (id, section) => `/docs/edit/${id}${section ? `/${section}` : ''}`,
   library: '/docs/library',
   libraryNote: '/docs/library/note',
   libraryContact: '/docs/library/contact',
@@ -60,9 +61,9 @@ export const paths = {
   // 14 정산
   unpaid: '/finance/unpaid',
   docManage: (id) => `/docs/manage/${id}`,
-  review: (type) => `/docs/review/${type}`,
-  preview: (type) => `/docs/preview/${type}`,
-  done: (type) => `/docs/done/${type}`,
+  review: (id) => `/docs/review/${id}`,
+  preview: (id) => `/docs/preview/${id}`,
+  done: (id) => `/docs/done/${id}`,
   // 11 SNS
   snsSetup: '/sns/new',
   snsEdit: '/sns/edit',

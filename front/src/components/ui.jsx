@@ -81,9 +81,11 @@ export function TextField({ label, placeholder, help, id, ...rest }) {
 }
 
 // Wire / Start / Suggested Action
-export function SuggestedAction({ title, body, action = '시작하기', href }) {
+export function SuggestedAction({ title, body, action = '시작하기', href, onClick }) {
+  const onKeyDown = (e) => { if (!href && onClick && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onClick() } }
   return (
-    <a className="suggested" href={href ? `#${href}` : undefined} role={href ? undefined : 'button'} tabIndex={0}>
+    <a className="suggested" href={href ? `#${href}` : undefined} role={href ? undefined : 'button'} tabIndex={0}
+      onClick={href ? undefined : onClick} onKeyDown={onKeyDown}>
       <p className="t-row-title">{title}</p>
       <p>{body}</p>
       <p className="suggested__action">{action}</p>
@@ -175,6 +177,21 @@ export function ChoiceGroup({ label, help, options, value, onChange, multiple = 
       {help && <p className="t-ui c-body">{help}</p>}
     </div>
   )
+}
+
+// useLoad 결과에 맞춰 불러오는 중 · 오류 · 내용을 보여준다.
+export function LoadState({ res, children }) {
+  if (res.loading && !res.data) return <p className="t-ui c-body" role="status">불러오는 중…</p>
+  if (res.error) {
+    return (
+      <div className="notice">
+        <p className="t-row-title">불러오지 못했어요.</p>
+        <p className="t-ui">{res.error.message}</p>
+        <div className="btn-row"><Button onClick={res.reload}>다시 시도</Button></div>
+      </div>
+    )
+  }
+  return children
 }
 
 export function Divider() {

@@ -1,0 +1,60 @@
+# AI(에이전트) 테스트 전용 서버. 꺼지면 데이터가 사라지는 임시 MongoDB만 쓰고 .env의 실제 DB 주소는 넘기지 않는다.
+# 켜기:   docker compose -f docker-compose.aitest.yml up -d --build
+# 끄기:   docker compose -f docker-compose.aitest.yml down        (DB도 함께 비워진다)
+# 화면 http://localhost:8081 · API 직접 http://127.0.0.1:8001 (Swagger /docs)
+name: ax-aitest
+
+services:
+  mongo:
+    image: mongo:8
+    tmpfs:
+      - /data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.runCommand({ping:1}).ok"]
+      interval: 2s
+      timeout: 5s
+      retries: 20
+
+  # front/nginx.conf가 http://backend:8000 으로 넘기므로 서비스 이름은 backend로 둔다.
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    ports:
+      - "127.0.0.1:${AITEST_BACKEND_PORT:-8001}:8000"
+    environment:
+      MONGO_DETAILS: mongodb://mongo:27017/ax_aitest
+      # 이 임시 서버 전용 고정 테스트 값(실제 비밀값 아님)
+      JWT_SECRET: aitest-only-secret-not-for-real-use-0123456789
+      COOKIE_SECURE: "false"
+      # demo는 실제 호출 없는 모의 응답(비용 없음). 실제 모델로 볼 때만 AITEST_AI_PROVIDER=openai 등으로 바꾼다.
+      AI_PROVIDER: "${AITEST_AI_PROVIDER:-demo}"
+      OPENAI_API_KEY: "${AITEST_OPENAI_API_KEY:-}"
+      OPENAI_BASE_URL: "${OPENAI_BASE_URL:-https://api.openai.com/v1}"
+      OPENAI_MODEL: "${OPENAI_MODEL:-gpt-6-luna}"
+      UPLOAD_DIR: /tmp/uploads
+    depends_on:
+      mongo:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/openapi.json', timeout=3)"
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+
+  front:
+    build:
+      context: ./front
+      dockerfile: Dockerfile
+      args:
+        VITE_API_BASE_URL: /api
+    ports:
+      - "${AITEST_FRONT_PORT:-8081}:80"
+    depends_on:
+      backend:
+        condition: service_healthy

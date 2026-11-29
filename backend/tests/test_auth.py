@@ -14,7 +14,7 @@ async def test_signup_sets_httponly_cookie_and_hides_hash(client, db):
     cookie = res.headers["set-cookie"].lower()
     assert "access_token=" in cookie and "httponly" in cookie and "samesite=lax" in cookie
     assert "password_hash" not in res.text and "password123" not in res.text
-    assert set(res.json()) == {"id", "email", "creator_name", "created_at", "updated_at"}
+    assert set(res.json()) == {"id", "email", "creator_name", "theme", "created_at", "updated_at"}
     saved = await db.users.find_one({"email": "a@test.com"})
     assert saved["password_hash"].startswith("$argon2id$")
 
@@ -106,3 +106,14 @@ async def test_patch_profile_changes_creator_name_only(client, login):
     assert (await client.patch("/profile", json={"email": "b@test.com"})).status_code == 422
     client.cookies.clear()
     assert (await client.patch("/profile", json={"creator_name": "x"})).status_code == 401
+
+
+async def test_patch_profile_theme(client, login):
+    await login(client)
+    me = (await client.get("/auth/me")).json()
+    assert me["theme"] == "system"
+    res = await client.patch("/profile", json={"theme": "dark"})
+    assert res.status_code == 200
+    assert res.json()["theme"] == "dark"
+    assert res.json()["creator_name"] == me["creator_name"]
+    assert (await client.patch("/profile", json={"theme": "blue"})).status_code == 422

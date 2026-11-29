@@ -1,18 +1,29 @@
 import { useState } from 'react'
 import chevronUp from '../assets/chevron-up.svg'
-import { brand, project, recentConversations, user } from '../data/sample.js'
-import { paths } from '../router.js'
+import { listConversations } from '../api/chat.js'
+import { SAMPLE_MODE, useLoad } from '../api/client.js'
+import { updateTheme } from '../api/auth.js'
+import { go, paths } from '../router.js'
+import { useSession } from '../session.jsx'
+import { applyTheme } from '../theme.js'
+import { Button, Choice, Dialog } from './ui.jsx'
+import { useWorkspace } from '../workspace.jsx'
 
 // HF / Workspace / rail : 어두운 브랜드 목록 · 아래 프로필
 function BrandRail() {
+  const userName = useSession()?.user?.name || '나'
+  const { brands, brand, selectBrand } = useWorkspace()
   return (
     <nav className="brand-rail" aria-label="브랜드">
       <a className="brand-rail__logo" href={`#${paths.home}`} aria-label="AX 홈">AX</a>
-      <a className="brand-rail__brand t-ui" href={`#${paths.home}`} title={brand.name}>{brand.short}</a>
-      <button type="button" className="brand-rail__add" aria-label="브랜드 추가">＋</button>
+      {brands.map((b) => (
+        <a key={b.id} className="brand-rail__brand t-ui" href={`#${paths.brand}`} title={b.name}
+          aria-current={b.id === brand?.id ? 'true' : undefined} onClick={() => selectBrand(b.id)}>{b.short}</a>
+      ))}
+      <a className="brand-rail__add" href={`#${paths.setupBrand}?new=1`} aria-label="브랜드 추가">＋</a>
       <div className="brand-rail__spacer" />
-      <a className="brand-rail__profile" href={`#${paths.account}`} title={`${user.name} · 내 계정`} aria-label="내 계정">
-        {user.name.slice(0, 1)}
+      <a className="brand-rail__profile" href={`#${paths.account}`} title={`${userName} · 내 계정`} aria-label="내 계정">
+        {userName.slice(0, 1)}
       </a>
     </nav>
   )
@@ -25,24 +36,82 @@ function NavItem({ to, active, children }) {
 }
 
 function SidebarHead() {
+  const { brand, project } = useWorkspace()
   return (
     <>
-      <a className="t-row-title" href={`#${paths.settings}`}>{brand.name}</a>
-      <a className="t-control" href={`#${paths.home}`}>{project.name}</a>
+      <a className="t-row-title" href={`#${paths.brand}`}>{brand?.name}</a>
+      <a className="t-control" href={`#${paths.home}`}>{project?.name}</a>
       <p className="t-ui c-body">프로젝트</p>
       <div className="sidebar__divider" />
     </>
   )
 }
 
+const THEMES = [['system', '기기 설정'], ['light', '라이트'], ['dark', '다크']]
+
+// 설정 창: 로그인 정보 · 화면 테마(계정에 저장) · 로그아웃
+function SettingsDialog({ onClose }) {
+  const session = useSession()
+  const user = session.user
+  const [theme, setTheme] = useState(user?.theme || 'system')
+  const [error, setError] = useState('')
+
+  const pick = async (next) => {
+    const prev = theme
+    setTheme(next)
+    applyTheme(next) // 바로 보이게 먼저 적용
+    setError('')
+    if (SAMPLE_MODE) return
+    try {
+      session.signedIn(await updateTheme(next))
+    } catch (err) {
+      setTheme(prev)
+      applyTheme(prev)
+      setError(err.message)
+    }
+  }
+  const signOut = async () => {
+    await session.signOut()
+    go(paths.login)
+  }
+
+  return (
+    <Dialog title="설정" size="medium" onClose={onClose}>
+      <section className="settings-group">
+        <p className="t-row-title">로그인 정보</p>
+        <div className="settings-card">
+          <div className="table__identity" style={{ flex: 1 }}>
+            <p className="t-control">{user?.name}</p>
+            <p className="t-ui c-body">{user?.email}</p>
+          </div>
+          <Button href={paths.account} onClick={onClose}>계정 관리</Button>
+        </div>
+      </section>
+      <section className="settings-group">
+        <p className="t-row-title">화면 테마</p>
+        <div className="choice-row choice-row--tight" role="radiogroup" aria-label="화면 테마">
+          {THEMES.map(([k, l]) => <Choice key={k} selected={theme === k} onClick={() => pick(k)}>{l}</Choice>)}
+        </div>
+        <p className="t-ui c-body">기기 설정을 고르면 운영체제의 라이트·다크 설정을 따라요. 계정에 저장돼 다른 기기에서도 같아요.</p>
+        {error && <p className="t-ui auth-field__error">{error}</p>}
+      </section>
+      <div className="dialog__actions dialog__actions--split">
+        <Button tone="ink" onClick={signOut}>로그아웃</Button>
+        <Button onClick={onClose}>닫기</Button>
+      </div>
+    </Dialog>
+  )
+}
+
 function SidebarFoot({ section }) {
+  const [open, setOpen] = useState(false)
   return (
     <div className="sidebar__footer">
       <div className="sidebar__divider" />
       <a className="sidebar__footer-link" href={`#${paths.notifications}`}
         aria-current={section === 'notifications' ? 'page' : undefined}>알림함</a>
-      <a className="sidebar__footer-link" href={`#${paths.settings}`}
-        aria-current={section === 'settings' ? 'page' : undefined}>설정</a>
+      <button type="button" className="sidebar__footer-link" aria-haspopup="dialog" onClick={() => setOpen(true)}>설정</button>
+      {open && <SettingsDialog onClose={() => setOpen(false)} />}
     </div>
   )
 }
@@ -50,6 +119,10 @@ function SidebarFoot({ section }) {
 // AI Wire / History Accordion + Recent Five Conversations
 function ChatHistory({ activeId }) {
   const [open, setOpen] = useState(true)
+  const { project } = useWorkspace()
+  const res = useLoad(() => listConversations(project.id), [project.id, activeId])
+  const recentConversations = (res.data || []).filter((c) => c.message_count > 0).slice(0, 5)
+    .map((c) => ({ id: c.id, title: c.title || c.preview || '제목 없는 대화' }))
   return (
     <div className="history">
       <button type="button" className="history__header" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
@@ -112,9 +185,10 @@ const BRAND_NAV = [
 ]
 
 function BrandSidebar({ section }) {
+  const { brand } = useWorkspace()
   return (
     <aside className="sidebar sidebar--brand" aria-label="브랜드 메뉴">
-      <a className="t-row-title" href={`#${paths.brand}`}>{brand.name}</a>
+      <a className="t-row-title" href={`#${brand ? paths.brand : paths.setupBrand}`}>{brand?.name || '새 브랜드'}</a>
       <p className="t-control">프로젝트 만들기 전</p>
       <p className="t-ui c-body">브랜드</p>
       <div className="sidebar__divider" />
