@@ -1,6 +1,6 @@
 // 백엔드 /projects/{id}/docs (backend/app/routers/docs.py, schemas/docs.py)
 // 문서 = 양식(funding·business_plan)의 항목(section) 목록. 항목마다 임시 입력(draft)·저장 본문(text)·검토 완료(REVIEWED).
-import { BASE, del, get, patch, post, put } from './client.js'
+import { BASE, del, get, patch, post, put, uuid } from './client.js'
 
 const base = (pid) => `/projects/${pid}/docs`
 const sec = (pid, docId, sectionId) => `${base(pid)}/${docId}/sections/${sectionId}`
@@ -8,7 +8,7 @@ const sec = (pid, docId, sectionId) => `${base(pid)}/${docId}/sections/${section
 export const listDocs = (pid, status = 'active') => get(`${base(pid)}?status=${status}`)
 export const getDoc = (pid, id) => get(`${base(pid)}/${id}`)
 export const createDoc = (pid, body) =>
-  post(base(pid), body, { headers: { 'Idempotency-Key': crypto.randomUUID() } })
+  post(base(pid), body, { headers: { 'Idempotency-Key': uuid() } })
 export const renameDoc = (pid, id, title, revision) => patch(`${base(pid)}/${id}`, { title, revision })
 export const trashDoc = (pid, id) => del(`${base(pid)}/${id}`)
 export const restoreDoc = (pid, id) => post(`${base(pid)}/${id}/restore`)
