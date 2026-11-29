@@ -60,13 +60,13 @@ async def test_answer_is_streamed_and_saved(db, setup):
     assert str(run_id) not in runtime.tasks
 
 
-async def test_read_tool_returns_plan_and_reference_sections(db, setup):
+async def test_read_tool_returns_products_and_reference_sections(db, setup):
     client, pid = setup["client"], setup["project_id"]
     rid = (await client.post("/projects", json={"name": "지난 팔찌"})).json()["id"]
-    await client.put(f"/projects/{rid}/items/plan/ck_02", json={"content": "선물 고객", "revision": 1})
-    await client.put(f"/projects/{pid}/items/plan/ck_01", json={"content": "칠보 팔찌", "revision": 1})
+    await client.post(f"/projects/{rid}/products", json={"name": "지난 반지", "intent": "선물 고객"})
+    await client.post(f"/projects/{pid}/products", json={"name": "칠보 팔찌", "intent": "일상용"})
     await client.patch(f"/projects/{pid}", json={"chip_refs": [rid], "revision": 1})
-    keys = ["ck_01", f"ref:{rid}:ck_02"]
+    keys = ["products", f"ref:{rid}:products"]
     tool = {"type": "tool", "name": "read_project_sections", "call_id": "c1", "arguments": json.dumps({"keys": keys})}
     provider = FakeProvider([[tool, COMPLETED], answer("읽었어요")])
     runtime = runtime_with(provider)
@@ -74,10 +74,9 @@ async def test_read_tool_returns_plan_and_reference_sections(db, setup):
     await asyncio.wait_for(task, 5)
     output = provider.calls[1]["input"][-1]
     assert output["type"] == "function_call_output" and output["call_id"] == "c1"
-    contents = [section["content"] for section in json.loads(output["output"])]
-    assert contents == ["칠보 팔찌", "선물 고객"]
-    plan = await db.items.find_one({"project_id": ObjectId(pid), "key": "ck_01"})
-    assert plan["revision"] == 2
+    sections = json.loads(output["output"])
+    assert [[(p["name"], p["intent"]) for p in section["items"]] for section in sections] == [
+        [("칠보 팔찌", "일상용")], [("지난 반지", "선물 고객")]]
     assert (await db.ai_runs.find_one({"_id": run_id}))["status"] == "completed"
 
 

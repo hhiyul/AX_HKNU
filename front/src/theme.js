@@ -1,25 +1,22 @@
-// 화면 테마(밝음/어두움)를 읽고 적용한다. 고른 값은 브라우저에 저장해 다음 방문에도 유지한다.
-const STORAGE_KEY = 'ax-theme'
+// 화면 테마: 'light' | 'dark' | 'system'(기기 설정을 따름)
+// 계정(백엔드 /profile theme)에 저장하고, 첫 화면이 깜빡이지 않게 이 브라우저에도 기억한다.
+const KEY = 'ax.theme'
+const media = typeof window !== 'undefined' ? window.matchMedia('(prefers-color-scheme: dark)') : null
+let current = 'system'
 
-function readSavedTheme() {
-  try {
-    const saved = localStorage.getItem(STORAGE_KEY)
-    if (saved === 'dark' || saved === 'light') return saved
-  } catch {
-    // 저장소를 못 쓰는 환경이면 시스템 설정을 따른다.
-  }
-  return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+function resolve(pref) {
+  return pref === 'system' ? (media?.matches ? 'dark' : 'light') : pref
 }
 
-export function currentTheme() {
-  return document.documentElement.dataset.theme || 'light'
+export function applyTheme(pref = 'system') {
+  current = ['light', 'dark', 'system'].includes(pref) ? pref : 'system'
+  document.documentElement.dataset.theme = resolve(current)
+  try { localStorage.setItem(KEY, current) } catch { /* 저장 불가면 무시 */ }
 }
 
-export function setTheme(theme) {
-  document.documentElement.dataset.theme = theme
-  try { localStorage.setItem(STORAGE_KEY, theme) } catch { /* 저장 실패는 이번 방문에만 적용 */ }
+export function savedTheme() {
+  try { return localStorage.getItem(KEY) || 'system' } catch { return 'system' }
 }
 
-export function applyInitialTheme() {
-  document.documentElement.dataset.theme = readSavedTheme()
-}
+// 기기 설정이 바뀌면 'system'일 때만 따라간다.
+media?.addEventListener?.('change', () => { if (current === 'system') applyTheme('system') })

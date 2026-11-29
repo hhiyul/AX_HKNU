@@ -54,9 +54,6 @@ async def _one_reference(db, project: dict, doc: dict, reference) -> dict:
         return await _brand_reference(db, project)
     if not ident:
         raise _invalid(f"{kind}에는 id가 필요합니다.")
-    if kind == "plan":
-        item = await items.get_item(db, project["_id"], "plan", ident)
-        return {"type": "plan", "id": ident, "title": item["title"], "state": item["state"], "content": item["content"]}
     if kind == "record":
         item = await items.get_item(db, project["_id"], "record", ident)
         return {"type": "record", "id": ident, "title": item["title"], "content": item["content"]}
@@ -161,7 +158,7 @@ async def build_target(
         if ref.type == "note":
             resolved.append(await _one_reference(db, project, doc, ref))
             continue
-        key = {"plan": ref.id, "brand": "linked_brand", "section": f"target:{doc_id}:{ref.id}"}.get(ref.type, f"{ref.type}:{ref.id}")
+        key = {"brand": "linked_brand", "section": f"target:{doc_id}:{ref.id}"}.get(ref.type, f"{ref.type}:{ref.id}")
         if not reference_scope.allows(scope, key):
             continue
         if ref.type == "message":

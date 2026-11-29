@@ -100,9 +100,9 @@ class PreviewOut(BaseModel):
 
 
 class Reference(RequestModel):
-    # plan 기획 항목(ck_01~ck_06), section 같은 문서의 다른 항목, brand 연결 브랜드,
-    # record AI와 함께 정리한 내용, message 대화 메시지, note 사용자가 적은 발췌
-    type: Literal["plan", "section", "brand", "record", "message", "note", "file", "product", "contact"]
+    # section 같은 문서의 다른 항목, brand 연결 브랜드, product 제품(상품기획), record AI와 함께 정리한 내용,
+    # message 대화 메시지, note 사용자가 적은 발췌, file 내 파일, contact 거래처
+    type: Literal["section", "brand", "record", "message", "note", "file", "product", "contact"]
     id: str | None = None
     text: Annotated[str, StringConstraints(max_length=5000)] | None = None
 

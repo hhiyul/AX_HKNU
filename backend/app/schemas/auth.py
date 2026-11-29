@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import AfterValidator, BaseModel, EmailStr, Field
 
@@ -19,13 +19,20 @@ class LoginRequest(RequestModel):
     password: str = Field(max_length=128)
 
 
+Theme = Literal["light", "dark", "system"]
+
+
 class ProfileUpdate(RequestModel):
-    creator_name: CreatorName
+    # 보낸 필드만 바꾼다.
+    creator_name: CreatorName | None = None
+    # 화면 테마. system은 기기 설정을 따른다.
+    theme: Theme | None = None
 
 
 class UserOut(BaseModel):
     id: str
     email: str
     creator_name: str
+    theme: Theme = "system"
     created_at: datetime
     updated_at: datetime

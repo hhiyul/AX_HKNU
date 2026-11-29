@@ -7,9 +7,8 @@ from pymongo.asynchronous.database import AsyncDatabase
 
 from app.ai.export import ExportError, export
 from app.errors import AppError
-from app.services import items
+from app.services import catalog, items
 
-STATE_LABELS = {"WRITTEN": "작성됨", "SKIPPED": "미작성"}
 EMPTY = "(내용 없음)"
 
 
@@ -37,19 +36,33 @@ async def document_export(db: AsyncDatabase, project_id: ObjectId, key: str, fmt
     return await _file(document["content"] or "", fmt, document["title"] or "산출물")
 
 
-def _plan_section(item: dict) -> str:
-    body = item["content"] or EMPTY
-    if item["amount"] is not None:
-        body += f"\n\n금액: {item['amount']:,}원"
-    number = int(item["key"].removeprefix("ck_"))
-    return f"## {number}. {item['title']} · {STATE_LABELS[item['state']]}\n\n{body}"
+def _won(value) -> str:
+    return f"{value:,}원" if value is not None else "미정"
+
+
+def _product_section(product: dict) -> str:
+    """제품 하나의 기획: 제작 의도·소재·제작 과정·원가·판매가·옵션."""
+    status = "등록 완료" if product.get("status") == "registered" else "작성 중"
+    lines = [
+        f"## {product.get('name') or '이름 없는 제품'} · {status}",
+        f"- 제작 의도: {product.get('intent') or EMPTY}",
+        f"- 소재: {product.get('material') or EMPTY}",
+        f"- 제작 과정: {product.get('process') or EMPTY}",
+        f"- 제작원가: {_won(product.get('cost'))}",
+        f"- 판매가: {_won(product.get('sale_price'))}{' (예상)' if product.get('price_estimated') else ''}",
+    ]
+    options = [o.get("name") for o in product.get("options") or [] if o.get("name")]
+    if options:
+        lines.append(f"- 옵션: {', '.join(options)}")
+    return "\n".join(lines)
 
 
 async def plan_export(db: AsyncDatabase, project: dict, fmt: str) -> dict:
-    """6개 기획 항목(미작성 포함)과 AI와 함께 정리한 내용을 한 파일로 모은다."""
+    """상품기획 = 등록한 제품의 기획 정보. AI와 함께 정리한 내용도 함께 모은다."""
     name = project.get("name") or "프로젝트"
-    chunks = [f"# 저장된 상품 기획 · {name}"]
-    chunks += [_plan_section(item) for item in await items.list_items(db, project["_id"], "plan")]
+    chunks = [f"# 상품 기획 · {name}"]
+    products = await db.products.find(catalog.query(project, project["user_id"], "products")).sort("created_at", 1).to_list()
+    chunks += [_product_section(product) for product in products] or ["(등록한 제품이 없습니다)"]
     for record in await items.list_items(db, project["_id"], "record"):
         chunks.append(f"## AI와 함께 정리한 내용: {record['title']}\n\n{record['content'] or EMPTY}")
     return await _file("\n\n".join(chunks), fmt, f"{name} 상품 기획")

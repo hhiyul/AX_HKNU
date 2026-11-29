@@ -137,6 +137,8 @@ class ToolBox:
         read_offered: bool = True,
         source_reader=None,
         task_offered: bool = False,
+        task_registrar=None,
+        file_maker=None,
     ):
         self.emit = emit
         self.source_reader = source_reader
@@ -160,9 +162,19 @@ class ToolBox:
             self.tools.append(ROUTE_TOOL)
         if record_offered:
             self.tools.append(RECORD_TOOL)
-        if task_offered:
+        # 사용자가 일정 등록을 직접 요청했으면 후보 대신 실제 등록 도구를 준다.
+        self.task_registrar = task_registrar
+        if task_registrar is not None:
+            from app.services.task_commands import REGISTER_TOOL
+            self.tools.append(REGISTER_TOOL)
+        elif task_offered:
             from app.services.task_proposals import SUGGEST_TOOL
             self.tools.append({**SUGGEST_TOOL, "description": "Prepare up to five task candidates from this conversation. No registration occurs. Dates require user confirmation; use null when unknown. Never claim a task was registered or changed."})
+        # 사용자가 PDF·Word 같은 파일을 직접 요청했으면 파일을 실제로 만드는 도구를 준다.
+        self.file_maker = file_maker
+        if file_maker is not None:
+            from app.services.file_commands import MAKE_FILE_TOOL
+            self.tools.append(MAKE_FILE_TOOL)
         # AI가 만든 기록 검토안 {title, content}. 답변 메시지에 함께 남긴다.
         self.record_draft: dict | None = None
         # 검색으로 확인한 출처 주소. 문서의 출처 기록에 쓴다.
@@ -197,6 +209,10 @@ class ToolBox:
                 from app.services.task_proposals import parse_proposals
                 self.proposals = parse_proposals(call.get("arguments"), home.korean_today())
                 result = {"status": "confirmation_required", "count": len(self.proposals), "registered": False}
+            elif call["name"] == "register_tasks":
+                result = await self._register_tasks(args)
+            elif call["name"] == "make_file":
+                result = await self._make_file(args)
             elif call["name"] == "read_project_sections":
                 result = await self._read(args)
             elif call["name"] == "propose_record":
@@ -210,6 +226,25 @@ class ToolBox:
                  "output": json.dumps(result, ensure_ascii=False, default=str)},
             ])
         return tail
+
+    async def _register_tasks(self, args) -> dict:
+        await self.emit("tool_started", "일정을 등록하고 있습니다.")
+        result = await self.task_registrar.register(args)
+        count = len([t for t in result["registered"] if not t["existing"]])
+        await self.emit("tool_finished", f"일정 {count}개를 등록했습니다." if count else "새로 등록한 일정이 없습니다.")
+        if result["registered"]:
+            await self.emit("tasks_registered", json.dumps(result["registered"], ensure_ascii=False))
+        return result
+
+    async def _make_file(self, args) -> dict:
+        await self.emit("tool_started", "파일을 만들고 있습니다.")
+        result = await self.file_maker.make(args)
+        if result["status"] == "created":
+            await self.emit("tool_finished", f"{result['file']['file_name']} 파일을 만들었습니다.")
+            await self.emit("file_created", json.dumps(result["file"], ensure_ascii=False))
+        else:
+            await self.emit("tool_finished", "파일을 만들지 못했습니다.")
+        return result
 
     async def _propose_record(self, args) -> dict:
         """기록 검토안을 화면에 보여 주기만 한다. 저장은 사용자가 검수한 뒤 POST /items/record로 한다."""

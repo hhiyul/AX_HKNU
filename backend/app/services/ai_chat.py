@@ -460,6 +460,8 @@ class _RunJob:
             record_offered=not self.document_mode,
             source_reader=reader,
             task_offered=not self.document_mode,
+            task_registrar=self._task_registrar(),
+            file_maker=self._file_maker(),
         )
         if self.document_mode:
             history = self._document_history(history)
@@ -523,7 +525,7 @@ class _RunJob:
         except (TypeError, ValueError):
             raise ContextError("INVALID_TOOL_ARGUMENTS") from None
         self.document_mode, self.pieces = True, []
-        self.toolbox.remove({"route_document", "propose_record", "suggest_tasks"})
+        self.toolbox.remove({"route_document", "propose_record", "suggest_tasks", "register_tasks"})
         # 문서 답변에는 기록 검토안을 붙이지 않는다.
         self.toolbox.record_draft = None
         self.toolbox.proposals = []
@@ -560,9 +562,28 @@ class _RunJob:
         await self._after_save(message)
         return True
 
+    def _task_registrar(self):
+        """일정 등록을 직접 요청한 채팅에만 실제 등록 도구를 준다. 문서 작성·이어 쓰기에는 주지 않는다."""
+        from app.services.task_commands import TaskRegistrar, is_task_registration_request
+        if self.document_mode or getattr(self, "continuation", None) or not is_task_registration_request(self.text):
+            return None
+        return TaskRegistrar(self.db, self.user_id, self.project_id, self.run_id, self.conversation_id)
+
+    def _file_maker(self):
+        """PDF·Word 같은 파일을 직접 요청한 채팅에만 파일 만들기 도구를 준다. 이어 쓰기에는 주지 않는다."""
+        from app.services.file_commands import FileMaker, is_file_request
+        if getattr(self, "continuation", None) or not is_file_request(self.text):
+            return None
+        return FileMaker(self.db, self.user_id, self.project_id, self.run_id)
+
     def _message_extra(self, text: str, completion: str) -> dict | None:
         """답변 메시지에 더 붙일 필드. 항목별 AI·할 일 제안 실행이 쓴다."""
-        return {"proposals": self.toolbox.proposals if self.toolbox and completion == "COMPLETE" else []}
+        registrar = self.toolbox.task_registrar if self.toolbox else None
+        maker = self.toolbox.file_maker if self.toolbox else None
+        # 이미 만든 일정·파일은 답변이 중간에 끊겨도 남아 있으므로 completion과 상관없이 붙인다.
+        return {"proposals": self.toolbox.proposals if self.toolbox and completion == "COMPLETE" else [],
+                "registered_tasks": registrar.registered if registrar else [],
+                "files": maker.files if maker else []}
 
     async def _after_save(self, message: dict) -> None:
         if message.get("doc"):
