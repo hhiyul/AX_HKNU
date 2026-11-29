@@ -3,7 +3,7 @@ import { go, paths, useRoute } from './router.js'
 import { useSession } from './session.jsx'
 import { useWorkspace } from './workspace.jsx'
 
-const PROJECT_SECTIONS = ['home', 'products', 'chat', 'docs', 'schedule', 'finance', 'sns', 'notifications']
+const PROJECT_SECTIONS = ['home', 'products', 'chat', 'docs', 'schedule', 'finance', 'notifications']
 import ProjectHome from './screens/ProjectHome.jsx'
 import ChatStart from './screens/ChatStart.jsx'
 import ChatNew from './screens/ChatNew.jsx'
@@ -19,9 +19,8 @@ import AllConversations from './screens/AllConversations.jsx'
 import { DocManage, DocsHome, Library, ProductPick } from './screens/Docs.jsx'
 import DocEditor from './screens/DocEditor.jsx'
 import { Done, Preview, Review } from './screens/DocReview.jsx'
-import { SnsEdit, SnsSetup } from './screens/Sns.jsx'
 import Schedule from './screens/Schedule.jsx'
-import Finance, { Unpaid } from './screens/Finance.jsx'
+import Finance from './screens/Finance.jsx'
 import { Account, Notifications } from './screens/Workspace.jsx'
 import { Help, Login, LoginBrand, NewPassword, ResetDone, ResetRequest, ResetSent, SessionError, Signup, Verify } from './screens/Auth.jsx'
 
@@ -76,14 +75,9 @@ export default function App() {
   if (section === 'notifications') return <Notifications />
   if (section === 'account' || section === 'settings') return <Account />
   if (section === 'finance') {
-    if (sub === 'unpaid') return <Unpaid key={query.state} state={query.state} />
     return <Finance key={`${query.dialog}-${query.filter}`} dialog={query.dialog} filter={query.filter} />
   }
   if (section === 'schedule') return <Schedule key={`${query.view}-${query.month}-${query.dialog}-${query.state}`} view={query.view} month={query.month} dialog={query.dialog} state={query.state} />
-  if (section === 'sns') {
-    if (sub === 'new') return <SnsSetup />
-    return <SnsEdit key={`${sub}-${query.state}-${query.dialog}`} state={query.state} dialog={sub === 'saved' ? 'saved' : query.dialog} />
-  }
   if (section === 'docs') {
     if (!sub) return <DocsHome key={query.dialog} dialog={query.dialog} />
     if (sub === 'library') return <Library key={parts[2]} dialog={parts[2]} />
@@ -100,7 +94,7 @@ export default function App() {
   if (section === 'products') {
     if (sub === 'new') return <ProductNew key={`${query.id}-${query.step}`} step={query.step} id={query.id} />
     if (!sub) return <ProductList state={query.state} />
-    return <ProductDetail key={`${sub}-${parts[2]}-${query.dialog}`} id={sub} view={parts[2]} dialog={query.dialog} />
+    return <ProductDetail key={`${sub}-${parts[2]}`} id={sub} view={parts[2]} />
   }
   if (section === 'setup') {
     if (sub === 'project') return <ProjectCreate />

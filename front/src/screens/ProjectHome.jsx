@@ -80,7 +80,6 @@ export default function ProjectHome() {
         <div className="container stack-32">
           <LoadState res={res}>
             <div className="cols-3">
-              <MetricCard label="오늘 판매량" value="—" note="날짜별 판매 기록이 생기면 집계" />
               <MetricCard label="누적 판매량" value={`${sold}개`} note="등록 완료 제품 합계" />
               <MetricCard label="현재 재고" value={`${stock}개`} note="옵션별 재고 합계" />
             </div>

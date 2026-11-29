@@ -1,4 +1,4 @@
-"""프로젝트 작업실 API: 글(기획 항목·AI 정리 내용·산출물), 경제성, AI 채팅, 개요."""
+"""프로젝트 작업실 API: 글(AI 정리 내용·산출물), AI 채팅, 개요. 상품기획은 제품(/products)이 맡는다."""
 from fastapi import APIRouter, Depends, Query
 from fastapi.responses import Response
 from pymongo.asynchronous.database import AsyncDatabase
@@ -8,20 +8,19 @@ from app.deps import Once, Page, Workspace, current_user
 from app.errors import AppError
 from app.schemas import workspace as schema
 from app.schemas.common import to_api
-from app.services import chat, conversations, doc_sources, economics, exports, items, overview, tasks
+from app.services import chat, conversations, doc_sources, exports, items, overview, tasks
 from app.services.store import get_request
 
 BASE = "/projects/{project_id}"
 item_router = APIRouter(prefix=f"{BASE}/items", tags=["items"])
-economics_router = APIRouter(prefix=f"{BASE}/economics", tags=["economics"])
 message_router = APIRouter(prefix=f"{BASE}/messages", tags=["chat"])
 overview_router = APIRouter(tags=["overview"])
-routers = [item_router, economics_router, message_router, overview_router]
+routers = [item_router, message_router, overview_router]
 
 RevisionQuery = Query(ge=0)
 
 
-# ---------- 글: kind는 plan(기획 항목), record(AI와 함께 정리한 내용), document(산출물) ----------
+# ---------- 글: kind는 record(AI와 함께 정리한 내용), document(산출물) ----------
 
 
 @item_router.get("/{kind}", response_model=list[schema.ItemOut])
@@ -50,7 +49,7 @@ async def save_item(
         await once.run(
             lambda: items.save_item(
                 ws.db, ws.user_id, ws.project_id, kind, key, body.revision,
-                content=body.content, title=body.title, amount=body.amount,
+                content=body.content, title=body.title,
                 as_draft=body.as_draft,
             )
         )
@@ -77,40 +76,6 @@ async def document_changes(key: str, ws: Workspace = Depends()):
 @item_router.delete("/document/{key}/draft", response_model=schema.ItemOut)
 async def discard_draft(key: str, revision: int = RevisionQuery, ws: Workspace = Depends()):
     return to_api(await items.discard_draft(ws.db, ws.project_id, key, revision))
-
-
-# ---------- 경제성 ----------
-
-
-@economics_router.get("", response_model=schema.EconomicsOut)
-async def get_economics(ws: Workspace = Depends()):
-    """입력값과 함께 변경 전·가격 유지·가격 변경 비교를 계산해서 돌려준다."""
-    return to_api(await economics.get_economics(ws.db, ws.project_id))
-
-
-@economics_router.put("", response_model=schema.EconomicsOut)
-async def save_costs(body: schema.EconomicsSave, once: Once = Depends(), ws: Workspace = Depends()):
-    return to_api(
-        await once.run(
-            lambda: economics.save_costs(ws.db, ws.user_id, ws.project_id, body.cost.model_dump(), body.revision)
-        )
-    )
-
-
-@economics_router.post("/baseline", response_model=schema.EconomicsOut)
-async def save_baseline(body: schema.RevisionOnly, ws: Workspace = Depends()):
-    """현재 입력을 변경 전 비교 기준으로 저장한다."""
-    return to_api(await economics.save_baseline(ws.db, ws.project_id, body.revision))
-
-
-@economics_router.post("/confirm", response_model=schema.EconomicsOut)
-async def confirm_price(body: schema.PriceConfirm, once: Once = Depends(), ws: Workspace = Depends()):
-    """고른 판매가를 상품기획의 가격결정(plan/ck_05)에 반영한다."""
-    return to_api(
-        await once.run(
-            lambda: economics.confirm_price(ws.db, ws.user_id, ws.project_id, body.mode, body.revision)
-        )
-    )
 
 
 # ---------- AI 채팅 ----------
@@ -156,7 +121,7 @@ async def get_projection(sections: str | None = None, ws: Workspace = Depends())
 
 @overview_router.get(f"{BASE}/plan-export/{{fmt}}")
 async def export_plan(fmt: str, ws: Workspace = Depends()):
-    """저장된 상품 기획(6개 항목)과 AI와 함께 정리한 내용을 md 또는 txt 파일로 내려받는다."""
+    """상품기획(등록한 제품의 기획 정보)과 AI와 함께 정리한 내용을 md·txt·docx·pdf로 내려받는다."""
     return Response(**await exports.plan_export(ws.db, ws.project, fmt))
 
 

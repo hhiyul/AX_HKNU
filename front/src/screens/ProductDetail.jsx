@@ -1,10 +1,8 @@
-// HF-PRD-10 상세 확인 · HF-PRD-11 제작 수량 기록 · HF-PRD-12 판매 기록 · HF-PRD-13 재고 조정
-// HF-PRD-14 수량 변동 이력 · HF-PRD-10E 제품 정보 수정 · HF-EX-1 사진 선택
-// 백엔드에는 날짜별 제작·판매·조정 기록이 아직 없어, 기록 창은 안내만 하고 저장하지 않는다.
+// HF-PRD-10 상세 확인 · HF-PRD-10E 제품 정보 수정 · HF-EX-1 사진 선택
 import { useRef, useState } from 'react'
 import closeIcon from '../assets/icon-close.svg'
 import Shell from '../components/Shell.jsx'
-import { Button, Choice, Dialog, Field, FormLayout, LoadState, MetricCard, Page, Section, Toast } from '../components/ui.jsx'
+import { Button, Choice, Field, FormLayout, LoadState, MetricCard, Page, Section, Toast } from '../components/ui.jsx'
 import { listProducts, photoUrl, summarize, toBody, updateProduct, uploadPhoto, won } from '../api/products.js'
 import { useLoad } from '../api/client.js'
 import { go, paths } from '../router.js'
@@ -13,39 +11,6 @@ import { useWorkspace } from '../workspace.jsx'
 const digits = (v) => String(v ?? '').replace(/\D/g, '')
 const comma = (v) => (digits(v) === '' ? '' : Number(digits(v)).toLocaleString('ko-KR'))
 const stockOf = (o) => o.inventory ?? ((o.initial_quantity || 0) + (o.produced_quantity || 0) - (o.sold_quantity || 0))
-
-const RECORD = {
-  production: ['제작 수량 기록', '제작 수량'],
-  sale: ['판매 기록', '판매 수량'],
-  adjust: ['재고 조정', '조정 수량'],
-}
-
-// 기록 창: 화면 구성은 HF와 같게 두고, 저장은 백엔드 기능이 생기면 연결한다.
-function RecordDialog({ kind, product, onClose }) {
-  const [title, qtyLabel] = RECORD[kind]
-  return (
-    <Dialog title={title} size="large" onClose={onClose}
-      actions={<><Button onClick={onClose}>닫기</Button><Button tone="blue" disabled>{title} 저장</Button></>}>
-      <p className="t-ui">{product.name} · 수량을 입력한 옵션만 이번 기록에 반영합니다.</p>
-      <div className="record-table">
-        <div className="record-table__head t-ui">
-          <span style={{ width: 352 }}>옵션</span><span className="grow">현재 재고</span><span className="grow">{qtyLabel}</span>
-        </div>
-        {product.options.map((o) => (
-          <div key={o.name} className="record-table__row t-control">
-            <span style={{ width: 352 }}>{o.name}</span>
-            <span className="grow">{stockOf(o)}개</span>
-            <span className="grow"><input className="compact-input" inputMode="numeric" aria-label={`${o.name} ${qtyLabel}`} disabled /></span>
-          </div>
-        ))}
-      </div>
-      <div className="notice">
-        <p className="t-row-title">날짜별 {title}은 아직 저장할 수 없어요.</p>
-        <p className="t-ui">백엔드에 기록 기능이 생기면 이 창에서 바로 저장하고, 재고와 정산에 반영돼요.</p>
-      </div>
-    </Dialog>
-  )
-}
 
 function OptionTable({ options }) {
   return (
@@ -98,9 +63,8 @@ function Gallery({ ids, size = 240 }) {
 }
 
 // ── HF-PRD-10 상세 ───────────────────────────────
-function Detail({ product, dialog }) {
+function Detail({ product }) {
   const { brand, project } = useWorkspace()
-  const [open, setOpen] = useState(RECORD[dialog] ? dialog : null)
   const s = summarize(product)
   const colors = [...new Set(product.options.map((o) => o.color).filter(Boolean))]
   const sizes = [...new Set(product.options.map((o) => o.size).filter(Boolean))]
@@ -123,7 +87,6 @@ function Detail({ product, dialog }) {
         }}>
         <div className="stack-16">
           <div className="cols-3">
-            <MetricCard label="오늘 판매량" value="—" note="날짜별 판매 기록이 생기면 집계" />
             <MetricCard label="누적 판매량" value={`${s.sold}개`} note="옵션별 누적 판매량 합계" />
             <MetricCard label="현재 재고" value={`${s.stock}개`} note={`제작 ${s.made} − 판매 ${s.sold}`} />
           </div>
@@ -131,14 +94,6 @@ function Detail({ product, dialog }) {
             <div className="notice">
               <p className="t-heading">재고를 보충해 주세요</p>
               <p className="t-control">{s.low.map((o) => `${o.name} 재고 ${stockOf(o)}개 · 보충 기준 ${o.replenishment_threshold}개`).join(' / ')}</p>
-            </div>
-          )}
-          {!draft && (
-            <div className="btn-row">
-              <Button onClick={() => setOpen('production')}>제작 수량 기록</Button>
-              <Button tone="ink" onClick={() => setOpen('sale')}>판매 기록</Button>
-              <Button onClick={() => setOpen('adjust')}>재고 조정</Button>
-              <Button href={paths.productHistory(product.id)}>변동 이력 보기</Button>
             </div>
           )}
         </div>
@@ -162,45 +117,7 @@ function Detail({ product, dialog }) {
         </FormLayout>
         {product.options.length > 0 && <Section title="옵션별 가격"><PriceTable product={product} /></Section>}
       </Page>
-      {open && <RecordDialog kind={open} product={product} onClose={() => setOpen(null)} />}
     </>
-  )
-}
-
-// ── HF-PRD-14 수량 변동 이력 ─────────────────────────────
-function History({ product }) {
-  const [type, setType] = useState('전체')
-  const s = summarize(product)
-  return (
-    <Page title={`${s.name} · 변동 이력`} subtitle="수량이 바뀐 근거와 연결된 판매·정산 기록을 확인하세요."
-      footer={{
-        note: '수량 변동 이력 · 같은 제품의 기록',
-        children: (
-          <div className="btn-row btn-row--tight">
-            <Button href={paths.product(product.id)}>제품 정보로 돌아가기</Button>
-            <Button href={paths.home}>프로젝트 홈</Button>
-          </div>
-        ),
-      }}>
-      <div className="cols-3">
-        <MetricCard label="오늘 판매량" value="—" note="판매일 기준" />
-        <MetricCard label="누적 판매량" value={`${s.sold}개`} note="옵션별 합계" />
-        <MetricCard label="현재 재고" value={`${s.stock}개`} note="제작 − 판매" />
-      </div>
-      <div className="choice-row choice-row--bar choice-row--end">
-        {['전체', '제작', '판매', '조정'].map((t) => <Choice key={t} selected={type === t} onClick={() => setType(t)}>{t}</Choice>)}
-      </div>
-      <div className="stack-16">
-        <div className="table">
-          <div className="table__head t-ui">
-            <span style={{ width: 120 }}>날짜</span><span style={{ width: 92 }}>유형</span><span style={{ width: 144 }}>옵션</span>
-            <span style={{ width: 78 }}>증감</span><span style={{ width: 84 }}>반영 후 재고</span><span className="table__grow">기록 내용</span>
-          </div>
-          <p className="t-ui table__empty">아직 기록이 없어요. 날짜별 제작·판매·조정 기록은 준비 중이에요.</p>
-        </div>
-        <p className="t-ui">기초 수량 기준: {product.quantity_date || '—'} · 제작 {s.made}개 / 기존 누적 판매 {s.sold}개 / 재고 {s.stock}개</p>
-      </div>
-    </Page>
   )
 }
 
@@ -298,7 +215,7 @@ function Edit({ product, onSaved }) {
   )
 }
 
-export default function ProductDetail({ id, view, dialog }) {
+export default function ProductDetail({ id, view }) {
   const { project } = useWorkspace()
   const res = useLoad(() => listProducts(project.id).then((l) => l.find((p) => p.id === id) || null), [id, project.id])
   const product = res.data
@@ -309,9 +226,8 @@ export default function ProductDetail({ id, view, dialog }) {
           <Page title="제품을 찾을 수 없어요" subtitle="삭제됐거나 다른 프로젝트의 제품이에요."
             actions={<Button href={paths.products}>제품 목록</Button>} />
         ) : product && (
-          view === 'history' ? <History product={product} />
-            : view === 'edit' ? <Edit product={product} onSaved={res.setData} />
-              : <Detail product={product} dialog={dialog} />
+          view === 'edit' ? <Edit product={product} onSaved={res.setData} />
+              : <Detail product={product} />
         )}
       </LoadState>
     </Shell>

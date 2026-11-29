@@ -2,12 +2,14 @@
 // HF-LIB-01 작성 전 · LIB-02 전체 문서 · LIB-03 참고 자료 · LIB-04~07 문서 관리
 // LIB-08 거래처 · LIB-09 참고 파일 · LIB-10 참고 기록 · LIB-11 자료 추가 · EX-3 상태 필터
 // DOC-01/01A 새 문서 · DOC-02/03 제품 선택
-// 브랜드 전체 사업계획서·SNS 글 문서는 백엔드에 아직 양식이 없다.
 import { useRef, useState } from 'react'
 import Shell from '../components/Shell.jsx'
-import { Button, Choice, Dialog, Field, FormLayout, LoadState, Page, Section, SuggestedAction, Toast } from '../components/ui.jsx'
-import { createDoc, docState, exportUrl, getDoc, listDocs, renameDoc, TEMPLATE, trashDoc } from '../api/docs.js'
-import { createContact, createRecord, fileUrl, listContacts, listFiles, listRecords, updateContact, uploadFile } from '../api/library.js'
+import { Button, Choice, ConfirmDialog, Dialog, Field, FormLayout, LoadState, Page, Section, SuggestedAction, Toast } from '../components/ui.jsx'
+import { createDoc, docState, exportUrl, getDoc, listDocs, renameDoc, restoreDoc, TEMPLATE, trashDoc } from '../api/docs.js'
+import TrashDialog from '../components/TrashDialog.jsx'
+import { deleteItem, documentExportUrl, listItems } from '../api/items.js'
+import Markdown from '../components/Markdown.jsx'
+import { createContact, createRecord, deleteFile, fileUrl, listContacts, listFiles, listRecords, updateContact, uploadFile } from '../api/library.js'
 import { listProducts, summarize } from '../api/products.js'
 import { listTasks } from '../api/tasks.js'
 import { useLoad } from '../api/client.js'
@@ -46,14 +48,6 @@ export function NewDocDialog({ onClose }) {
       <div className="grid-2 grid-2--cards">
         <SuggestedAction title="펀딩 상세페이지" body="현재 프로젝트 · 제품 소개·리워드·제작·배송" action="펀딩 양식 선택 →" href={paths.docPick('fund')} />
         <SuggestedAction title="프로젝트 사업계획서" body="현재 프로젝트 · 고객·시장·수익·실행 계획" action="사업계획서 양식 선택 →" href={paths.docPick('business')} />
-        <div className="card card--muted">
-          <p className="t-row-title">브랜드 사업계획서</p>
-          <p className="t-ui c-body">브랜드 전체 문서는 준비 중이에요.</p>
-        </div>
-        <div className="card card--muted">
-          <p className="t-row-title">SNS 글</p>
-          <p className="t-ui c-body">SNS 글 문서는 준비 중이에요. AI 채팅에서 초안을 받아볼 수 있어요.</p>
-        </div>
       </div>
       <p className="t-ui">제품 정보 입력을 마친(등록 완료) 제품을 문서에 활용할 수 있어요.</p>
     </Dialog>
@@ -97,6 +91,7 @@ export function DocsHome({ dialog }) {
           <DocTools tab="docs" docs={docs.length} />
           <div className="search-row">
             <Field id="doc-search" label="문서 검색" placeholder="제목을 입력하세요." value={q} onChange={(e) => setQ(e.target.value)} />
+            <Button onClick={() => setOpen('trash')}>휴지통</Button>
             {!empty && <Button tone="ink" onClick={() => setOpen('new')}>새 문서</Button>}
           </div>
         </div>
@@ -145,6 +140,12 @@ export function DocsHome({ dialog }) {
         </LoadState>
       </Page>
       {open === 'new' && <NewDocDialog onClose={() => setOpen(null)} />}
+      {open === 'trash' && (
+        <TrashDialog title="문서 휴지통" onClose={() => setOpen(null)} onRestored={res.reload}
+          load={() => listDocs(project.id, 'trash')}
+          describe={(d) => ({ title: d.title, meta: TEMPLATE[d.template_id]?.label })}
+          restore={(d) => restoreDoc(project.id, d.id)} />
+      )}
       {open === 'filter' && <StatusFilterDialog value={status} onClose={() => setOpen(null)} onApply={(v) => { setStatus(v); setOpen(null) }} />}
     </Shell>
   )
@@ -180,6 +181,23 @@ function RecordDialog({ item, onClose }) {
   )
 }
 
+// AI 답변에서 저장한 산출물: 내용 보기 · 내려받기(md·docx·pdf)
+function OutputDialog({ item, onClose }) {
+  const { project } = useWorkspace()
+  const download = (fmt) => { window.location.href = documentExportUrl(project.id, item.key, fmt) }
+  return (
+    <Dialog title={item.title || '산출물'} size="large" onClose={onClose}
+      actions={<>
+        <Button size={44} onClick={() => download('md')}>Markdown</Button>
+        <Button size={44} onClick={() => download('pdf')}>PDF로 받기</Button>
+        <Button size={44} tone="ink" onClick={() => download('docx')}>Word로 받기</Button>
+      </>}>
+      <p className="t-ui c-body">산출물 · 저장된 내용만 내려받아요.</p>
+      <div className="t-control"><Markdown>{item.content}</Markdown></div>
+    </Dialog>
+  )
+}
+
 function AddRecordDialog({ busy, onClose, onSave }) {
   const [title, setTitle] = useState('')
   const [content, setContent] = useState('')
@@ -196,9 +214,12 @@ function AddRecordDialog({ busy, onClose, onSave }) {
 export function Library({ dialog }) {
   const { project, brand } = useWorkspace()
   const res = useLoad(async () => {
-    const [files, records, contacts] = await Promise.all([listFiles(project.id), listRecords(project.id), listContacts(project.id)])
+    const [files, records, contacts, outputs] = await Promise.all([
+      listFiles(project.id), listRecords(project.id), listContacts(project.id), listItems(project.id, 'document').catch(() => []),
+    ])
     return [
       ...files.filter((f) => f.asset_type === 'document').map((f) => ({ key: `f-${f.id}`, type: '파일', title: f.file_name, kind: f.mime_type.split('/').pop(), raw: f })),
+      ...outputs.map((o) => ({ key: `o-${o.key}`, type: '산출물', title: o.title || '제목 없는 산출물', kind: 'AI 산출물', raw: o })),
       ...records.map((r) => ({ key: `r-${r.key}`, type: '기록', title: r.title || '제목 없는 기록', kind: '참고 기록', raw: r })),
       ...contacts.map((c) => ({ key: `c-${c.id}`, type: '거래처', title: c.name, kind: c.category || '거래처', scope: c.scope, raw: c })),
     ]
@@ -223,6 +244,7 @@ export function Library({ dialog }) {
   }
   const view = (l) => {
     if (l.type === '파일') window.open(fileUrl(l.raw.id), '_blank', 'noopener')
+    else if (l.type === '산출물') setOpen({ type: 'output', item: l.raw })
     else setOpen({ type: l.type === '기록' ? 'record' : 'contact', item: l.raw })
   }
 
@@ -242,7 +264,7 @@ export function Library({ dialog }) {
           </div>
         </div>
         <div className="choice-row choice-row--tight">
-          {['전체', '파일', '기록', '거래처'].map((t) => (
+          {['전체', '파일', '산출물', '기록', '거래처'].map((t) => (
             <Choice key={t} selected={type === t} onClick={() => setType(t)}>
               {t} {t === '전체' ? items.length : items.filter((l) => l.type === t).length}
             </Choice>
@@ -257,7 +279,10 @@ export function Library({ dialog }) {
                   <p className="t-ui c-body">{l.type} · {l.scope === 'brand' ? '브랜드 공통' : project.name}</p>
                 </div>
                 <span className="t-control c-body" style={{ width: 135 }}>{l.kind}</span>
-                <button type="button" className="link-btn" onClick={() => view(l)}>{l.type === '파일' ? '파일 열기' : l.type === '기록' ? '기록 보기' : '정보 보기'}</button>
+                <button type="button" className="link-btn" onClick={() => view(l)}>{{ 파일: '파일 열기', 산출물: '내려받기', 기록: '기록 보기' }[l.type] || '정보 보기'}</button>
+                {['파일', '산출물', '기록'].includes(l.type) && (
+                  <button type="button" className="link-btn" onClick={() => setOpen({ type: 'delete', entry: l })}>삭제</button>
+                )}
               </div>
             ))}
             {!list.length && <p className="t-control table__empty">{items.length ? '조건에 맞는 자료가 없어요.' : '아직 모은 자료가 없어요. 파일·기록·거래처를 추가해보세요.'}</p>}
@@ -272,6 +297,14 @@ export function Library({ dialog }) {
       {open?.type === 'add-contact' && (
         <ContactDialog busy={busy} onClose={() => setOpen(null)} onSave={(f) => run(() => createContact(project.id, f), '거래처를 추가했어요.')} />
       )}
+      {open?.type === 'delete' && (
+        <ConfirmDialog title={`${open.entry.type}을 삭제할까요?`} confirm="삭제" busy={busy} onClose={() => setOpen(null)}
+          body={`‘${open.entry.title}’을 지우면 되돌릴 수 없어요.${open.entry.type === '파일' ? ' AI가 참고하던 파일 목록에서도 빠져요.' : ''}`}
+          onConfirm={() => run(() => (open.entry.type === '파일'
+            ? deleteFile(open.entry.raw.id)
+            : deleteItem(project.id, open.entry.type === '산출물' ? 'document' : 'record', open.entry.raw.key, open.entry.raw.revision)), `${open.entry.type}을 삭제했어요.`)} />
+      )}
+      {open?.type === 'output' && <OutputDialog item={open.item} onClose={() => setOpen(null)} />}
       {open?.type === 'record' && <RecordDialog item={open.item} onClose={() => setOpen(null)} />}
       {open?.type === 'add-record' && (
         <AddRecordDialog busy={busy} onClose={() => setOpen(null)} onSave={(t, c) => run(() => createRecord(project.id, t, c), '참고 기록을 저장했어요.')} />
@@ -429,7 +462,7 @@ export function ProductPick({ type = 'fund' }) {
   if (!cfg) {
     return (
       <Shell section="docs">
-        <Page title="브랜드 사업계획서는 준비 중이에요" subtitle="지금은 펀딩 상세페이지와 프로젝트 사업계획서를 만들 수 있어요."
+        <Page title="없는 문서 양식이에요" subtitle="펀딩 상세페이지와 프로젝트 사업계획서를 만들 수 있어요."
           actions={<Button href={`${paths.docs}?dialog=new`}>양식 다시 선택</Button>} />
       </Shell>
     )

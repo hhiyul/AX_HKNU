@@ -46,7 +46,6 @@ export const paths = {
   // 04 제품 · 제작 · 판매 · 재고
   productNew: '/products/new',
   product: (id) => `/products/${id}`,
-  productHistory: (id) => `/products/${id}/history`,
   productEdit: (id) => `/products/${id}/edit`,
   // 06~10 문서 · 자료
   docNew: '/docs/new',
@@ -58,16 +57,10 @@ export const paths = {
   libraryContact: '/docs/library/contact',
   libraryAdd: '/docs/library/add',
   libraryFile: '/docs/library/file',
-  // 14 정산
-  unpaid: '/finance/unpaid',
   docManage: (id) => `/docs/manage/${id}`,
   review: (id) => `/docs/review/${id}`,
   preview: (id) => `/docs/preview/${id}`,
   done: (id) => `/docs/done/${id}`,
-  // 11 SNS
-  snsSetup: '/sns/new',
-  snsEdit: '/sns/edit',
-  snsSaved: '/sns/saved',
   // 01 로그인 · 계정
   login: '/login',
   loginBrand: '/login/brand',

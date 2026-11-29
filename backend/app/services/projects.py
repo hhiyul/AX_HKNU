@@ -5,7 +5,7 @@ from pymongo.asynchronous.database import AsyncDatabase
 
 from app.errors import AppError
 from app.schemas.projects import ProjectCreate, ProjectUpdate
-from app.services import ai_runs, items
+from app.services import ai_runs
 from app.services.store import (
     conflict,
     get_owned_brand,
@@ -40,18 +40,18 @@ def view(project: dict) -> dict:
 
 async def create_project(db: AsyncDatabase, user_id: ObjectId, body: ProjectCreate) -> dict:
     brand = await get_owned_brand(db, user_id, body.brand_id) if body.brand_id else None
-    for answer in body.plan or []:
-        items.check_plan_answer(answer.key, answer.content, answer.amount)
     now = utcnow()
     project = {
-        **body.model_dump(exclude={"plan"}),
+        **body.model_dump(exclude={"target_date"}),
+        # MongoDB는 시간 없는 날짜를 저장하지 못해 YYYY-MM-DD 문자열로 둔다.
+        "target_date": body.target_date.isoformat() if body.target_date else None,
+        "goal": body.goal or None,
         "user_id": user_id,
         "brand_id": brand["_id"] if brand else None,
         "archived_at": None,
         "deleted_at": None,
         "note": None,
         "next_action": None,
-        "plan_filled": 0,
         "recent": recent_push("프로젝트 생성")["recent"]["$each"],
         "search_enabled": False,
         "file_refs": [],
@@ -62,9 +62,6 @@ async def create_project(db: AsyncDatabase, user_id: ObjectId, body: ProjectCrea
         "updated_at": now,
     }
     await db.projects.insert_one(project)
-    # 기획 6개 항목은 늘 함께 만든다. 마법사에서 답하지 않았거나 마법사를 거치지 않은 항목은 "건너뜀"이다.
-    answers = {answer.key: answer for answer in body.plan or []}
-    project["plan_filled"] = await items.start_plan(db, user_id, project["_id"], answers)
     return view(project)
 
 
@@ -115,7 +112,11 @@ async def update_project(db: AsyncDatabase, user_id: ObjectId, project_id: str, 
         # 자기 자신은 참고 프로젝트로 걸 수 없다.
         if project["_id"] in changes["chip_refs"]:
             raise not_found()
-    if {"name", "brand_id", "description"} & changes.keys():
+    if changes.get("target_date") is not None:
+        changes["target_date"] = changes["target_date"].isoformat()
+    if changes.get("goal") == "":
+        changes["goal"] = None
+    if {"name", "brand_id", "description", "purposes", "goal", "target_date"} & changes.keys():
         log = "프로젝트 설정 변경"
     if "note" in changes:
         log = "나만의 메모 수정"

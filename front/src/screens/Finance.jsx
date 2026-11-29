@@ -5,7 +5,8 @@
 import { useState } from 'react'
 import Shell from '../components/Shell.jsx'
 import { Button, Dialog, Field, InfoCard, LoadState, Page, Toast } from '../components/ui.jsx'
-import { createEntry, deleteEntry, getLedger, updateEntry } from '../api/ledger.js'
+import { createEntry, deleteEntry, getLedger, restoreEntry, updateEntry } from '../api/ledger.js'
+import TrashDialog from '../components/TrashDialog.jsx'
 import { today } from '../api/tasks.js'
 import { useLoad } from '../api/client.js'
 import { paths } from '../router.js'
@@ -103,7 +104,7 @@ export default function Finance({ dialog, filter: initialFilter }) {
   return (
     <Shell section="finance">
       <Page title="정산" subtitle={`${project.name} · 실제 입출금과 예상 비용을 구분해 확인하세요.`}
-        actions={<><Button tone="soft" href={paths.chatFrom('finance')}>AI로 정산 살펴보기</Button><Button tone="blue" onClick={() => setOpen({ type: 'record' })}>수입·지출 기록</Button></>}>
+        actions={<><Button onClick={() => setOpen({ type: 'trash' })}>휴지통</Button><Button tone="soft" href={paths.chatFrom('finance')}>AI로 정산 살펴보기</Button><Button tone="blue" onClick={() => setOpen({ type: 'record' })}>수입·지출 기록</Button></>}>
         <LoadState res={res}>
           <div className="cols-3">
             <InfoCard title={`실제 수입 ${won(ledger.income)}`} body="입금된 금액" />
@@ -114,7 +115,6 @@ export default function Finance({ dialog, filter: initialFilter }) {
             <div className="row">
               <p className="t-section" style={{ flex: 1, fontSize: 22 }}>거래 내역 · {shown.length}건</p>
               <Button tone="ghost" onClick={() => setOpen({ type: 'filter' })}>{filter === '전체' ? '전체 구분' : filter}</Button>
-              <Button href={paths.unpaid}>판매·미입금</Button>
             </div>
             <div className="table">
               <div className="table__head t-ui">
@@ -152,25 +152,16 @@ export default function Finance({ dialog, filter: initialFilter }) {
       {open?.type === 'edit' && current && (
         <RecordDialog initial={current} busy={busy} onClose={() => setOpen(null)}
           onSave={(b) => run(() => updateEntry(project.id, current.id, { ...b, revision: current.revision }), '변경 내용을 저장했어요.')}
-          onDelete={() => run(() => deleteEntry(project.id, current.id), '내역을 삭제했어요.')} />
+          onDelete={() => run(() => deleteEntry(project.id, current.id), '내역을 휴지통으로 옮겼어요.')} />
       )}
       {open?.type === 'filter' && <FilterDialog value={filter} onClose={() => setOpen(null)} onApply={(v) => { setFilter(v); setOpen(null) }} />}
+      {open?.type === 'trash' && (
+        <TrashDialog title="정산 휴지통" onClose={() => setOpen(null)} onRestored={res.reload}
+          load={() => getLedger(project.id, 'trash').then((l) => l.entries)}
+          describe={(e) => ({ title: `${e.title} · ${won(e.amount)}`, meta: `${e.type === 'income' ? '수입' : '지출'} · ${e.date.replaceAll('-', '.')}` })}
+          restore={(e) => restoreEntry(project.id, e.id)} />
+      )}
       {toast && <Toast message={toast} onDone={() => setToast('')} />}
-    </Shell>
-  )
-}
-
-// HF-FN-08 판매·미입금 내역 — 판매 기록과 입금 연결은 백엔드에 아직 없다.
-export function Unpaid() {
-  return (
-    <Shell section="finance">
-      <Page title="판매·미입금 내역" subtitle="판매 수량과 실제 입금은 구분해서 관리해요.">
-        <div className="notice notice--roomy">
-          <p className="t-row-title">판매·미입금 기록은 아직 준비 중이에요.</p>
-          <p className="t-control">제품의 판매 기록과 입금 기록이 생기면 여기에서 판매 금액·입금액·미입금액을 확인할 수 있어요.<br />지금은 정산에서 실제 입금된 수입을 기록해주세요.</p>
-          <div className="btn-row"><Button href={paths.finance}>정산으로 돌아가기</Button></div>
-        </div>
-      </Page>
     </Shell>
   )
 }

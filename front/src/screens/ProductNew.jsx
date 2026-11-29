@@ -122,7 +122,7 @@ function Photos({ ids, onChange, onError }) {
   }
   return (
     <div className="field">
-      <p className="t-control">제품 사진 · 필수</p>
+      <p className="t-control">제품 사진 · 선택</p>
       {ids.length > 0 && (
         <div className="row">
           {ids.map((pid, i) => (
@@ -346,7 +346,7 @@ function QuantityStep({ f, setF, save, busy }) {
               <p className="t-row-title">등록할 정보 확인</p>
               <p className="t-ui" style={{ width: 180 }}>{ok ? '필수 정보 입력 완료' : '입력할 정보가 남아 있어요'}</p>
             </div>
-            <p className="t-control">사진 {f.photo_ids.length}장 · 제작 의도·소재·제작 과정 입력 완료<br />컬러·크기 {list.length}개 옵션 · 판매가·수량 {filled ? '입력 완료' : '입력 중'}</p>
+            <p className="t-control">{f.photo_ids.length ? `사진 ${f.photo_ids.length}장` : "사진 없음(선택)"} · 제작 의도·소재·제작 과정 입력 완료<br />컬러·크기 {list.length}개 옵션 · 판매가·수량 {filled ? '입력 완료' : '입력 중'}</p>
             <p className="t-ui">등록 후 AI에서 제품을 확인하고 다음 작업을 선택할 수 있어요.</p>
           </div>
         </div>

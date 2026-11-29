@@ -5,12 +5,13 @@ import { BASE, del, get, patch, post, put } from './client.js'
 const base = (pid) => `/projects/${pid}/docs`
 const sec = (pid, docId, sectionId) => `${base(pid)}/${docId}/sections/${sectionId}`
 
-export const listDocs = (pid) => get(base(pid))
+export const listDocs = (pid, status = 'active') => get(`${base(pid)}?status=${status}`)
 export const getDoc = (pid, id) => get(`${base(pid)}/${id}`)
 export const createDoc = (pid, body) =>
   post(base(pid), body, { headers: { 'Idempotency-Key': crypto.randomUUID() } })
 export const renameDoc = (pid, id, title, revision) => patch(`${base(pid)}/${id}`, { title, revision })
 export const trashDoc = (pid, id) => del(`${base(pid)}/${id}`)
+export const restoreDoc = (pid, id) => post(`${base(pid)}/${id}/restore`)
 
 export const saveDraft = (pid, docId, sectionId, text, draftRevision) =>
   put(`${sec(pid, docId, sectionId)}/draft`, { text, draft_revision: draftRevision })
@@ -28,6 +29,15 @@ export const exportUrl = (pid, id, fmt) => `${BASE}${base(pid)}/${id}/export/${f
 export const assistSection = (pid, docId, sectionId, action, request = '') =>
   post(`${sec(pid, docId, sectionId)}/assist`, { action, request })
 export const sectionMessages = (pid, docId, sectionId) => get(`${sec(pid, docId, sectionId)}/messages`)
+// 저장된 버전만 검사한다(AI 호출 없음). { issues: [{ code, message, section_id?, source_key? }], limits }
+export const inspectDoc = (pid, id) => get(`${base(pid)}/${id}/inspection`)
+// 항목별 AI가 참고할 자료. { references: [{ type, id?, text? }], scope, revision }
+export const getAssistContext = (pid, docId, sectionId) => get(`${sec(pid, docId, sectionId)}/assist-context`)
+export const saveAssistContext = (pid, docId, sectionId, references, scope, revision) =>
+  put(`${sec(pid, docId, sectionId)}/assist-context`, { references, scope, revision })
+// 이 항목에서 할 일 후보를 받는다(실행). 후보는 항목 메시지의 proposals이고 아직 일정이 아니다.
+export const proposeTasks = (pid, docId, sectionId, request = '') =>
+  post(`${sec(pid, docId, sectionId)}/task-proposals`, { request })
 export const applyCandidate = (pid, docId, sectionId, messageId, draftRevision, confirm = false) =>
   post(`${sec(pid, docId, sectionId)}/apply`, { message_id: messageId, draft_revision: draftRevision, confirm })
 

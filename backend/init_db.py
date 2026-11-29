@@ -6,16 +6,13 @@
 - 문서는 건드리지 않고 규칙과 인덱스만 맞춘다.
 - 여기 없는 필드도 저장할 수 있다. 정의한 필드의 타입과 필수 여부만 검사한다.
 - 인덱스는 추가만 한다. 여기서 지운 인덱스는 Atlas에서 직접 지워야 한다.
-- 컬렉션도 지우지 않는다. 더는 쓰지 않는 item_versions, scenarios, proposals는 Atlas에서 직접 지운다.
+- 컬렉션도 지우지 않는다. 더는 쓰지 않는 item_versions, scenarios, proposals, cost_sheets(비워 둠)는 Atlas에서 직접 지운다.
 """
 import os
 import sys
 from datetime import datetime, timezone
 
 from pymongo import ASCENDING, DESCENDING, MongoClient
-from pymongo.errors import BulkWriteError
-
-DUPLICATE_KEY = 11000
 
 DEFAULT_DB_NAME = "ax_platform"
 
@@ -23,8 +20,11 @@ STRING_LIST = {"bsonType": "array", "items": {"bsonType": "string"}}
 TIMESTAMPS = {"created_at": "date", "updated_at": "date"}
 # 프로젝트에 딸린 자료가 공통으로 갖는 필드
 OWNED = {"user_id": "objectId", "project_id": "objectId"}
-# 상품기획 6개 항목 순서대로임. app/services/items.py의 PLAN_LABELS와 같아야 한다.
-PLAN_KEYS = ["ck_01", "ck_02", "ck_03", "ck_04", "ck_05", "ck_06"]
+# 예전 상품기획 6개 항목. 지금은 제품(products)이 상품기획을 맡고, migrate가 쓴 내용을 참고 기록으로 옮긴다.
+OLD_PLAN_LABELS = {"ck_01": "상품선정", "ck_02": "고객선정", "ck_03": "구매가치결정",
+                   "ck_04": "상품구성결정", "ck_05": "가격결정", "ck_06": "제작가능성"}
+# AI 작업 종류. product_plan: 제품 하나의 기획(input.product_id)을 다루는 작업
+JOB_TYPES = ["product_plan"]
 
 
 def enum(*values):
@@ -87,8 +87,7 @@ COLLECTIONS = {
             # 보관함·휴지통에 들어간 시각. 둘 다 없으면 진행 중이다.
             "archived_at": ["date"],
             "deleted_at": ["date"],
-            # 기획 6개 항목 중 작성한 개수와 최근 작업 20건
-            "plan_filled": ["int"],
+            # 최근 작업 20건
             "recent": ["array"],
             "search_enabled": ["bool"],
             "file_refs": ["array"],
@@ -118,12 +117,12 @@ COLLECTIONS = {
             "ai_job_id": ["objectId"],
         },
     ),
-    # 프로젝트에 저장하는 글. kind로 구분한다: plan(기획 6개 항목), record(AI와 함께 정리한 내용), document(산출물).
+    # 프로젝트에 저장하는 글. kind로 구분한다: record(AI와 함께 정리한 내용), document(산출물).
     # 종류마다 내용이 조금씩 달라 공통 필드만 검사한다. 나머지 규칙은 services/items.py에 있다.
     "items": build_schema(
         required={
             **OWNED,
-            "kind": enum("plan", "record", "document"),
+            "kind": enum("record", "document"),
             "key": "string",
             "revision": "int",
             **TIMESTAMPS,
@@ -131,8 +130,6 @@ COLLECTIONS = {
         optional={
             "title": ["string"],
             "content": ["string"],
-            "amount": ["int", "long"],
-            "skipped": ["bool"],
             # 이 글을 저장한 AI 답변
             "message_id": ["objectId"],
             # 산출물 편집기의 임시 저장
@@ -140,11 +137,6 @@ COLLECTIONS = {
             # AI가 만든 산출물의 출처 목록
             "sources": ["array"],
         },
-    ),
-    # 경제성 입력. 프로젝트당 문서 하나. cost는 지금 입력한 값, base는 변경 전 비교 기준이다.
-    "cost_sheets": build_schema(
-        required={**OWNED, "revision": "int", **TIMESTAMPS},
-        optional={"cost": ["object"], "base": ["object"]},
     ),
     "messages": build_schema(
         required={
@@ -272,8 +264,8 @@ COLLECTIONS = {
     "ai_jobs": build_schema(
         required={
             "user_id": "objectId",
-            # 작업이 다루는 기획 항목
-            "job_type": enum(*PLAN_KEYS),
+            # 작업 종류. 상품기획은 제품 단위다.
+            "job_type": enum(*JOB_TYPES),
             "input": "object",
             "status": enum("queued", "running", "succeeded", "failed"),
             **TIMESTAMPS,
@@ -341,7 +333,6 @@ INDEXES = {
         ([("project_id", ASCENDING), ("kind", ASCENDING), ("key", ASCENDING)], UNIQUE),
         ([("project_id", ASCENDING), ("kind", ASCENDING), ("updated_at", DESCENDING)], {}),
     ],
-    "cost_sheets": [([("project_id", ASCENDING)], UNIQUE)],
     "messages": [
         ([("project_id", ASCENDING), ("ordinal", ASCENDING)], {}),
         ([("conversation_id", ASCENDING), ("ordinal", ASCENDING)], {}),
@@ -353,41 +344,6 @@ INDEXES = {
         ([("created_at", ASCENDING)], {"expireAfterSeconds": 7 * 24 * 60 * 60}),
     ],
 }
-
-
-def fill_plan(db):
-    """기획 항목 문서가 6개보다 적은 프로젝트에 빠진 항목을 건너뜀(빈 내용)으로 채운다."""
-    added = 0
-    now = datetime.now(timezone.utc)
-    for project in db.projects.find({}, {"user_id": 1, "created_at": 1, "updated_at": 1}):
-        if project.get("user_id") is None:
-            continue
-        ident = {"project_id": project["_id"], "kind": "plan"}
-        existing = {document["key"] for document in db["items"].find(ident, {"key": 1})}
-        missing = [
-            {
-                **ident,
-                "user_id": project["user_id"],
-                "key": key,
-                "content": "",
-                "amount": None,
-                "revision": 1,
-                "created_at": project.get("created_at") or now,
-                "updated_at": project.get("updated_at") or now,
-            }
-            for key in PLAN_KEYS
-            if key not in existing
-        ]
-        if not missing:
-            continue
-        try:
-            added += len(db["items"].insert_many(missing, ordered=False).inserted_ids)
-        except BulkWriteError as error:
-            # 실행 중인 서버가 그 사이 같은 항목을 만들었으면 그 항목만 넘어간다.
-            if any(fault["code"] != DUPLICATE_KEY for fault in error.details["writeErrors"]):
-                raise
-            added += error.details["nInserted"]
-    return added
 
 
 def migrate(db):
@@ -408,12 +364,36 @@ def migrate(db):
             part = document.get("draft") or document.get("decided") or {}
             changes = {"content": part.get("content") or "", "amount": part.get("amount"), "draft": None}
             moved += db["items"].update_one({"_id": document["_id"]}, {"$set": changes}).modified_count
-        for project in db.projects.find({"plan_filled": {"$exists": False}}, {"_id": 1}):
-            filled = db["items"].count_documents(
-                {"project_id": project["_id"], "kind": "plan", "content": {"$nin": ["", None]}}
+        moved += move_plan_to_records(db)
+    if "cost_sheets" in db.list_collection_names():
+        # 원가 계산(경제성)은 제품의 제작원가·판매가로 대신한다.
+        moved += db.cost_sheets.delete_many({}).deleted_count
+    moved += db.projects.update_many({"plan_filled": {"$exists": True}}, {"$unset": {"plan_filled": ""}}).modified_count
+    return moved
+
+
+def move_plan_to_records(db):
+    """예전 상품기획 6개 항목 중 쓴 것을 참고 기록("상품기획 · 항목명")으로 옮기고 기획 항목은 지운다."""
+    moved = 0
+    for plan in db["items"].find({"kind": "plan"}):
+        content = (plan.get("content") or "").strip()
+        if content:
+            if plan.get("amount") is not None:
+                content += f"\n\n판매가격: {plan['amount']:,}원"
+            label = OLD_PLAN_LABELS.get(plan.get("key"), plan.get("key"))
+            now = datetime.now(timezone.utc)
+            record = {
+                "user_id": plan["user_id"], "project_id": plan["project_id"], "kind": "record",
+                # 같은 기획 항목에서 옮긴 기록은 key가 같아 다시 실행해도 하나만 생긴다.
+                "key": f"plan-{plan['key']}", "title": f"상품기획 · {label}", "content": content,
+                "message_id": None, "revision": 1, "created_at": plan.get("created_at") or now, "updated_at": now,
+            }
+            db["items"].update_one(
+                {"project_id": plan["project_id"], "kind": "record", "key": record["key"]},
+                {"$setOnInsert": record}, upsert=True,
             )
-            moved += db.projects.update_one({"_id": project["_id"]}, {"$set": {"plan_filled": filled}}).modified_count
-    return moved + fill_plan(db)
+        moved += db["items"].delete_one({"_id": plan["_id"]}).deleted_count
+    return moved
 
 
 def apply_collection(db, name, schema):
