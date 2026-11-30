@@ -1,13 +1,18 @@
 // AI 채팅: 대화(/conversations) · 메시지(/messages) · 실행(/runs, SSE 스트림)
 // 실행 사건: { seq, kind, content } — kind: started · generating · delta(본문 조각) · assist_candidate · ...
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { BASE, get, patch, post } from './client.js'
+import { BASE, del, get, patch, post, put } from './client.js'
 
 const p = (pid) => `/projects/${pid}`
 
-export const listConversations = (pid) => get(`${p(pid)}/conversations?limit=100`)
+export const listConversations = (pid, status = 'active') => get(`${p(pid)}/conversations?limit=100&status=${status}`)
 export const createConversation = (pid, title) => post(`${p(pid)}/conversations`, title ? { title } : {})
 export const renameConversation = (pid, id, title, revision) => patch(`${p(pid)}/conversations/${id}`, { title, revision })
+export const trashConversation = (pid, id) => del(`${p(pid)}/conversations/${id}`)
+export const restoreConversation = (pid, id) => post(`${p(pid)}/conversations/${id}/restore`)
+// 이 대화에서 AI가 참고할 자료 종류. { scope: { kinds, excluded, message_ids }, revision }
+export const getScope = (pid, id) => get(`${p(pid)}/conversations/${id}/scope`)
+export const saveScope = (pid, id, scope, revision) => put(`${p(pid)}/conversations/${id}/scope`, { scope, revision })
 export const listMessages = (pid, conversationId) =>
   get(`${p(pid)}/messages?limit=100${conversationId ? `&conversation_id=${conversationId}` : ''}`)
 
@@ -52,7 +57,7 @@ export function useRun(projectId) {
     try {
       await streamRun(projectId, runId, (ev) => {
         if (ev.kind === 'delta') setState((s) => ({ ...s, text: s.text + ev.content }))
-        else if (ev.kind === 'generating' || ev.kind === 'started' || ev.kind === 'document_route') setState((s) => ({ ...s, note: ev.content }))
+        else if (['generating', 'started', 'document_route', 'tool_started', 'tool_finished'].includes(ev.kind)) setState((s) => ({ ...s, note: ev.content }))
       }, ctrl.signal)
     } catch (err) {
       if (err.name === 'AbortError') return null

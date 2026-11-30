@@ -199,6 +199,16 @@ export function Divider() {
 }
 
 // WF / Dialog / Surface + Header + Dim. size: small 640 · medium 960 · large 1120
+// 지우기·휴지통 같은 되돌리기 어려운 동작 전에 묻는 창
+export function ConfirmDialog({ title, body, confirm = '확인', busy, onConfirm, onClose }) {
+  return (
+    <Dialog title={title} onClose={onClose}
+      actions={<><Button size={44} onClick={onClose}>취소</Button><Button size={44} tone="ink" disabled={busy} onClick={onConfirm}>{confirm}</Button></>}>
+      <p className="t-control">{body}</p>
+    </Dialog>
+  )
+}
+
 export function Dialog({ title, size = 'small', onClose, children, actions, labelledBy }) {
   const titleId = labelledBy || `dialog-${title}`
   useEffect(() => {

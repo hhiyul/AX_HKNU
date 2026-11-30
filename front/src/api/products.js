@@ -1,6 +1,6 @@
 // 백엔드 /projects/{id}/products (backend/app/routers/catalog.py, schemas/catalog.py) · /assets
 // 저장은 언제나 제품 전체를 보낸다(PUT). 등록(registered) 후에는 옵션 수량·기준일을 바꿀 수 없다.
-import { BASE, get, post, put } from './client.js'
+import { BASE, get, post, put, uuid } from './client.js'
 
 export const listProducts = (projectId) => get(`/projects/${projectId}/products`)
 export const createProduct = (projectId, body) => post(`/projects/${projectId}/products`, body)
@@ -21,7 +21,7 @@ export const listBrandProducts = (brandId) => get(`/products${brandId ? `?brand_
 
 // 제작·판매·재고 조정 기록. 응답 { record, product }
 export const createRecord = (projectId, productId, body) =>
-  post(`/projects/${projectId}/products/${productId}/records`, body, { headers: { 'Idempotency-Key': crypto.randomUUID() } })
+  post(`/projects/${projectId}/products/${productId}/records`, body, { headers: { 'Idempotency-Key': uuid() } })
 export const listRecords = (projectId, productId) =>
   get(`/projects/${projectId}/stock-records${productId ? `?product_id=${productId}` : ''}`)
 

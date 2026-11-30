@@ -6,7 +6,8 @@
 import { useState } from 'react'
 import Shell from '../components/Shell.jsx'
 import { Button, Choice, Dialog, Field, LoadState, Toast } from '../components/ui.jsx'
-import { createTask, deleteTask, listAccountTasks, listTasks, today, updateTask } from '../api/tasks.js'
+import { createTask, deleteTask, listAccountTasks, listTasks, restoreTask, today, updateTask } from '../api/tasks.js'
+import TrashDialog from '../components/TrashDialog.jsx'
 import { useLoad } from '../api/client.js'
 import { paths } from '../router.js'
 import { useWorkspace } from '../workspace.jsx'
@@ -122,7 +123,7 @@ export default function Schedule({ view: initialView = 'month', dialog, state })
       await deleteTask(project.id, e.id)
       res.setData((list) => list.filter((x) => x.id !== e.id))
       setOpen(null)
-      setToast('일정을 삭제했어요.')
+      setToast('일정을 휴지통으로 옮겼어요.')
     } catch (err) { fail(err) }
   }
 
@@ -131,7 +132,10 @@ export default function Schedule({ view: initialView = 'month', dialog, state })
       <header className="page-heading container">
         <div className="page-heading__row">
           <h1 className="t-page">일정</h1>
-          <Button tone="soft" href={paths.chatFrom('schedule')}>AI로 일정 정리</Button>
+          <div className="btn-row btn-row--tight">
+            <Button onClick={() => setOpen({ type: 'trash' })}>휴지통</Button>
+            <Button tone="soft" href={paths.chatFrom('schedule')}>AI로 일정 정리</Button>
+          </div>
         </div>
         <p className="t-ui">{project.name} · 할 일과 목표일을 한곳에서 확인하세요.</p>
       </header>
@@ -252,11 +256,17 @@ export default function Schedule({ view: initialView = 'month', dialog, state })
       {open?.type === 'delete' && current && (
         <Dialog title="일정을 삭제할까요?" onClose={() => setOpen(null)}
           actions={<><Button size={44} onClick={() => setOpen(null)}>취소</Button><Button size={44} tone="ink" onClick={() => remove(current)}>삭제</Button></>}>
-          <p className="t-control">‘{current.title}’ 일정을 삭제하면 달력과 목록에서 사라져요. 연결된 문서는 그대로 남아요.</p>
+          <p className="t-control">‘{current.title}’ 일정을 삭제하면 달력과 목록에서 사라져요. 휴지통에서 다시 복원할 수 있어요.</p>
         </Dialog>
       )}
       {open?.type === 'filter' && (
         <FilterDialog value={filter} onClose={() => setOpen(null)} onApply={(f) => { setFilter(f); setOpen(null) }} />
+      )}
+      {open?.type === 'trash' && (
+        <TrashDialog title="일정 휴지통" onClose={() => setOpen(null)} onRestored={res.reload}
+          load={() => listTasks(project.id, 'trash')}
+          describe={(t) => ({ title: t.title, meta: t.date.replaceAll('-', '.') })}
+          restore={(t) => restoreTask(project.id, t.id)} />
       )}
       {toast && <Toast message={toast} onDone={() => setToast('')} />}
     </Shell>

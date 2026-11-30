@@ -20,7 +20,8 @@ async def get(db, project, user_id, kind, ident):
 
 
 def missing(product):
-    required = [k for k in ("name", "intent", "material", "process", "photo_ids", "options", "quantity_date") if not product.get(k)]
+    # 제품 사진은 선택이다. 올리지 않아도 등록할 수 있다.
+    required = [k for k in ("name", "intent", "material", "process", "options", "quantity_date") if not product.get(k)]
     if product.get("sale_price") is None:
         required.append("sale_price")
     for i, option in enumerate(product.get("options", [])):

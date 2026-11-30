@@ -1,9 +1,9 @@
-from datetime import datetime
+from datetime import date, datetime
 from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, Field, StringConstraints, field_validator
 
-from app.schemas.common import Amount, LongText, PlanKey, RequestModel, Revision
+from app.schemas.common import LongText, RequestModel, Revision
 
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
 Step = Annotated[str, Field(min_length=1, max_length=50)]
@@ -13,20 +13,19 @@ MAX_CHIP_REFS = 5
 ChipRefs = Annotated[list[str], Field(max_length=MAX_CHIP_REFS)]
 # 진행 단계. 사용자가 직접 바꾸며 작성률에 따라 자동으로 바뀌지 않는다.
 Stage = Literal["planning", "prototype", "ready", "selling"]
-# 프로젝트 목적(펀딩, SNS 홍보, 전시, 직접 입력한 목적). 여러 개를 고를 수 있다.
-Purposes = Annotated[list[Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=50)]], Field(max_length=10)]
-# 목표일(YYYY-MM-DD). null이면 아직 정하지 않음
-TargetDate = Annotated[str | None, Field(pattern=r"^\d{4}-\d{2}-\d{2}$")]
 # active 진행 중, archived 보관함, trash 휴지통
 Status = Literal["active", "archived", "trash"]
+# 프로젝트 목적(펀딩·SNS 홍보·전시·직접 입력한 목적). 여러 개를 고를 수 있다.
+MAX_PURPOSES = 10
+Purpose = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=50)]
+Purposes = Annotated[list[Purpose], Field(max_length=MAX_PURPOSES)]
+# 이 프로젝트에서 이루고 싶은 결과
+Goal = Annotated[str, StringConstraints(strip_whitespace=True, max_length=2000)]
 
 
-class PlanAnswer(RequestModel):
-    key: PlanKey
-    # 비워 두면 건너뛴 항목으로 남는다.
-    content: Annotated[str, StringConstraints(max_length=5000)] = ""
-    # 가격결정(ck_05)에만 넣을 수 있는 판매가격
-    amount: Amount | None = None
+def unique_purposes(purposes: list[str] | None) -> list[str] | None:
+    """앞뒤 공백을 지운 뒤 같은 목적은 한 번만 남긴다(처음 순서 유지)."""
+    return list(dict.fromkeys(purposes)) if purposes is not None else None
 
 
 # 프로젝트는 이름만 있으면 시작할 수 있다. 브랜드 연결은 선택이다.
@@ -37,17 +36,15 @@ class ProjectCreate(RequestModel):
     # 마지막으로 작업하던 화면. 재방문 때 이어서 열 위치로 쓴다.
     current_step: Step = "overview"
     stage: Stage = "planning"
+    # 프로젝트 만들기 화면의 목적·목표·목표일. 모두 선택이다.
     purposes: Purposes = []
-    target_date: TargetDate = None
-    # 새 프로젝트 마법사의 6개 문항 답변. 보내지 않으면 6개 모두 미작성으로 시작한다.
-    plan: Annotated[list[PlanAnswer], Field(max_length=6)] | None = None
+    goal: Goal | None = None
+    target_date: date | None = None
 
-    @field_validator("plan")
+    @field_validator("purposes")
     @classmethod
-    def unique_keys(cls, plan: list[PlanAnswer] | None) -> list[PlanAnswer] | None:
-        if plan and len({answer.key for answer in plan}) != len(plan):
-            raise ValueError("같은 항목을 두 번 보낼 수 없습니다.")
-        return plan
+    def _unique_purposes(cls, purposes: list[str] | None) -> list[str] | None:
+        return unique_purposes(purposes)
 
 
 class ProjectUpdate(RequestModel):
@@ -58,9 +55,6 @@ class ProjectUpdate(RequestModel):
     description: LongText = None
     current_step: Step = None
     stage: Stage = None
-    purposes: Purposes = None
-    # null을 보내면 목표일을 비운다.
-    target_date: TargetDate = None
     # 보관(archived), 휴지통으로 이동(trash), 복원(active)
     status: Status = None
     # 나만의 메모장
@@ -69,6 +63,15 @@ class ProjectUpdate(RequestModel):
     search_enabled: bool = None
     file_refs: IdList = None
     chip_refs: ChipRefs = None
+    # 목적·목표·목표일. goal·target_date는 null을 보내면 비운다. 목적을 모두 지우려면 []를 보낸다.
+    purposes: Purposes = None
+    goal: Goal | None = None
+    target_date: date | None = None
+
+    @field_validator("purposes")
+    @classmethod
+    def _unique_purposes(cls, purposes: list[str] | None) -> list[str] | None:
+        return unique_purposes(purposes)
 
 
 class ProjectOut(BaseModel):
@@ -79,21 +82,21 @@ class ProjectOut(BaseModel):
     description: str | None = None
     current_step: str
     stage: Stage = "planning"
-    purposes: list[str] = []
-    target_date: str | None = None
     status: Status
     archived_at: datetime | None = None
     deleted_at: datetime | None = None
     note: str | None = None
     # 다음에 해야 할 일. AI 파이프라인이 채운다.
     next_action: str | None = None
-    # 상품기획 6개 항목 중 작성한 개수
-    plan_filled: int = 0
     # 최근 작업 20건. 최신이 먼저다.
     recent: list[dict[str, Any]] = []
     search_enabled: bool = False
     file_refs: list[str] = []
     chip_refs: list[str] = []
+    # 목적(여러 개)·목표·목표일(YYYY-MM-DD). 예전에 만든 프로젝트에는 없어서 기본값으로 채운다.
+    purposes: list[str] = []
+    goal: str | None = None
+    target_date: date | None = None
     message_count: int = 0
     # 지금 답변을 만드는 AI 실행 id. 화면이 새로고침 뒤에도 진행 중인 답변을 이어 받는 데 쓴다.
     active_run: str | None = None

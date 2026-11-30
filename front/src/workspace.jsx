@@ -45,6 +45,10 @@ export const toProject = (p) => ({
   targetDate: p.target_date || '',
   updatedAt: p.updated_at,
   revision: p.revision,
+  // AI 채팅 설정(프로젝트 전체): 웹 검색 사용, 참고할 내 파일, 함께 참고할 다른 프로젝트
+  searchEnabled: !!p.search_enabled,
+  fileRefs: p.file_refs || [],
+  chipRefs: p.chip_refs || [],
 })
 
 const SAMPLE = {

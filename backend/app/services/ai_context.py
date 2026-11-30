@@ -33,8 +33,9 @@ READ_TOOL = {
     "name": "read_project_sections",
     "description": (
         "Read sections of this project or its reference projects already supplied in context. "
-        "Keys: project_basic, linked_brand, ck_01..ck_06, today, doc:<id> (saved document sections), tasks, "
-        "economics, ledger, project_memo, or ref:<project_id>:<section> for a reference project."
+        "Keys: project_basic, linked_brand, products (product planning: intent, material, process, cost, sale price), "
+        "today, doc:<id> (saved document sections), tasks, ledger, project_memo, or ref:<project_id>:<section> "
+        "for a reference project."
     ),
     "parameters": {
         "type": "object",
@@ -75,7 +76,7 @@ async def _record_sections(db: AsyncDatabase, project_id: ObjectId) -> dict[str,
 async def build_sections(db: AsyncDatabase, project: dict, user_id: ObjectId) -> dict[str, dict]:
     sections = {key: {**value, "source": "this_project"} for key, value in (await _sections_of(db, project)).items()}
     sections.update(await _record_sections(db, project["_id"]))
-    # 오늘 날짜·문서·일정·원가·정산·메모(이 프로젝트만. 참고 프로젝트는 기획 항목만 넘긴다)
+    # 오늘 날짜·문서·일정·정산·메모(이 프로젝트만. 참고 프로젝트는 기본 정보와 제품 기획만 넘긴다)
     sections.update({key: {**value, "source": "this_project"} for key, value in (await ai_workspace.workspace_sections(db, project)).items()})
     for reference in await _references(db, project, user_id):
         for key, value in (await _sections_of(db, reference)).items():
@@ -217,8 +218,10 @@ async def load_history(
                     access[key] = await reader.available(key)
             if any(not access[key] for key in message.get("source_keys", [])):
                 continue
-        if all(reference_scope.allows(scope, key) if scope is not None and (":" in key or key in ("project_basic", "linked_brand", "tasks", "economics", "ledger", "project_memo") or key.startswith("ck_"))
-               else key in active_file_ids for key in item["source_ids"]):
+        # 예전 기획 6단계·원가 계산(ck_*, economics) 출처는 지금 고를 수 없으므로 이력을 막지 않는다.
+        if all(reference_scope.retired(key)
+               or (reference_scope.allows(scope, key) if scope is not None and (":" in key or key in ("project_basic", "linked_brand", "products", "tasks", "ledger", "project_memo"))
+                   else key in active_file_ids) for key in item["source_ids"]):
             history.append(item)
     capsule = await ai_runs.load_capsule(db, project_id, conversation_id)
     if not capsule:

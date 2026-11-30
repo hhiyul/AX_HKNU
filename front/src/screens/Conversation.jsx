@@ -3,97 +3,95 @@
 // 새 대화: 대화를 만들고 → 실행을 시작하고 → /chat/c/{id}?run={runId} 로 와서 진행을 따라간다.
 import { useEffect, useRef, useState } from 'react'
 import Shell from '../components/Shell.jsx'
-import { Button, Choice, Dialog, LoadState, SuggestedAction, Toast } from '../components/ui.jsx'
+import { Button, ConfirmDialog, Dialog, LoadState, SuggestedAction, Toast } from '../components/ui.jsx'
 import { getDoc, listDocs, saveDraft } from '../api/docs.js'
-import { createConversation, listConversations, listMessages, startRun, useRun } from '../api/chat.js'
+import { RenameDialog } from './AllConversations.jsx'
+import { createConversation, listConversations, listMessages, renameConversation, startRun, trashConversation, useRun } from '../api/chat.js'
 import { createTask, today } from '../api/tasks.js'
+import { createItem } from '../api/items.js'
 import { useLoad } from '../api/client.js'
+import { listFiles } from '../api/library.js'
+import { FILE_ACCEPT, FileChips, PHOTO_ACCEPT, uploadAttachments } from '../components/Attachments.jsx'
+import Markdown from '../components/Markdown.jsx'
+import AiSettingsDialog from '../components/AiSettingsDialog.jsx'
 import { go, paths } from '../router.js'
 import { useWorkspace } from '../workspace.jsx'
 
 const runError = (err) => (err.code === 'RUN_ACTIVE' ? '이 프로젝트에서 AI가 이미 답변을 만들고 있어요. 끝난 뒤 다시 보내주세요.' : err.message)
 
 // 새 대화를 만들고 첫 메시지를 보낸다. 성공하면 대화 화면으로 이동.
-export async function startConversation(projectId, text) {
+export async function startConversation(projectId, text, assets = []) {
   const conv = await createConversation(projectId)
-  const { run_id: runId } = await startRun(projectId, { text, conversation_id: conv.id })
+  const { run_id: runId } = await startRun(projectId, { text, conversation_id: conv.id, asset_ids: assets.map((a) => a.id) })
   go(`${paths.conversation(conv.id)}?run=${runId}`)
 }
 
-// HF-AI-02 AI 기본 참고 정보
-export function ContextDialog({ onClose }) {
-  const { brand, project } = useWorkspace()
-  return (
-    <Dialog title="AI가 참고하는 정보" onClose={onClose} actions={<Button size={44} tone="ink" onClick={onClose}>확인</Button>}>
-      <p className="t-control">AI는 지금 프로젝트의 자료를 기본으로 참고해요.</p>
-      <div className="stack-8">
-        <p className="t-control">· 브랜드 · {brand?.name}</p>
-        <p className="t-control">· 프로젝트 · {project.name}</p>
-        <p className="t-control">· 등록한 제품 정보, 작성한 문서, 할 일, 정산 기록</p>
-        <p className="t-control">· 이 대화에서 주고받은 내용</p>
-      </div>
-      <p className="t-ui">다른 프로젝트의 자료는 참고하지 않아요.</p>
-    </Dialog>
-  )
+// HF-AI-02 AI가 참고하는 정보 — 대화가 있으면 대화별 참고 범위도 고친다.
+export function ContextDialog({ conversationId, onClose }) {
+  return <AiSettingsDialog conversationId={conversationId} onClose={onClose} />
 }
 
+// 입력창. onSend(text, assets)가 false를 돌려주면(보내지 못함) 쓰던 글과 첨부를 되돌린다.
 export function Composer({ placeholder, scope = '이 프로젝트의 자료와 브랜드 정보', generating, busy, draft = '', onSend, onStop, onScope }) {
+  const { project } = useWorkspace()
   const [message, setMessage] = useState(draft)
-  const send = (e) => {
-    e?.preventDefault()
-    if (!message.trim() || busy || generating) return
-    onSend?.(message.trim())
-    setMessage('')
+  const [pending, setPending] = useState([])
+  const [uploading, setUploading] = useState(false)
+  const [errors, setErrors] = useState([])
+  const photoInput = useRef(null)
+  const fileInput = useRef(null)
+  const blocked = busy || generating || uploading
+  const canSend = !!message.trim() && !blocked
+
+  const attach = async (event, kind) => {
+    const chosen = [...event.target.files]
+    event.target.value = '' // 같은 파일을 다시 고를 수 있게
+    if (!chosen.length) return
+    setUploading(true)
+    setErrors([])
+    const { assets, errors: failed } = await uploadAttachments(project.id, chosen, kind)
+    setPending((now) => [...now, ...assets])
+    setErrors(failed)
+    setUploading(false)
   }
+
+  const send = async (e) => {
+    e?.preventDefault()
+    if (!canSend) return
+    const text = message.trim()
+    const attached = pending
+    setMessage('')
+    setPending([])
+    setErrors([])
+    const ok = await onSend?.(text, attached)
+    if (ok === false) {
+      setMessage(text)
+      setPending(attached)
+    }
+  }
+
   return (
     <form className="container composer-dock" onSubmit={send}>
       <div className="composer">
+        <FileChips items={pending} onRemove={(id) => setPending((now) => now.filter((a) => a.id !== id))} />
         <label className="visually-hidden" htmlFor="chat-message">메시지</label>
         <textarea id="chat-message" className="composer__input" rows={1} placeholder={placeholder} maxLength={20000}
           value={message} onChange={(e) => setMessage(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) send(e) }} />
+        {errors.length > 0 && <div className="composer__errors" role="alert">{errors.map((m) => <p key={m}>{m}</p>)}</div>}
         <div className="composer__actions">
+          <Button tone="ghost" onClick={() => photoInput.current?.click()} disabled={blocked} title="PNG·JPG·WebP, 파일당 2MB">사진 첨부</Button>
+          <Button tone="ghost" onClick={() => fileInput.current?.click()} disabled={blocked} title="TXT·MD·DOCX, 파일당 2MB">파일 첨부</Button>
           <Button tone="ghost" onClick={onScope}>참고 범위</Button>
-          <p className="composer__scope">{scope}</p>
+          <p className="composer__scope">{uploading ? '파일을 올리는 중…' : scope}</p>
           {generating
             ? <Button onClick={onStop}>답변 받기 중지</Button>
-            : <Button tone={message.trim() ? 'ink' : undefined} type="submit" disabled={!message.trim() || busy}>보내기</Button>}
+            : <Button tone={canSend ? 'ink' : undefined} type="submit" disabled={!canSend}>보내기</Button>}
         </div>
+        <input ref={photoInput} type="file" hidden accept={PHOTO_ACCEPT} multiple onChange={(e) => attach(e, 'photo')} />
+        <input ref={fileInput} type="file" hidden accept={FILE_ACCEPT} multiple onChange={(e) => attach(e, 'file')} />
       </div>
     </form>
-  )
-}
-
-
-// HF-AI-11 참고 범위 선택 · 겉값(선택은 다음 요청에 아직 반영되지 않음)
-export function ScopeDialog({ onClose, onApply }) {
-  const { brand, project } = useWorkspace()
-  const ITEMS = ['브랜드 소개·말투·공통 자료', `제품 정보 · ${project.name}`, '문서 · 펀딩·사업계획서', '참고 자료 · 기록·파일·거래처', '할 일·정산 기록']
-  const [groups, setGroups] = useState(['브랜드 공통', '현재 프로젝트'])
-  const [items, setItems] = useState(ITEMS)
-  const toggle = (list, set, v) => set(list.includes(v) ? list.filter((x) => x !== v) : [...list, v])
-  return (
-    <Dialog title="AI가 참고할 정보를 확인하세요." size="wide" onClose={onClose}>
-      <p className="t-control">{brand?.name}과 {project.name}에서 참고할 자료를 고르세요.</p>
-      <div className="choice-row">
-        {['브랜드 공통', '현재 프로젝트'].map((g) => <Choice key={g} selected={groups.includes(g)} onClick={() => toggle(groups, setGroups, g)}>{g}</Choice>)}
-      </div>
-      <div className="stack-8">
-        {ITEMS.map((i) => (
-          <button key={i} type="button" className="scope-item" aria-pressed={items.includes(i)} onClick={() => toggle(items, setItems, i)}>
-            <span>{i}</span>{items.includes(i) && <span aria-hidden="true">✓</span>}
-          </button>
-        ))}
-      </div>
-      <p className="t-ui">선택한 범위는 다음 요청부터 적용돼요.</p>
-      <div className="dialog__actions dialog__actions--split">
-        <Button size={44} onClick={() => go(`${paths.chat}?dialog=context`)}>참고 자료 요약</Button>
-        <span className="btn-row btn-row--tight">
-          <Button onClick={onClose}>취소</Button>
-          <Button size={44} tone="ink" disabled={!items.length} onClick={onApply}>선택한 범위 적용</Button>
-        </span>
-      </div>
-    </Dialog>
   )
 }
 
@@ -366,7 +364,7 @@ function FailedQuestion({ text, onResend, onEdit, editing, onCancel, busy }) {
 }
 
 // 답변 안의 할 일 후보(proposals): 확인 후 일정에 등록한다.
-function Proposals({ items, onRegister }) {
+export function Proposals({ items, onRegister }) {
   return (
     <div className="stack-8">
       <p className="t-row-title" style={{ fontSize: 16 }}>할 일 후보</p>
@@ -385,16 +383,38 @@ function Proposals({ items, onRegister }) {
   )
 }
 
-function AiMessage({ m, onRegister, onCopy, onAct, saved }) {
+function AiMessage({ m, onRegister, onCopy, onSaveItem, onAct, saved }) {
   const stopped = m.completion === 'PARTIAL'
   return (
     <div className="msg-ai stack-16">
-      <p className="t-control pre">{m.content}</p>
+      <div className="t-control"><Markdown>{m.content}</Markdown></div>
       {stopped && <p className="t-ui c-body">생성을 멈춘 답변이에요. 여기까지의 내용은 보관돼요.</p>}
       {m.doc && (
         <div className="record-card">
           <p className="t-row-title" style={{ fontSize: 16 }}>{m.doc.title || '문서 초안'}</p>
           <p className="t-ui pre">{String(m.doc.content || '').slice(0, 300)}</p>
+          <div className="btn-row btn-row--tight">
+            {m.doc_key
+              ? <span className="t-ui c-blue">산출물로 저장됨 · 문서 › 참고 자료</span>
+              : <Button onClick={() => onSaveItem(m, 'document')}>산출물로 저장</Button>}
+          </div>
+        </div>
+      )}
+      {m.record_draft && (
+        <div className="record-card">
+          <p className="t-row-title" style={{ fontSize: 16 }}>정리 내용 · {m.record_draft.title}</p>
+          <p className="t-ui pre">{String(m.record_draft.content || '').slice(0, 300)}</p>
+          <div className="btn-row btn-row--tight">
+            {m.record_key
+              ? <span className="t-ui c-blue">참고 기록으로 저장됨</span>
+              : <Button onClick={() => onSaveItem(m, 'record')}>참고 기록으로 저장</Button>}
+          </div>
+        </div>
+      )}
+      {m.files?.length > 0 && (
+        <div className="stack-8">
+          <p className="t-row-title" style={{ fontSize: 16 }}>만든 파일 · 눌러서 내려받기</p>
+          <FileChips items={m.files} />
         </div>
       )}
       {m.proposals?.length > 0 && <Proposals items={m.proposals} onRegister={onRegister} />}
@@ -422,14 +442,16 @@ function AiMessage({ m, onRegister, onCopy, onAct, saved }) {
 export default function Conversation({ id, run: runParam }) {
   const { project } = useWorkspace()
   const res = useLoad(async () => {
-    const [messages, convs] = await Promise.all([listMessages(project.id, id), listConversations(project.id)])
-    return { messages, conv: convs.find((c) => c.id === id) }
+    const [messages, convs, files] = await Promise.all([
+      listMessages(project.id, id), listConversations(project.id), listFiles(project.id).catch(() => []),
+    ])
+    return { messages, conv: convs.find((c) => c.id === id), files: Object.fromEntries(files.map((f) => [f.id, f])) }
   }, [project.id, id])
   const run = useRun(project.id)
   const [busy, setBusy] = useState(false)
   const [open, setOpen] = useState(null)
   const [toast, setToast] = useState('')
-  const [lastText, setLastText] = useState('')
+  const [last, setLast] = useState(null) // 다시 시도할 { text, assets }
   const [editing, setEditing] = useState(false)
   const [past, setPast] = useState(false)
   const [savedTo, setSavedTo] = useState({})
@@ -446,19 +468,30 @@ export default function Conversation({ id, run: runParam }) {
 
   useEffect(() => { bottom.current?.scrollIntoView({ block: 'end' }) }, [res.data, run.text])
 
-  const send = async (text) => {
-    if (busy) return
+  const send = async (text, assets = []) => {
+    if (busy) return false
     setBusy(true)
     setEditing(false)
-    setLastText(text)
+    setLast({ text, assets })
+    let runId
     try {
-      const { run_id: runId } = await startRun(project.id, { text, conversation_id: id })
-      res.setData((d) => ({ ...d, messages: [...d.messages, { id: `pending-${runId}`, role: 'USER', content: text }] }))
+      ({ run_id: runId } = await startRun(project.id, { text, conversation_id: id, asset_ids: assets.map((a) => a.id) }))
+    } catch (err) {
       setBusy(false)
-      await run.follow(runId)
-      res.reload()
-    } catch (err) { setBusy(false); setToast(runError(err)) }
+      setToast(runError(err))
+      return false
+    }
+    res.setData((d) => ({
+      ...d,
+      files: { ...d.files, ...Object.fromEntries(assets.map((a) => [a.id, a])) },
+      messages: [...d.messages, { id: `pending-${runId}`, role: 'USER', content: text, asset_ids: assets.map((a) => a.id) }],
+    }))
+    setBusy(false)
+    await run.follow(runId)
+    res.reload()
+    return true
   }
+  const attachedTo = (m) => (m.asset_ids || []).map((aid) => res.data?.files?.[aid] || { id: aid, file_name: '첨부 파일' })
 
   const register = async (p) => {
     try {
@@ -468,6 +501,14 @@ export default function Conversation({ id, run: runParam }) {
         messages: d.messages.map((m) => (m.proposals ? { ...m, proposals: m.proposals.map((x) => (x.proposal_id === p.proposal_id ? { ...x, registered: true } : x)) } : m)),
       }))
       setToast('할 일을 등록했어요.')
+    } catch (err) { setToast(err.message) }
+  }
+  const saveItemFrom = async (m, kind) => {
+    try {
+      const item = await createItem(project.id, kind, { message_id: m.id })
+      const field = kind === 'document' ? 'doc_key' : 'record_key'
+      res.setData((d) => ({ ...d, messages: d.messages.map((x) => (x.id === m.id ? { ...x, [field]: item.key } : x)) }))
+      setToast(kind === 'document' ? '산출물로 저장했어요. 문서 › 참고 자료에서 내려받을 수 있어요.' : '참고 기록으로 저장했어요.')
     } catch (err) { setToast(err.message) }
   }
   const copy = async (text) => {
@@ -483,8 +524,13 @@ export default function Conversation({ id, run: runParam }) {
     <Shell section="chat" activeConversation={id}>
       <header className="conversation-header container">
         <h1 className="t-chat-title conversation-header__title">{title}</h1>
-        <Button onClick={() => setPast(true)}>지난 대화</Button>
-        <Button href={paths.chatNew}>＋ 새 대화</Button>
+        <div className="btn-row btn-row--tight">
+          <Button onClick={() => setPast(true)}>지난 대화</Button>
+          {res.data?.conv && <Button onClick={() => setOpen('rename')}>이름 바꾸기</Button>}
+          {res.data?.conv && <Button onClick={() => setOpen('trash')}>휴지통</Button>}
+          <Button onClick={() => setOpen('context')}>AI 참고 정보</Button>
+          <Button href={paths.chatNew}>＋ 새 대화</Button>
+        </div>
       </header>
       <div className="viewport">
         <div className="container conversation-stream">
@@ -492,18 +538,31 @@ export default function Conversation({ id, run: runParam }) {
             {messages.length === 0 && !running && <p className="t-prompt">무엇을 도와드릴까요?</p>}
             {messages.map((m) => (
               m.role === 'USER'
-                ? <div key={m.id} className="msg-user-row"><p className="msg-user pre">{m.content}</p></div>
-                : <AiMessage key={m.id} m={m} saved={savedTo[m.id]} onRegister={register} onCopy={copy} onAct={(type, msg) => setOpen({ type, msg })} />
+                ? (
+                  <div key={m.id} className="msg-user-row">
+                    <FileChips items={attachedTo(m)} align="end" />
+                    <p className="msg-user pre">{m.content}</p>
+                  </div>
+                )
+                : <AiMessage key={m.id} m={m} saved={savedTo[m.id]} onRegister={register} onCopy={copy} onSaveItem={saveItemFrom}
+                    onAct={(type, msg) => setOpen({ type, msg })} />
             ))}
             {running && (
               <div className="msg-ai stack-8" aria-live="polite">
-                <p className="t-control pre">{run.text || '답변을 기다리고 있어요…'}</p>
+                {run.text
+                  ? <div className="t-control"><Markdown>{run.text}</Markdown></div>
+                  : <p className="t-control">{run.note || '답변을 기다리고 있어요…'}</p>}
               </div>
             )}
-            {(run.status === 'failed' || run.status === 'unknown') && (lastText || lastUser) && (
-              <FailedQuestion text={lastText || lastUser.content} busy={busy} editing={editing}
+            {(run.status === 'failed' || run.status === 'unknown') && (last || lastUser) && (
+              <FailedQuestion text={last?.text || lastUser.content} busy={busy} editing={editing}
                 onEdit={() => setEditing(true)} onCancel={() => setEditing(false)}
-                onResend={(t) => { run.reset(); send(t) }} />
+                onResend={(t) => {
+                  run.reset()
+                  // 그대로 보내면 처음 붙인 첨부도 함께 보낸다.
+                  const assets = last ? (t === last.text ? last.assets : []) : attachedTo(lastUser)
+                  send(t, assets)
+                }} />
             )}
             {run.status === 'stopped' && <p className="t-ui c-body">생성을 멈췄어요. 만든 부분까지는 보관돼요.</p>}
             <div ref={bottom} />
@@ -511,9 +570,25 @@ export default function Conversation({ id, run: runParam }) {
         </div>
       </div>
       <Composer placeholder="이 프로젝트에서 찾거나 준비할 내용을 적어주세요." generating={running} busy={busy}
-        onSend={send} onStop={run.stop} onScope={() => setOpen({ type: 'scope' })} />
-      {open === 'context' && <ContextDialog onClose={() => setOpen(null)} />}
-      {open?.type === 'scope' && <ScopeDialog onClose={() => setOpen(null)} onApply={() => { setOpen(null); setToast('참고 범위를 적용했어요.') }} />}
+        onSend={send} onStop={run.stop} onScope={() => setOpen('context')} />
+      {open === 'context' && <ContextDialog conversationId={id} onClose={() => setOpen(null)} />}
+      {open === 'rename' && (
+        <RenameDialog conversation={res.data.conv} onClose={() => setOpen(null)} onSave={async (t) => {
+          try {
+            const conv = await renameConversation(project.id, id, t, res.data.conv.revision)
+            res.setData((d) => ({ ...d, conv }))
+            setOpen(null)
+            setToast('대화 이름을 바꿨어요.')
+          } catch (err) { setToast(err.code === 'REVISION_CONFLICT' ? '다른 곳에서 먼저 바뀌었어요. 새로고침 후 다시 시도해주세요.' : err.message) }
+        }} />
+      )}
+      {open === 'trash' && (
+        <ConfirmDialog title="대화를 휴지통으로 옮길까요?" confirm="휴지통으로 이동" onClose={() => setOpen(null)}
+          body="전체 대화의 휴지통에서 언제든 복원할 수 있어요."
+          onConfirm={async () => {
+            try { await trashConversation(project.id, id); go(paths.conversations) } catch (err) { setOpen(null); setToast(err.message) }
+          }} />
+      )}
       {open?.type === 'sources' && <SourcesDialog sources={open.msg.source_manifest || []} onClose={() => setOpen(null)} />}
       {open?.type === 'more' && <MoreDialog conversationId={id} onClose={() => setOpen(null)} />}
       {open?.type === 'insert' && (
@@ -546,9 +621,16 @@ export function ContextChat({ from = 'schedule' }) {
   const cfg = FROM[from] || FROM.schedule
   const [busy, setBusy] = useState(false)
   const [toast, setToast] = useState('')
-  const send = async (text) => {
+  const send = async (text, assets = []) => {
     setBusy(true)
-    try { await startConversation(project.id, text) } catch (err) { setBusy(false); setToast(runError(err)) }
+    try {
+      await startConversation(project.id, text, assets)
+      return true
+    } catch (err) {
+      setBusy(false)
+      setToast(runError(err))
+      return false
+    }
   }
   return (
     <Shell section="chat">

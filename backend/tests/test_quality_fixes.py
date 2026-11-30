@@ -55,8 +55,7 @@ async def test_chat_sees_documents_tasks_costs_ledger_and_memo(ctx, use_runtime)
     await client.put(f"{doc_url}/sections/F02/draft", json={"text": "아직 임시 글", "draft_revision": f02["draft_revision"]})
     await client.post(f"{url}/tasks", json={"title": "제작처 견적 받기", "date": "2026-12-01"})
     await client.post(f"{url}/tasks", json={"title": "지난 일", "date": "2020-01-01"})
-    await client.put(f"{url}/economics", json={"cost": {"material": 9200, "labor": 13500, "packaging": 1500, "shipping": 0,
-                                                         "other": 800, "fee_rate": 8, "price": 49000}, "revision": 0})
+    await client.post(f"{url}/products", json={"name": "남색 칠보 팔찌", "cost": 25000, "sale_price": 49000})
     await client.post(f"{url}/ledger", json={"type": "income", "title": "팔찌 판매", "amount": 49000, "date": "2026-11-20"})
     project = (await client.get(url)).json()
     await client.patch(url, json={"note": "체인 단가 확인 필요", "revision": project["revision"]})
@@ -74,7 +73,8 @@ async def test_chat_sees_documents_tasks_costs_ledger_and_memo(ctx, use_runtime)
     assert second["saved_text"] == "" and "아직 임시 글" not in json.dumps(sent, ensure_ascii=False)
     assert "REVIEWED" not in json.dumps(doc) and "UNWRITTEN" not in json.dumps(doc)
     assert [(t["title"], t["overdue"]) for t in sent["tasks"]["open"]] == [("지난 일", True), ("제작처 견적 받기", False)]
-    assert sent["economics"]["cost_per_item"]["재료비"] == 9200 and sent["economics"]["price_being_compared"] == 49000
+    planned = sent["products"]["items"][0]
+    assert (planned["name"], planned["cost"], planned["sale_price"]) == ("남색 칠보 팔찌", 25000, 49000)
     assert sent["ledger"]["income_total"] == 49000 and sent["ledger"]["recent"][0]["type"] == "수입"
     assert sent["project_memo"]["content"] == "체인 단가 확인 필요"
     assert all(value["source"] == "this_project" for value in sent.values() if "source" in value)
@@ -86,7 +86,7 @@ async def test_empty_workspace_sends_only_today(ctx, use_runtime):
     await run_chat(ctx, use_runtime(provider))
     sent = context_of(provider)
     assert "today" in sent
-    assert not any(key.startswith("doc:") or key in ("tasks", "economics", "ledger", "project_memo") for key in sent)
+    assert not any(key.startswith("doc:") or key in ("tasks", "ledger", "project_memo") for key in sent)
 
 
 async def test_long_section_text_is_clipped(ctx, use_runtime):

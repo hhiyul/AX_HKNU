@@ -6,8 +6,11 @@ import ImageEditDialog, { aspectOf, editStyle } from '../components/ImageEditDia
 import Shell from '../components/Shell.jsx'
 import { Button, Choice, Dialog, LoadState, Toast } from '../components/ui.jsx'
 import {
-  applyCandidate, assistSection, getDoc, reviewSection, saveDocImages, saveDraft, saveSection, sectionMessages, TEMPLATE,
+  applyCandidate, assistSection, discardDraft, getDoc, proposeTasks, reviewSection, saveDocImages, saveDraft, saveSection, sectionMessages, TEMPLATE,
 } from '../api/docs.js'
+import { createTask, today } from '../api/tasks.js'
+import { AssistContextDialog, InspectionDialog } from '../components/DocHelpers.jsx'
+import { Proposals } from './Conversation.jsx'
 import { useLoad } from '../api/client.js'
 import { listProducts, photoUrl, won } from '../api/products.js'
 import { useRun } from '../api/chat.js'
@@ -70,7 +73,7 @@ function SourceChangeDialog({ doc, onClose }) {
   )
 }
 
-function SectionCard({ s, value, onChange, onBlur, onSave, onReview, onAi, busy, refEl }) {
+function SectionCard({ s, value, onChange, onBlur, onSave, onReview, onAi, onDiscard, busy, refEl }) {
   const dirty = value !== s.text
   return (
     <section className="doc-section" id={s.section_id} ref={refEl}>
@@ -86,6 +89,7 @@ function SectionCard({ s, value, onChange, onBlur, onSave, onReview, onAi, busy,
         <p className="t-ui" style={{ flex: 1 }}>
           {dirty ? (s.has_draft || value ? '임시 입력 · 항목 저장 전' : '입력 전') : STATE[s.state]}
         </p>
+        {s.has_draft && <Button disabled={busy} onClick={onDiscard}>임시 입력 지우기</Button>}
         <Button tone="blue" disabled={busy || !dirty} onClick={onSave}>항목 저장</Button>
         <Button disabled={busy || dirty || !s.text || s.state === 'REVIEWED'} onClick={onReview}>검토 완료</Button>
         <Button tone="soft" onClick={onAi}>AI 도움</Button>
@@ -143,8 +147,8 @@ function DocImagesDialog({ doc, onClose, onSaved }) {
   )
 }
 
-function Editor({ doc: initial, section, dialog }) {
-  const [panel, setPanel] = useState(dialog || null)
+function Editor({ doc: initial, section, dialog: initialPanel }) {
+  const [panel, setPanel] = useState(initialPanel || null)
   const { project } = useWorkspace()
   const [doc, setDoc] = useState(initial)
   const sections = doc.sections
@@ -155,6 +159,7 @@ function Editor({ doc: initial, section, dialog }) {
   const [ask, setAsk] = useState('')
   const [history, setHistory] = useState([])
   const [compare, setCompare] = useState(null)
+  const [dialog, setDialog] = useState(null) // 'inspect' | 'context'
   const run = useRun(project.id)
   const refs = useRef({})
   const cur = sections.find((s) => s.section_id === active)
@@ -197,6 +202,34 @@ function Editor({ doc: initial, section, dialog }) {
     } catch (err) { setToast(conflictMsg(err)) } finally { setBusy(false) }
   }
 
+  const discard = async (s) => {
+    setBusy(true)
+    try {
+      putSection(await discardDraft(project.id, doc.id, s.section_id, s.draft_revision))
+      setValues((v) => ({ ...v, [s.section_id]: s.text }))
+      setToast('임시 입력을 지우고 저장된 글로 되돌렸어요.')
+    } catch (err) { setToast(conflictMsg(err)) } finally { setBusy(false) }
+  }
+
+  const askTasks = async () => {
+    if (run.status === 'running') return
+    try {
+      await draftOnBlur(cur)
+      const { run_id: runId } = await proposeTasks(project.id, doc.id, active, ask.trim())
+      setAsk('')
+      await run.follow(runId)
+      setHistory(await sectionMessages(project.id, doc.id, active))
+    } catch (err) { setToast(err.code === 'RUN_ACTIVE' ? '이 프로젝트에서 AI가 이미 답변을 만들고 있어요. 끝난 뒤 다시 시도해주세요.' : err.message) }
+  }
+
+  const register = async (p) => {
+    try {
+      await createTask(project.id, { title: p.title, date: p.suggested_date || today(), note: p.note || '', source_proposal_id: p.proposal_id })
+      setHistory((h) => h.map((m) => (m.proposals ? { ...m, proposals: m.proposals.map((x) => (x.proposal_id === p.proposal_id ? { ...x, registered: true } : x)) } : m)))
+      setToast('할 일을 일정에 등록했어요.')
+    } catch (err) { setToast(err.message) }
+  }
+
   const askAi = async (action) => {
     if (run.status === 'running') return
     try {
@@ -234,6 +267,7 @@ function Editor({ doc: initial, section, dialog }) {
               <h1 className="t-section">{doc.title}</h1>
               <p className="t-ui">{project.name} · {TEMPLATE[doc.template_id]?.label}</p>
             </div>
+            <Button onClick={() => setDialog('inspect')}>문서 점검</Button>
             <Button href={paths.docManage(doc.id)}>문서 관리</Button>
             <Button onClick={() => setPanel('source')}>참고 제품</Button>
             <Button tone="ink" href={paths.review(doc.id)}>검토하기</Button>
@@ -257,7 +291,7 @@ function Editor({ doc: initial, section, dialog }) {
                 refEl={(el) => { refs.current[s.section_id] = el }}
                 onChange={(v) => { setActive(s.section_id); setValues((cur0) => ({ ...cur0, [s.section_id]: v })) }}
                 onBlur={() => draftOnBlur(s)}
-                onSave={() => save(s)} onReview={() => review(s)} onAi={() => setActive(s.section_id)} />
+                onSave={() => save(s)} onReview={() => review(s)} onAi={() => setActive(s.section_id)} onDiscard={() => discard(s)} />
             ))}
           </div>
         </div>
@@ -267,18 +301,19 @@ function Editor({ doc: initial, section, dialog }) {
         <div className="ai-panel__context">
           <div className="row">
             <p className="t-row-title" style={{ flex: 1 }}>AI 도움</p>
-            <Button href={paths.library}>참고 자료</Button>
+            <Button onClick={() => setDialog('context')}>참고할 자료 고르기</Button>
             <Button onClick={() => setPanel('image')}>이미지 편집</Button>
           </div>
-          <p className="t-ui c-body">{cur.section_id} · {cur.title} · 프로젝트 정보와 문서의 다른 항목을 참고해요</p>
+          <p className="t-ui c-body">{cur.section_id} · {cur.title} · 프로젝트 정보와 고른 자료를 참고해요</p>
         </div>
         <div className="ai-panel__scroll">
-          {history.filter((m) => m.role === 'USER' || m.candidate || m.content).slice(-6).map((m) => (
+          {history.filter((m) => m.role === 'USER' || m.candidate || m.content || m.proposals?.length).slice(-6).map((m) => (
             m.role === 'USER'
               ? <p key={m.id} className="ai-panel__ask">{m.content}</p>
               : (
                 <div key={m.id} className="ai-panel__answer">
-                  <p className="t-control pre">{m.candidate?.text || m.content}</p>
+                  {(m.candidate?.text || m.content) && <p className="t-control pre">{m.candidate?.text || m.content}</p>}
+                  {m.proposals?.length > 0 && <Proposals items={m.proposals} onRegister={register} />}
                   {m.candidate && m.id === latest?.id && (
                     <div className="btn-row btn-row--tight">
                       <Button tone="ink" onClick={() => setCompare({ msg: m })}>수정안 비교</Button>
@@ -301,6 +336,7 @@ function Editor({ doc: initial, section, dialog }) {
         <div className="ai-panel__composer" style={{ flexDirection: 'column', alignItems: 'stretch' }}>
           <div className="btn-row btn-row--tight">
             {ACTIONS.map(([k, l]) => <Button key={k} disabled={run.status === 'running'} onClick={() => askAi(k)}>{l}</Button>)}
+            <Button disabled={run.status === 'running'} onClick={askTasks}>할 일 후보</Button>
           </div>
           <input className="compact-input" placeholder="원하는 방향을 적어주세요 (선택)" aria-label="AI에게 요청"
             value={ask} maxLength={2000} onChange={(e) => setAsk(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && askAi(values[active] ? 'refine' : 'draft')} />
@@ -314,6 +350,10 @@ function Editor({ doc: initial, section, dialog }) {
       {compare && (
         <CompareDialog section={cur} before={values[active]} after={compare.msg.candidate.text} outdated={compare.outdated}
           onClose={() => setCompare(null)} onApply={() => apply(compare.msg, !!compare.outdated)} />
+      )}
+      {dialog === 'inspect' && <InspectionDialog doc={doc} onJump={jump} onClose={() => setDialog(null)} />}
+      {dialog === 'context' && (
+        <AssistContextDialog doc={doc} sectionId={active} onClose={() => setDialog(null)} onSaved={() => setToast('참고할 자료를 저장했어요.')} />
       )}
       {toast && <Toast message={toast} onDone={() => setToast('')} />}
     </div>

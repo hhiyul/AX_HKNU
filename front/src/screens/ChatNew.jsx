@@ -11,9 +11,16 @@ export default function ChatNew() {
   const [busy, setBusy] = useState(false)
   const [open, setOpen] = useState(false)
   const [toast, setToast] = useState('')
-  const send = async (text) => {
+  const send = async (text, assets = []) => {
     setBusy(true)
-    try { await startConversation(project.id, text) } catch (err) { setBusy(false); setToast(err.message) }
+    try {
+      await startConversation(project.id, text, assets)
+      return true
+    } catch (err) {
+      setBusy(false)
+      setToast(err.message)
+      return false
+    }
   }
   return (
     <Shell section="chat">

@@ -1,12 +1,11 @@
-"""프로젝트에 저장하는 글. 종류(kind)는 세 가지다.
+"""프로젝트에 저장하는 글. 종류(kind)는 두 가지다. 상품기획은 제품 정보(products)가 맡는다.
 
-  - plan      상품기획 6개 항목(ck_01~ck_06). 프로젝트를 만들 때 6개가 함께 생기고, 내용이 없으면 건너뜀이다.
   - record    AI와 함께 정리한 내용. AI 답변을 검수해서 저장한다.
   - document  산출물(제목 + 본문). 편집 중인 내용은 임시 저장(draft)으로 따로 둔다.
 
 초안·확정 구분과 이력은 없다. 저장하면 바로 반영된다.
 """
-from bson import Int64, ObjectId
+from bson import ObjectId
 from pymongo.asynchronous.database import AsyncDatabase
 
 from app.errors import AppError
@@ -20,17 +19,7 @@ from app.services.store import (
     utcnow,
 )
 
-PLAN_LABELS = {
-    "ck_01": "상품선정",
-    "ck_02": "고객선정",
-    "ck_03": "구매가치결정",
-    "ck_04": "상품구성결정",
-    "ck_05": "가격결정",
-    "ck_06": "제작가능성",
-}
-PRICE_KEY = "ck_05"
 RULES = {
-    "plan": {"max_length": 5000},
     "record": {"max_length": 5000, "max_count": 200},
     "document": {"max_length": 50000, "max_count": 200},
 }
@@ -42,83 +31,34 @@ def invalid(message: str) -> AppError:
     return AppError(422, "VALIDATION_ERROR", f"입력값을 확인해 주세요: {message}")
 
 
-def check_plan_answer(key: str, content: str, amount: int | None) -> None:
-    if amount is not None and key != PRICE_KEY:
-        raise AppError(422, "AMOUNT_NOT_ALLOWED", "금액은 가격결정 항목에만 넣을 수 있습니다.")
-    if len(content) > RULES["plan"]["max_length"]:
-        raise invalid("content")
-
-
 def view(kind: str, key: str, document: dict | None) -> dict:
     document = document or {}
-    content = document.get("content") or None
-    state = "WRITTEN" if kind != "plan" or content else "SKIPPED"
     return {
         "kind": kind,
         "key": key,
-        "title": PLAN_LABELS[key] if kind == "plan" else document.get("title"),
-        # 기획 항목은 내용이 없으면 건너뜀(SKIPPED)이다. 화면에는 "미작성"으로 보인다.
-        "state": state,
-        "content": content,
-        "amount": document.get("amount"),
+        "title": document.get("title"),
+        "state": "WRITTEN",
+        "content": document.get("content") or None,
         "message_id": document.get("message_id"),
         "draft": document.get("draft") if kind == "document" else None,
-        # 6개를 함께 만들기 전의 프로젝트는 문서가 없을 수 있다. 그때는 0
         "revision": document.get("revision", 0),
         "updated_at": document.get("updated_at"),
     }
 
 
 async def _find(db: AsyncDatabase, project_id: ObjectId, kind: str, key: str) -> dict | None:
-    if kind == "plan" and key not in PLAN_LABELS:
-        raise invalid("key")
     return await db.items.find_one({"project_id": project_id, "kind": kind, "key": key})
-
-
-async def _plan_filled(db: AsyncDatabase, project_id: ObjectId) -> int:
-    return await db.items.count_documents({"project_id": project_id, "kind": "plan", "content": {"$nin": ["", None]}})
-
-
-async def start_plan(db: AsyncDatabase, user_id: ObjectId, project_id: ObjectId, answers: dict) -> int:
-    """새 프로젝트의 6개 항목을 만든다. 마법사에서 답하지 않은 항목은 건너뜀으로 남는다. 작성한 개수를 돌려준다."""
-    now = utcnow()
-    documents = []
-    for key in PLAN_LABELS:
-        answer = answers.get(key)
-        content = answer.content if answer and answer.content.strip() else ""
-        amount = answer.amount if answer and content else None
-        documents.append(
-            {
-                "user_id": user_id,
-                "project_id": project_id,
-                "kind": "plan",
-                "key": key,
-                "content": content,
-                "amount": Int64(amount) if amount is not None else None,
-                "revision": 1,
-                "created_at": now,
-                "updated_at": now,
-            }
-        )
-    await db.items.insert_many(documents)
-    filled = sum(1 for document in documents if document["content"])
-    await touch_project(db, project_id, plan_filled=filled)
-    return filled
 
 
 async def get_item(db: AsyncDatabase, project_id: ObjectId, kind: str, key: str) -> dict:
     document = await _find(db, project_id, kind, key)
-    if document is None and kind != "plan":
+    if document is None:
         raise not_found()
     return view(kind, key, document)
 
 
 async def list_items(db: AsyncDatabase, project_id: ObjectId, kind: str, page=None) -> list[dict]:
-    cursor = db.items.find({"project_id": project_id, "kind": kind})
-    if kind == "plan":
-        documents = {doc["key"]: doc async for doc in cursor}
-        return [view(kind, key, documents.get(key)) for key in PLAN_LABELS]
-    cursor = cursor.sort("updated_at", -1)
+    cursor = db.items.find({"project_id": project_id, "kind": kind}).sort("updated_at", -1)
     if page is not None:
         cursor = cursor.skip(page.skip).limit(page.limit)
     return [view(kind, doc["key"], doc) for doc in await cursor.to_list()]
@@ -138,21 +78,17 @@ async def save_item(
     revision: int,
     content: str | None = None,
     title: str | None = None,
-    amount: int | None = None,
     as_draft: bool = False,
     log: str | None = None,
 ) -> dict:
     """글을 저장한다. content와 title은 보내지 않으면 그대로 둔다.
 
-    기획 항목은 내용을 비워 저장하면 건너뜀으로 돌아가고, 금액은 보내지 않으면 유지한다.
     as_draft는 산출물 편집기의 임시 저장이다. 저장된 문서는 그대로 두고 draft만 바꾼다.
     """
     existing = await _find(db, project_id, kind, key)
-    if existing is None and kind != "plan":
+    if existing is None:
         raise not_found()
     if content is None:
-        if existing is None:
-            raise invalid("content")
         content = existing.get("content") or ""
 
     if as_draft:
@@ -161,34 +97,19 @@ async def save_item(
         draft = {"title": title or existing.get("title"), "content": content, "updated_at": utcnow()}
         return view(kind, key, await save_revision(db.items, existing, {"draft": draft}, revision))
 
-    if kind == "plan":
-        check_plan_answer(key, content, amount)
-        if not content.strip():
-            if amount is not None:
-                raise invalid("amount")
-            changes = {"content": "", "amount": None}
-        else:
-            if amount is None:
-                amount = (existing or {}).get("amount")
-            changes = {"content": content, "amount": Int64(amount) if amount is not None else None}
-        log = log or f"{PLAN_LABELS[key]} 수정"
+    _check_text(kind, content)
+    changes = {"content": content}
+    if title is not None:
+        changes["title"] = title
+    if kind == "document":
+        changes["draft"] = None
+        log = log or f"산출물 수정 · {title or existing.get('title')}"
     else:
-        if amount is not None:
-            raise AppError(422, "AMOUNT_NOT_ALLOWED", "금액은 가격결정 항목에만 넣을 수 있습니다.")
-        _check_text(kind, content)
-        changes = {"content": content}
-        if title is not None:
-            changes["title"] = title
-        if kind == "document":
-            changes["draft"] = None
-            log = log or f"산출물 수정 · {title or existing.get('title')}"
-        else:
-            log = log or "AI 정리 내용 수정"
+        log = log or "AI 정리 내용 수정"
 
     ident = {"user_id": user_id, "project_id": project_id, "kind": kind, "key": key}
     document = await upsert_revision(db.items, ident, existing, changes, revision)
-    fields = {"plan_filled": await _plan_filled(db, project_id)} if kind == "plan" else {}
-    await touch_project(db, project_id, log, **fields)
+    await touch_project(db, project_id, log)
     return view(kind, key, document)
 
 
@@ -197,8 +118,6 @@ async def create_item(db: AsyncDatabase, user_id: ObjectId, project_id: ObjectId
 
     같은 답변을 다시 검수하면 정리 내용을 새로 만들지 않고 고친다. 이미 산출물로 저장한 답변이면 그 문서를 돌려준다.
     """
-    if kind == "plan":
-        raise invalid("kind")
     title, content, message = body.title, body.content, None
     if body.message_id is not None:
         message = await db.messages.find_one(
@@ -251,9 +170,7 @@ async def create_item(db: AsyncDatabase, user_id: ObjectId, project_id: ObjectId
 
 
 async def delete_item(db: AsyncDatabase, project_id: ObjectId, kind: str, key: str, revision: int) -> None:
-    """정리 내용이나 산출물을 지운다. 원래 AI 대화는 남는다. 기획 항목은 비워서 저장하면 된다."""
-    if kind == "plan":
-        raise invalid("kind")
+    """정리 내용이나 산출물을 지운다. 원래 AI 대화는 남는다."""
     existing = await _find(db, project_id, kind, key)
     if existing is None:
         raise not_found()

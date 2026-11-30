@@ -6,8 +6,9 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import Shell from '../components/Shell.jsx'
 import { Button, Choice, Dialog, Field, InfoCard, LoadState, MetricCard, Page, Toast } from '../components/ui.jsx'
-import { addPayment, createEntry, deleteEntry, getLedger, listSales, updateEntry } from '../api/ledger.js'
+import { addPayment, createEntry, deleteEntry, getLedger, listSales, restoreEntry, updateEntry } from '../api/ledger.js'
 import { fileUrl, listContacts, listFiles, uploadFile } from '../api/library.js'
+import TrashDialog from '../components/TrashDialog.jsx'
 import { today } from '../api/tasks.js'
 import { useLoad } from '../api/client.js'
 import { paths } from '../router.js'
@@ -261,7 +262,7 @@ export default function Finance({ dialog, filter: initialFilter }) {
   return (
     <Shell section="finance">
       <Page title="정산" subtitle={`${project.name} · 실제 입출금과 예상 비용을 구분해 확인하세요.`}
-        actions={<><Button tone="soft" href={paths.chatFrom('finance')}>AI로 정산 살펴보기</Button><Button tone="blue" onClick={() => setOpen({ type: 'record' })}>수입·지출 기록</Button></>}>
+        actions={<><Button onClick={() => setOpen({ type: 'trash' })}>휴지통</Button><Button tone="soft" href={paths.chatFrom('finance')}>AI로 정산 살펴보기</Button><Button tone="blue" onClick={() => setOpen({ type: 'record' })}>수입·지출 기록</Button></>}>
         <LoadState res={res}>
           <div className="cols-3">
             <InfoCard title={`실제 수입 ${won(ledger.income)}`} body="입금된 금액" />
@@ -310,16 +311,19 @@ export default function Finance({ dialog, filter: initialFilter }) {
       )}
       {open?.type === 'edit' && current && (
         <RecordDialog initial={current} busy={busy} onClose={() => setOpen(null)}
-          onSave={async (b) => {
-            await updateEntry(project.id, current.id, { ...b, revision: current.revision })
-            res.reload(); setOpen(null); setToast('변경 내용을 저장했어요.')
-          }}
-          onDelete={() => run(() => deleteEntry(project.id, current.id), '내역을 삭제했어요.')} />
+          onSave={(b) => run(() => updateEntry(project.id, current.id, { ...b, revision: current.revision }), '변경 내용을 저장했어요.')}
+          onDelete={() => run(() => deleteEntry(project.id, current.id), '내역을 휴지통으로 옮겼어요.')} />
       )}
       {open?.type === 'detail' && current && (
         <DetailDialog entry={current} onClose={() => setOpen(null)} onEdit={() => setOpen({ type: 'edit', id: current.id })} />
       )}
       {open?.type === 'filter' && <FilterDialog value={filter} onClose={() => setOpen(null)} onApply={(v) => { setFilter(v); setOpen(null) }} />}
+      {open?.type === 'trash' && (
+        <TrashDialog title="정산 휴지통" onClose={() => setOpen(null)} onRestored={res.reload}
+          load={() => getLedger(project.id, 'trash').then((l) => l.entries)}
+          describe={(e) => ({ title: `${e.title} · ${won(e.amount)}`, meta: `${e.type === 'income' ? '수입' : '지출'} · ${e.date.replaceAll('-', '.')}` })}
+          restore={(e) => restoreEntry(project.id, e.id)} />
+      )}
       {toast && <Toast message={toast} onDone={() => setToast('')} />}
       {success && <Toast tone="success" message={success} onDone={() => setSuccess('')} />}
     </Shell>
