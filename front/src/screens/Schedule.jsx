@@ -136,7 +136,7 @@ export default function Schedule({ view: initialView = 'month', dialog, state })
                   {more && (
                     <div className="menu" role="menu">
                       <button type="button" role="menuitem" onClick={() => { setFilter({ ...filter, status: '완료' }); setMore(false) }}>완료한 일정 보기</button>
-                      <button type="button" role="menuitem" onClick={() => { setView('list'); setMore(false) }}>목록으로 보기</button>
+                      <button type="button" role="menuitem" onClick={() => { setView('list'); setMore(false) }}>날짜 미정 일정 보기</button>
                     </div>
                   )}
                 </span>
@@ -174,7 +174,7 @@ export default function Schedule({ view: initialView = 'month', dialog, state })
                         <p className="t-row-title" style={{ fontSize: 16 }}>{e.title}</p>
                         <p className="t-ui">{dotted(e.date)}{e.date < now && !e.done ? ' · 기한 지남' : ''}{e.date === now ? ' · 오늘' : ''} · 할 일{e.source?.doc_title ? ` · ${e.source.doc_title}` : ''}</p>
                         <div className="btn-row btn-row--tight">
-                          {e.source && <Button href={paths.docs}>문서에서 보기</Button>}
+                          <Button href={paths.docs}>문서에서 보기</Button>
                           <Button onClick={() => setOpen({ type: 'edit', id: e.id })}>수정</Button>
                           <Button onClick={() => setOpen({ type: 'delete', id: e.id })}>삭제</Button>
                         </div>
@@ -203,7 +203,7 @@ export default function Schedule({ view: initialView = 'month', dialog, state })
             <p className="t-control">{dotted(current.date)} · 할 일</p>
             {current.memo && <p className="t-control">{current.memo}</p>}
             <div className="btn-row btn-row--tight">
-              {current.source && <Button size={44} href={paths.docs}>연결 문서 보기</Button>}
+              <Button size={44} href={paths.docs}>연결 문서 보기</Button>
               <Button size={44} onClick={() => setOpen({ type: 'edit', id: current.id })}>수정</Button>
             </div>
             <div className="btn-row btn-row--tight">
@@ -229,12 +229,17 @@ export default function Schedule({ view: initialView = 'month', dialog, state })
   )
 }
 
-// SC-11 일정 필터 (지금은 현재 프로젝트만)
+// SC-11 일정 필터
 function FilterDialog({ value, onClose, onApply }) {
   const [f, setF] = useState(value)
   return (
     <Dialog title="일정 필터" size="filter" onClose={onClose}
       actions={<><Button size={44} onClick={() => setF({ scope: '현재 프로젝트', status: '전체' })}>초기화</Button><Button size={44} tone="ink" onClick={() => onApply(f)}>적용하기</Button></>}>
+      {/* 다른 프로젝트 범위는 겉값(현재 프로젝트 일정만 불러옴) */}
+      <p className="t-row-title" style={{ fontSize: 16 }}>프로젝트 범위</p>
+      <div className="choice-row choice-row--tight">
+        {['현재 프로젝트', '모든 프로젝트'].map((x) => <Choice key={x} selected={f.scope === x} onClick={() => setF({ ...f, scope: x })}>{x}</Choice>)}
+      </div>
       <p className="t-row-title" style={{ fontSize: 16 }}>진행 상태</p>
       <div className="choice-row choice-row--tight">
         {['전체', '할 일', '완료'].map((s) => <Choice key={s} selected={f.status === s} onClick={() => setF({ ...f, status: s })}>{s}</Choice>)}

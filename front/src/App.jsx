@@ -85,14 +85,14 @@ export default function App() {
     return <SnsEdit key={`${sub}-${query.state}-${query.dialog}`} state={query.state} dialog={sub === 'saved' ? 'saved' : query.dialog} />
   }
   if (section === 'docs') {
-    if (!sub) return <DocsHome key={query.dialog} dialog={query.dialog} />
+    if (!sub) return <DocsHome key={`${query.dialog}-${query.scope}`} dialog={query.dialog} scope={query.scope} />
     if (sub === 'library') return <Library key={parts[2]} dialog={parts[2]} />
     if (sub === 'manage') return <DocManage key={parts[2]} id={parts[2]} />
     if (sub === 'new') {
       if (!parts[2]) return <DocsHome key="new" dialog="new" />
       return <ProductPick key={parts[2]} type={parts[2]} />
     }
-    if (sub === 'edit') return <DocEditor key={parts[2]} id={parts[2]} section={parts[3]} />
+    if (sub === 'edit') return <DocEditor key={`${parts[2]}-${query.dialog}`} id={parts[2]} section={parts[3]} dialog={query.dialog} />
     if (sub === 'review') return <Review key={`${parts[2]}-${query.dialog}`} id={parts[2]} dialog={query.dialog} />
     if (sub === 'done') return <Done key={parts[2]} id={parts[2]} />
     if (sub === 'preview') return <Preview key={`${parts[2]}-${query.dialog}`} id={parts[2]} dialog={query.dialog} />
@@ -108,7 +108,7 @@ export default function App() {
   }
   if (section === 'chat') {
     if (sub === 'new') return <ChatNew />
-    if (sub === 'all') return <AllConversations />
+    if (sub === 'all') return <AllConversations key={query.open} open={query.open} />
     if (sub === 'c') return <Conversation key={parts[2]} id={parts[2]} run={query.run} />
     if (sub === 'from') return <ContextChat key={parts[2]} from={parts[2]} />
     return <ChatStart key={query.dialog} dialog={query.dialog} />

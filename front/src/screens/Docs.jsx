@@ -22,7 +22,7 @@ const ago = (iso) => {
 }
 
 // ── 공통 상단 도구 ──────────────────────────────────────
-function DocTools({ tab, docs, refs }) {
+function DocTools({ tab, docs, refs, scope }) {
   const { brand } = useWorkspace()
   return (
     <div className="stack-16">
@@ -31,7 +31,17 @@ function DocTools({ tab, docs, refs }) {
         <Choice selected={tab === 'library'} onClick={() => go(paths.library)}>참고 자료{refs != null ? ` ${refs}` : ''}</Choice>
       </div>
       <div className="choice-row choice-row--bar">
-        <Choice selected>현재 프로젝트</Choice>
+        {scope === 'brand' ? (
+          <>
+            <Choice selected>브랜드 전체</Choice>
+            <Button href={paths.docs}>현재 프로젝트 보기</Button>
+          </>
+        ) : (
+          <>
+            <Choice selected>현재 프로젝트 + 브랜드 공통</Choice>
+            <Button href={`${paths.docs}?scope=brand`}>브랜드 전체 보기</Button>
+          </>
+        )}
         <p className="t-ui choice-row__end">{brand?.name}</p>
       </div>
     </div>
@@ -42,20 +52,14 @@ function DocTools({ tab, docs, refs }) {
 export function NewDocDialog({ onClose }) {
   return (
     <Dialog title="어떤 문서를 만들까요?" size="medium" onClose={onClose}>
-      <p className="t-control">제공하는 양식을 고르고, 활용할 제품을 선택해 시작하세요.</p>
+      <p className="t-control">제공하는 양식을 고르고, 활용할 제품과 자료를 선택해 시작하세요.</p>
       <div className="grid-2 grid-2--cards">
         <SuggestedAction title="펀딩 상세페이지" body="현재 프로젝트 · 제품 소개·리워드·제작·배송" action="펀딩 양식 선택 →" href={paths.docPick('fund')} />
         <SuggestedAction title="프로젝트 사업계획서" body="현재 프로젝트 · 고객·시장·수익·실행 계획" action="사업계획서 양식 선택 →" href={paths.docPick('business')} />
-        <div className="card card--muted">
-          <p className="t-row-title">브랜드 사업계획서</p>
-          <p className="t-ui c-body">브랜드 전체 문서는 준비 중이에요.</p>
-        </div>
-        <div className="card card--muted">
-          <p className="t-row-title">SNS 글</p>
-          <p className="t-ui c-body">SNS 글 문서는 준비 중이에요. AI 채팅에서 초안을 받아볼 수 있어요.</p>
-        </div>
+        <SuggestedAction title="브랜드 사업계획서" body="브랜드 전체 · 프로젝트·제품 전체 포함 후 제외 가능" action="브랜드 양식 선택 →" href={paths.docPick('brand')} />
+        <SuggestedAction title="SNS 글" body="현재 프로젝트 · 목적·말투·길이 설정 후 초안 작성" action="SNS 초안 준비 →" href={paths.snsSetup} />
       </div>
-      <p className="t-ui">제품 정보 입력을 마친(등록 완료) 제품을 문서에 활용할 수 있어요.</p>
+      <p className="t-ui">제품 정보 입력을 마친 제품을 문서에 활용할 수 있어요.</p>
     </Dialog>
   )
 }
@@ -74,9 +78,12 @@ function StatusFilterDialog({ value, onClose, onApply }) {
 }
 
 // HF-LIB-01 · LIB-02
-export function DocsHome({ dialog }) {
+export function DocsHome({ dialog, scope }) {
   const { project } = useWorkspace()
-  const res = useLoad(() => listDocs(project.id), [project.id])
+  const res = useLoad(async () => {
+    const [docs, tasks] = await Promise.all([listDocs(project.id), listTasks(project.id)])
+    return docs.map((d) => ({ ...d, tasks: tasks.filter((t) => t.source?.doc_id === d.id && !t.done) }))
+  }, [project.id])
   const docs = [...(res.data || [])].sort((a, b) => b.updated_at.localeCompare(a.updated_at))
   const [kind, setKind] = useState('all')
   const [status, setStatus] = useState('전체')
@@ -94,7 +101,7 @@ export function DocsHome({ dialog }) {
       <Page title={empty ? '첫 문서를 만들어보세요' : '문서를 한곳에서 관리하세요'}
         subtitle={empty ? '등록한 제품을 활용해 펀딩 문서·사업계획서를 작성할 수 있어요.' : '작성·검토·미리보기·내려받기를 문서에서 이어갑니다.'}>
         <div className="stack-16">
-          <DocTools tab="docs" docs={docs.length} />
+          <DocTools tab="docs" docs={docs.length} scope={scope} />
           <div className="search-row">
             <Field id="doc-search" label="문서 검색" placeholder="제목을 입력하세요." value={q} onChange={(e) => setQ(e.target.value)} />
             {!empty && <Button tone="ink" onClick={() => setOpen('new')}>새 문서</Button>}
@@ -131,8 +138,8 @@ export function DocsHome({ dialog }) {
                         <span className="t-control">{st.label}</span><span className="t-ui">{st.review}</span>
                       </span>
                       <span className="table__identity" style={{ width: 228 }}>
-                        <span className="t-control">{d.last_section_title ? '마지막 작성 항목' : '작성 시작 전'}</span>
-                        <span className="t-ui">{d.last_section_title || '첫 항목부터 작성해보세요'}</span>
+                        <span className="t-control">{d.tasks.length ? `남은 할 일 ${d.tasks.length}개` : '남은 할 일 없음'}</span>
+                        <span className="t-ui">{d.tasks[0] ? d.tasks[0].title : (d.last_section_title || '첫 항목부터 작성해보세요')}</span>
                       </span>
                       <span className="btn">관리하기</span>
                     </a>
@@ -167,6 +174,20 @@ function ContactDialog({ initial, busy, onClose, onSave }) {
       <div className="choice-row choice-row--tight">
         {[['project', '현재 프로젝트'], ['brand', '브랜드 공통']].map(([k, l]) => <Choice key={k} selected={f.scope === k} onClick={() => setF({ ...f, scope: k })}>{l}</Choice>)}
       </div>
+    </Dialog>
+  )
+}
+
+// HF-LIB-09 참고 파일 정보 · 연결된 문서는 겉값(파일↔문서 연결 API 없음)
+function FileDialog({ item, onClose }) {
+  const { project } = useWorkspace()
+  return (
+    <Dialog title={item.file_name} onClose={onClose}
+      actions={<><Button size={44} onClick={onClose}>닫기</Button><Button size={44} tone="ink" onClick={() => window.open(fileUrl(item.id), '_blank', 'noopener')}>파일 열기</Button></>}>
+      <p className="t-ui c-body">파일 · {project.name}</p>
+      <p className="t-control">문서 작성과 견적 확인에 참고하는 자료예요.</p>
+      <p className="t-row-title">연결된 문서</p>
+      <p className="t-ui c-body">아직 연결된 문서가 없어요.</p>
     </Dialog>
   )
 }
@@ -222,8 +243,7 @@ export function Library({ dialog }) {
     if (file) run(() => uploadFile(file, { projectId: project.id, brandId: brand?.id }), '파일을 올렸어요.')
   }
   const view = (l) => {
-    if (l.type === '파일') window.open(fileUrl(l.raw.id), '_blank', 'noopener')
-    else setOpen({ type: l.type === '기록' ? 'record' : 'contact', item: l.raw })
+    setOpen({ type: l.type === '파일' ? 'file' : l.type === '기록' ? 'record' : 'contact', item: l.raw })
   }
 
   return (
@@ -273,6 +293,7 @@ export function Library({ dialog }) {
         <ContactDialog busy={busy} onClose={() => setOpen(null)} onSave={(f) => run(() => createContact(project.id, f), '거래처를 추가했어요.')} />
       )}
       {open?.type === 'record' && <RecordDialog item={open.item} onClose={() => setOpen(null)} />}
+      {open?.type === 'file' && <FileDialog item={open.item} onClose={() => setOpen(null)} />}
       {open?.type === 'add-record' && (
         <AddRecordDialog busy={busy} onClose={() => setOpen(null)} onSave={(t, c) => run(() => createRecord(project.id, t, c), '참고 기록을 저장했어요.')} />
       )}
@@ -408,12 +429,15 @@ export function DocManage({ id }) {
 
 // HF-DOC-02/03 제품 선택 → 문서 만들기
 const PICK = {
-  fund: { template: 'funding', kind: '펀딩 상세페이지' },
-  business: { template: 'business_plan', kind: '프로젝트 사업계획서' },
+  fund: { template: 'funding', kind: '펀딩 상세페이지', scope: '현재 프로젝트' },
+  business: { template: 'business_plan', kind: '프로젝트 사업계획서', scope: '현재 프로젝트' },
+  // 브랜드 사업계획서는 사업계획서와 같은 B01~B08 양식으로 만든다.
+  brand: { template: 'business_plan', kind: '브랜드 사업계획서', scope: '브랜드 전체' },
 }
 
 export function ProductPick({ type = 'fund' }) {
-  const { project } = useWorkspace()
+  const { project, brand } = useWorkspace()
+  const [lineup, setLineup] = useState(false)
   const cfg = PICK[type]
   const res = useLoad(() => listProducts(project.id), [project.id])
   const products = res.data || []
@@ -426,19 +450,10 @@ export function ProductPick({ type = 'fund' }) {
   const [toast, setToast] = useState('')
   const toggle = (id) => setSelected(chosen.includes(id) ? chosen.filter((x) => x !== id) : [...chosen, id])
 
-  if (!cfg) {
-    return (
-      <Shell section="docs">
-        <Page title="브랜드 사업계획서는 준비 중이에요" subtitle="지금은 펀딩 상세페이지와 프로젝트 사업계획서를 만들 수 있어요."
-          actions={<Button href={`${paths.docs}?dialog=new`}>양식 다시 선택</Button>} />
-      </Shell>
-    )
-  }
-
   const start = async () => {
     setBusy(true)
     try {
-      const name = title.trim() || `${products.find((p) => p.id === chosen[0])?.name || project.name} ${cfg.kind}`
+      const name = title.trim() || (type === 'brand' ? `${brand?.name} 사업계획서` : `${products.find((p) => p.id === chosen[0])?.name || project.name} ${cfg.kind}`)
       const doc = await createDoc(project.id, { template_id: cfg.template, title: name, product_ids: chosen })
       go(paths.docEdit(doc.id, doc.sections[0].section_id))
     } catch (err) { setBusy(false); setToast(err.message) }
@@ -446,7 +461,7 @@ export function ProductPick({ type = 'fund' }) {
 
   return (
     <Shell section="docs">
-      <Page title="문서에 활용할 제품을 선택하세요" subtitle={`${cfg.kind} · 현재 프로젝트`}
+      <Page title="문서에 활용할 제품을 선택하세요" subtitle={`${cfg.kind} · ${cfg.scope}`}
         footer={{
           note: `제품 ${chosen.length}개 선택됨`,
           children: (
@@ -460,7 +475,8 @@ export function ProductPick({ type = 'fund' }) {
           value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} />
         <LoadState res={res}>
           <div className="choice-row choice-row--bar">
-            <Choice selected>현재 프로젝트</Choice>
+            <Choice selected>{cfg.scope}</Choice>
+            <Button onClick={() => setLineup(true)}>선택 범위 변경</Button>
             <p className="t-ui choice-row__end">입력 완료 제품 {chosen.length}개 선택됨</p>
           </div>
           {ready.length ? (
@@ -492,7 +508,18 @@ export function ProductPick({ type = 'fund' }) {
           <p className="t-row-title" style={{ fontSize: 16 }}>기록된 사실부터 가져와요.</p>
           <p className="t-ui">선택한 제품의 정보를 문서에 함께 담아요. 설명 글은 직접 쓰거나 오른쪽 AI 도움으로 작성할 수 있어요.</p>
         </div>
+        {type === 'brand' && <p className="t-caption">브랜드의 모든 등록 완료 제품·프로젝트가 기본 선택돼요. 필요 없는 항목은 제외할 수 있어요.</p>}
       </Page>
+      {/* HF-DOC-05 라인업 선택 · 다른 프로젝트 제품은 겉값(현재 프로젝트 제품만 불러옴) */}
+      {lineup && (
+        <Dialog title="소개할 제품 라인업을 선택하세요." size="medium" onClose={() => setLineup(false)}
+          actions={<><Button onClick={() => setLineup(false)}>취소</Button><Button size={44} tone="ink" onClick={() => setLineup(false)}>선택한 라인업 적용</Button></>}>
+          <p className="t-control c-body">브랜드 전체 · 다른 프로젝트의 제품도 소개에 활용할 수 있어요.</p>
+          <div className="cols-2">
+            {ready.map((p) => <PickCard key={p.id} name={p.name} line={project.name} selected={chosen.includes(p.id)} onToggle={() => toggle(p.id)} />)}
+          </div>
+        </Dialog>
+      )}
       {toast && <Toast message={toast} onDone={() => setToast('')} />}
     </Shell>
   )

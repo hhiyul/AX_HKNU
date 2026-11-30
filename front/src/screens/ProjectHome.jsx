@@ -2,7 +2,7 @@
 // 제품(/products)·할 일(/tasks)·메모(프로젝트 note)를 실제 데이터로 보여준다.
 import { useState } from 'react'
 import Shell from '../components/Shell.jsx'
-import { Button, Card, LoadState, MetricCard, PageHeading, Section, TextField, Toast } from '../components/ui.jsx'
+import { Button, Card, LoadState, MetricCard, PageHeading, Section, StatusCard, TextField, Toast } from '../components/ui.jsx'
 import { listTasks, today } from '../api/tasks.js'
 import { updateProject } from '../api/workspace.js'
 import { useLoad } from '../api/client.js'
@@ -109,7 +109,15 @@ export default function ProjectHome() {
             )}
           </LoadState>
 
-          <Tasks />
+          <div className="cols-2">
+            <Tasks />
+            {/* 목적은 아직 저장할 곳이 없어 HF 겉값으로 보여준다 */}
+            <Section title="목적별 준비 상태">
+              {['펀딩', 'SNS 홍보'].map((p) => (
+                <StatusCard key={p} title={p} state="시작 전" body={done.length ? '연결된 문서·할 일 없음' : '연결된 문서·할 일이 없어요.'} />
+              ))}
+            </Section>
+          </div>
 
           <Section title="제품별 판매·재고 현황">
             {done.length ? <ProductTable items={done} /> : (
@@ -119,7 +127,24 @@ export default function ProjectHome() {
             )}
           </Section>
 
-          <Memo key={project.id} />
+          <div className="cols-2">
+            <Section title="최근 작업">
+              <Card>
+                {items.length === 0 ? <p className="t-control">아직 작업 기록이 없어요.</p> : (
+                  <>
+                    <p className="t-row-title">{items[0].name}</p>
+                    <p className="t-ui">{items[0].status === 'draft' ? '작성 중' : '제품 등록 완료'}</p>
+                    <div className="btn-row">
+                      {items[0].status === 'draft'
+                        ? <Button href={`${paths.productNew}?id=${items[0].id}`}>이어서 입력</Button>
+                        : <Button href={paths.chat}>AI 제안 이어보기</Button>}
+                    </div>
+                  </>
+                )}
+              </Card>
+            </Section>
+            <Memo key={project.id} />
+          </div>
         </div>
       </div>
     </Shell>

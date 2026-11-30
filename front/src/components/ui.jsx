@@ -223,10 +223,11 @@ export function Dialog({ title, size = 'small', onClose, children, actions, labe
 }
 
 // Toast: 먹색 바탕 · 흰 글자. 3초 뒤 사라진다.
-export function Toast({ message, onDone }) {
+// tone="success": HF-FN 금액 18 기록 완료 알림(오른쪽 아래 흰 카드)
+export function Toast({ message, onDone, tone }) {
   useEffect(() => {
     const t = setTimeout(() => onDone?.(), 3000)
     return () => clearTimeout(t)
   }, [onDone])
-  return <div className="toast" role="status">{message}</div>
+  return <div className={tone ? `toast toast--${tone}` : 'toast'} role="status">{message}</div>
 }

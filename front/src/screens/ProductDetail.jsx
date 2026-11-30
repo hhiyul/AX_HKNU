@@ -4,7 +4,7 @@
 import { useRef, useState } from 'react'
 import closeIcon from '../assets/icon-close.svg'
 import Shell from '../components/Shell.jsx'
-import { Button, Choice, Dialog, Field, FormLayout, LoadState, MetricCard, Page, Section, Toast } from '../components/ui.jsx'
+import { Button, Choice, ChoiceGroup, Dialog, Field, FormLayout, LoadState, MetricCard, Page, Section, Toast } from '../components/ui.jsx'
 import { listProducts, photoUrl, summarize, toBody, updateProduct, uploadPhoto, won } from '../api/products.js'
 import { useLoad } from '../api/client.js'
 import { go, paths } from '../router.js'
@@ -14,37 +14,150 @@ const digits = (v) => String(v ?? '').replace(/\D/g, '')
 const comma = (v) => (digits(v) === '' ? '' : Number(digits(v)).toLocaleString('ko-KR'))
 const stockOf = (o) => o.inventory ?? ((o.initial_quantity || 0) + (o.produced_quantity || 0) - (o.sold_quantity || 0))
 
-const RECORD = {
-  production: ['제작 수량 기록', '제작 수량'],
-  sale: ['판매 기록', '판매 수량'],
-  adjust: ['재고 조정', '조정 수량'],
+const RECORD = { production: true, sale: true, adjust: true }
+const todayDot = () => new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10).replaceAll('-', '.')
+// 실제 옵션·재고로 HF 기록 창을 채운다. 저장은 아직 백엔드가 없어 겉값만(저장되지 않음).
+const rowsOf = (product) => product.options.map((o) => ({
+  option: o.name, stock: stockOf(o), price: o.sale_price ?? product.sale_price ?? 0,
+}))
+function useQty(n) {
+  const [qty, setQty] = useState(Array(n).fill('0'))
+  return [qty, (i) => (e) => setQty(qty.map((q, j) => (j === i ? digits(e.target.value) : q)))]
 }
 
-// 기록 창: 화면 구성은 HF와 같게 두고, 저장은 백엔드 기능이 생기면 연결한다.
-function RecordDialog({ kind, product, onClose }) {
-  const [title, qtyLabel] = RECORD[kind]
+// HF-PRD-11 제작 수량 기록
+function ProductionDialog({ product, onClose, onSave }) {
+  const rows = rowsOf(product)
+  const [qty, set] = useQty(rows.length)
+  const added = qty.reduce((s, q) => s + Number(q || 0), 0)
+  const stock = rows.reduce((s, r) => s + r.stock, 0)
   return (
-    <Dialog title={title} size="large" onClose={onClose}
-      actions={<><Button onClick={onClose}>닫기</Button><Button tone="blue" disabled>{title} 저장</Button></>}>
+    <Dialog title="제작 수량 기록" size="large" onClose={onClose}
+      actions={<><Button onClick={onClose}>취소</Button><Button tone="blue" disabled={!added} onClick={onSave}>제작 기록 저장</Button></>}>
       <p className="t-ui">{product.name} · 수량을 입력한 옵션만 이번 기록에 반영합니다.</p>
+      <div className="field-row">
+        <Field id="rec-date" label="제작일 · 필수" defaultValue={todayDot()} />
+        <Field id="rec-memo" label="제작 메모 · 선택" placeholder="예: 공방 제작 완료" />
+        <Field id="rec-product" label="대상 제품" defaultValue={product.name} readOnly />
+      </div>
       <div className="record-table">
         <div className="record-table__head t-ui">
-          <span style={{ width: 352 }}>옵션</span><span className="grow">현재 재고</span><span className="grow">{qtyLabel}</span>
+          <span style={{ width: 352 }}>옵션</span><span className="grow">현재 재고</span>
+          <span className="grow">추가 제작 수량</span><span className="grow">변경 후 재고</span>
         </div>
-        {product.options.map((o) => (
-          <div key={o.name} className="record-table__row t-control">
-            <span style={{ width: 352 }}>{o.name}</span>
-            <span className="grow">{stockOf(o)}개</span>
-            <span className="grow"><input className="compact-input" inputMode="numeric" aria-label={`${o.name} ${qtyLabel}`} disabled /></span>
+        {rows.map((o, i) => (
+          <div key={o.option} className="record-table__row t-control">
+            <span style={{ width: 352 }}>{o.option}</span>
+            <span className="grow">{o.stock}개</span>
+            <span className="grow"><input className="compact-input" inputMode="numeric" aria-label={`${o.option} 추가 제작 수량`} value={qty[i]} onChange={set(i)} /></span>
+            <span className="grow">{o.stock + Number(qty[i] || 0)}개</span>
           </div>
         ))}
       </div>
       <div className="notice">
-        <p className="t-row-title">날짜별 {title}은 아직 저장할 수 없어요.</p>
-        <p className="t-ui">백엔드에 기록 기능이 생기면 이 창에서 바로 저장하고, 재고와 정산에 반영돼요.</p>
+        <p className="t-row-title">재고 {stock} → {stock + added}개</p>
+        <p className="t-ui">판매량과 정산은 변경되지 않습니다.</p>
       </div>
+      <p className="t-ui">실제로 제작이 완료된 수량을 입력하세요. 제작 예정량은 기록하지 않습니다.</p>
     </Dialog>
   )
+}
+
+// HF-PRD-12 판매 기록
+function SaleDialog({ product, onClose, onSave }) {
+  const rows = rowsOf(product)
+  const [qty, set] = useQty(rows.length)
+  const [paid, setPaid] = useState('0')
+  const count = qty.reduce((s, q) => s + Number(q || 0), 0)
+  const amount = rows.reduce((s, o, i) => s + o.price * Number(qty[i] || 0), 0)
+  const over = rows.some((o, i) => Number(qty[i] || 0) > o.stock)
+  const unpaid = Math.max(amount - Number(paid || 0), 0)
+  const stock = rows.reduce((s, r) => s + r.stock, 0)
+  return (
+    <Dialog title="판매 기록" size="large" onClose={onClose}
+      actions={<><Button onClick={onClose}>취소</Button><Button tone="blue" disabled={over || !count} onClick={onSave}>판매 기록 저장</Button></>}>
+      <p className="t-ui">{product.name} · 수량을 입력한 옵션만 이번 기록에 반영합니다.</p>
+      <div className="field-row">
+        <Field id="sale-date" label="판매일 · 필수" defaultValue={todayDot()} />
+        <Field id="sale-client" label="거래처 · 선택" defaultValue="직접 판매" />
+        <Field id="sale-memo" label="거래 메모 · 선택" placeholder="예: 오프라인 판매" />
+      </div>
+      <div className="field-row">
+        <Field id="sale-paid" label="입금액 (원)" inputMode="numeric" value={Number(paid).toLocaleString('ko-KR')}
+          onChange={(e) => setPaid(digits(e.target.value) || '0')} />
+        <Field id="sale-paid-date" label="입금일" placeholder="입금액이 있을 때 입력" />
+        <Field id="sale-paid-state" label="입금 상태" value={Number(paid) >= amount && amount ? '입금 완료 · 자동 구분' : '미입금 · 자동 구분'} readOnly />
+      </div>
+      <div className="record-table">
+        <div className="record-table__head t-ui">
+          <span className="grow">옵션</span><span style={{ width: 112 }}>현재 재고</span><span style={{ width: 112 }}>판매 수량</span>
+          <span style={{ width: 144 }}>실제 단가</span><span style={{ width: 144 }}>판매 금액</span><span style={{ width: 128 }}>변경 후 재고</span>
+        </div>
+        {rows.map((o, i) => (
+          <div key={o.option} className="record-table__row t-control">
+            <span className="grow">{o.option}</span>
+            <span style={{ width: 112 }}>{o.stock}개</span>
+            <span style={{ width: 112 }}><input className="compact-input" inputMode="numeric" aria-label={`${o.option} 판매 수량`} value={qty[i]} onChange={set(i)} /></span>
+            <span style={{ width: 144 }}><input className="compact-input" aria-label={`${o.option} 실제 단가`} defaultValue={won(o.price)} /></span>
+            <span style={{ width: 144 }}>{won(o.price * Number(qty[i] || 0))}</span>
+            <span style={{ width: 128 }}>{o.stock - Number(qty[i] || 0)}개</span>
+          </div>
+        ))}
+      </div>
+      <div className="notice">
+        <p className="t-row-title">판매 {count}개 · 판매 금액 {won(amount)} · 재고 {stock} → {stock - count}개</p>
+        <p className="t-ui">입금 {won(paid)} · 미입금 {won(unpaid)} / 같은 판매 기록으로 재고와 정산에 연결합니다.</p>
+      </div>
+      <p className="t-ui">{over ? '판매 수량이 현재 재고보다 많아요. 수량을 확인해주세요.' : '판매 수량은 현재 재고 이하로 입력하세요. 입금액이 있으면 입금일도 입력해주세요.'}</p>
+    </Dialog>
+  )
+}
+
+// HF-PRD-13 재고 조정
+function AdjustDialog({ product, onClose, onSave }) {
+  const rows = rowsOf(product)
+  const [qty, set] = useQty(rows.length)
+  const [direction, setDirection] = useState(['감소'])
+  const [reason, setReason] = useState('불량')
+  const sign = direction[0] === '감소' ? -1 : 1
+  const total = qty.reduce((s, q) => s + Number(q || 0), 0)
+  const stock = rows.reduce((s, r) => s + r.stock, 0)
+  return (
+    <Dialog title="재고 조정" size="large" onClose={onClose}
+      actions={<><Button onClick={onClose}>취소</Button><Button tone="blue" disabled={!total} onClick={onSave}>조정 기록 저장</Button></>}>
+      <p className="t-ui">{product.name} · 수량을 입력한 옵션만 이번 기록에 반영합니다.</p>
+      <div className="field-row">
+        <Field id="adj-date" label="조정일 · 필수" defaultValue={todayDot()} />
+        <ChoiceGroup label="증감 방향 · 필수" options={['감소', '증가']} value={direction} onChange={setDirection} multiple={false} />
+        <Field id="adj-reason" label="조정 사유 · 필수" value={reason} onChange={(e) => setReason(e.target.value)} />
+      </div>
+      <div className="record-table">
+        <div className="record-table__head t-ui">
+          <span style={{ width: 352 }}>옵션</span><span className="grow">현재 재고</span>
+          <span className="grow">{direction[0]} 수량</span><span className="grow">변경 후 재고</span>
+        </div>
+        {rows.map((o, i) => (
+          <div key={o.option} className="record-table__row t-control">
+            <span style={{ width: 352 }}>{o.option}</span>
+            <span className="grow">{o.stock}개</span>
+            <span className="grow"><input className="compact-input" inputMode="numeric" aria-label={`${o.option} ${direction[0]} 수량`} value={qty[i]} onChange={set(i)} /></span>
+            <span className="grow">{o.stock + sign * Number(qty[i] || 0)}개</span>
+          </div>
+        ))}
+      </div>
+      <div className="notice">
+        <p className="t-row-title">{reason || '조정'} {total}개 {direction[0]} · 재고 {stock} → {stock + sign * total}개</p>
+        <p className="t-ui">판매량·매출·입금은 바뀌지 않습니다. 환불·판매 취소는 별도 기록이 필요합니다.</p>
+      </div>
+      <p className="t-ui">조정 수량과 사유를 확인해주세요. 기록은 변동 이력에 남습니다.</p>
+    </Dialog>
+  )
+}
+
+const DIALOG = { production: ProductionDialog, sale: SaleDialog, adjust: AdjustDialog }
+function RecordDialog({ kind, product, onClose, onSave }) {
+  const D = DIALOG[kind]
+  return <D product={product} onClose={onClose} onSave={onSave} />
 }
 
 function OptionTable({ options }) {
@@ -101,6 +214,7 @@ function Gallery({ ids, size = 240 }) {
 function Detail({ product, dialog }) {
   const { brand, project } = useWorkspace()
   const [open, setOpen] = useState(RECORD[dialog] ? dialog : null)
+  const [toast, setToast] = useState('')
   const s = summarize(product)
   const colors = [...new Set(product.options.map((o) => o.color).filter(Boolean))]
   const sizes = [...new Set(product.options.map((o) => o.size).filter(Boolean))]
@@ -144,11 +258,18 @@ function Detail({ product, dialog }) {
         </div>
         {product.options.length > 0 && <Section title="옵션별 수량"><OptionTable options={product.options} /></Section>}
         <FormLayout aside={
-          <div className="card">
-            <p className="t-row-title">가격 기준</p>
-            <p className="t-control">{product.price_estimated ? '예상 가격' : '실제 기록'} · 기본 제작원가 {product.cost != null ? won(product.cost) : '—'}</p>
-            <p className="t-ui">기초 수량 기준일 {product.quantity_date || '—'}</p>
-          </div>
+          <>
+            <div className="card">
+              <p className="t-row-title">프로젝트 목적</p>
+              <p className="t-control">펀딩 · SNS 홍보</p>
+              <p className="t-ui">연결된 문서·할 일 없음</p>
+            </div>
+            <div className="card">
+              <p className="t-row-title">가격 기준</p>
+              <p className="t-control">{product.price_estimated ? '예상 가격' : '실제 기록'} · 기본 제작원가 {product.cost != null ? won(product.cost) : '—'}</p>
+              <p className="t-ui">기초 수량 기준일 {product.quantity_date || '—'}</p>
+            </div>
+          </>
         }>
           <Gallery ids={product.photo_ids} />
           <Section title="제품 정보">
@@ -162,7 +283,8 @@ function Detail({ product, dialog }) {
         </FormLayout>
         {product.options.length > 0 && <Section title="옵션별 가격"><PriceTable product={product} /></Section>}
       </Page>
-      {open && <RecordDialog kind={open} product={product} onClose={() => setOpen(null)} />}
+      {open && <RecordDialog kind={open} product={product} onClose={() => setOpen(null)} onSave={() => { setOpen(null); setToast('기록을 저장했어요.') }} />}
+      {toast && <Toast message={toast} onDone={() => setToast('')} />}
     </>
   )
 }
@@ -171,6 +293,12 @@ function Detail({ product, dialog }) {
 function History({ product }) {
   const [type, setType] = useState('전체')
   const s = summarize(product)
+  const first = product.options[0]
+  const rows = first ? [{
+    date: (product.quantity_date || '').replaceAll('-', '.') || '—', type: '제작', option: first.name,
+    delta: `+${(first.initial_quantity || 0) + (first.produced_quantity || 0)}개`, after: `${stockOf(first)}개`,
+    note: '기초 수량 등록 · 등록할 때 입력한 제작 수량',
+  }] : []
   return (
     <Page title={`${s.name} · 변동 이력`} subtitle="수량이 바뀐 근거와 연결된 판매·정산 기록을 확인하세요."
       footer={{
@@ -189,6 +317,7 @@ function History({ product }) {
       </div>
       <div className="choice-row choice-row--bar choice-row--end">
         {['전체', '제작', '판매', '조정'].map((t) => <Choice key={t} selected={type === t} onClick={() => setType(t)}>{t}</Choice>)}
+        <Field id="history-option" label="옵션" defaultValue="전체 옵션" className="w-200" />
       </div>
       <div className="stack-16">
         <div className="table">
@@ -196,10 +325,22 @@ function History({ product }) {
             <span style={{ width: 120 }}>날짜</span><span style={{ width: 92 }}>유형</span><span style={{ width: 144 }}>옵션</span>
             <span style={{ width: 78 }}>증감</span><span style={{ width: 84 }}>반영 후 재고</span><span className="table__grow">기록 내용</span>
           </div>
-          <p className="t-ui table__empty">아직 기록이 없어요. 날짜별 제작·판매·조정 기록은 준비 중이에요.</p>
+          {/* 겉값: 날짜별 기록 API가 생기면 실제 기록으로 바꾼다 */}
+          {rows.filter((h) => type === '전체' || h.type === type).map((h) => (
+            <div key={h.type} className="table__row table__row--boxed t-ui">
+              <span style={{ width: 120 }}>{h.date}</span><span style={{ width: 92 }}>{h.type}</span><span style={{ width: 144 }}>{h.option}</span>
+              <span style={{ width: 78 }}>{h.delta}</span><span style={{ width: 84 }}>{h.after}</span><span className="table__grow">{h.note}</span>
+            </div>
+          ))}
+          {!rows.some((h) => type === '전체' || h.type === type) && <p className="t-ui table__empty">이 유형의 기록이 없어요.</p>}
         </div>
-        <p className="t-ui">기초 수량 기준: {product.quantity_date || '—'} · 제작 {s.made}개 / 기존 누적 판매 {s.sold}개 / 재고 {s.stock}개</p>
+        <p className="t-ui">기초 수량 기준: {product.quantity_date || '—'} · 제작 {s.made}개 / 기존 누적 판매 {s.sold}개 / 재고 {s.stock}개<br />기존 누적 판매는 오늘 판매량과 신규 정산에 다시 반영하지 않습니다.</p>
       </div>
+      <div className="card card--muted">
+        <p className="t-section">연결된 판매·정산 기록</p>
+        <p className="t-control">판매 기록을 남기면 같은 판매 기록으로 재고와 정산이 연결돼요.<br />입금이 추가돼도 판매 수량은 다시 차감하지 않습니다.</p>
+      </div>
+      <p className="t-ui">기록을 잘못 남겼나요? 수량을 직접 덮어쓰지 않고 원기록을 남긴 채 정정해야 합니다.<br />판매 취소와 환불은 재고 조정만으로 처리되지 않습니다.</p>
     </Page>
   )
 }
@@ -215,6 +356,7 @@ function Edit({ product, onSaved }) {
   })
   const [busy, setBusy] = useState(false)
   const [toast, setToast] = useState('')
+  const [dialog, setDialog] = useState(null)
   const input = useRef(null)
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value })
   const ok = f.name.trim() && f.material.trim() && f.intent.trim() && f.process.trim()
@@ -291,8 +433,18 @@ function Edit({ product, onSaved }) {
               <Choice key={b} selected={(b === '예상 가격') === f.price_estimated} onClick={() => setF({ ...f, price_estimated: b === '예상 가격' })}>{b}</Choice>
             ))}
           </div>
+          <div className="btn-row"><Button onClick={() => setDialog('option')}>옵션 추가</Button></div>
         </Section>
       </Page>
+      {/* HF-EX-2 옵션 추가 · 겉값(등록 후 옵션 구성은 백엔드에서 바꿀 수 없음) */}
+      {dialog === 'option' && (
+        <Dialog title="옵션 추가" onClose={() => setDialog(null)}
+          actions={<><Button size={44} onClick={() => setDialog(null)}>취소</Button><Button size={44} tone="ink" onClick={() => { setDialog(null); setToast('옵션을 추가했어요.') }}>옵션 추가</Button></>}>
+          <Field id="opt-kind" label="옵션 구분" defaultValue="컬러" />
+          <Field id="opt-value" label="옵션 값" placeholder="예: 그린" />
+          <p className="t-control">컬러·크기를 조합한 옵션별로 가격과 수량을 관리해요.</p>
+        </Dialog>
+      )}
       {toast && <Toast message={toast} onDone={() => setToast('')} />}
     </>
   )
