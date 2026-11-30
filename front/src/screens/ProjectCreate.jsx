@@ -30,9 +30,8 @@ export default function ProjectCreate() {
     if (SAMPLE_MODE) { go(paths.home); return }
     setBusy(true)
     try {
-      const description = [goal.trim(), desc.trim()].filter(Boolean).join('\n\n')
       ws.putProject(await wsApi.createProject({
-        name: name.trim(), brand_id: brand.id, description, purposes: chosen, target_date: targetDate || null,
+        name: name.trim(), brand_id: brand.id, description: desc.trim() || null, goal: goal.trim(), purposes: chosen, target_date: targetDate || null,
       }))
       go(paths.home)
     } catch (err) {

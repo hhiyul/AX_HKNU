@@ -369,8 +369,8 @@ function Detail({ product, dialog, onSaved }) {
 }
 
 // ── HF-PRD-14 수량 변동 이력 ─────────────────────────────
-// 기초 수량(등록할 때 입력) 한 줄과 등록 후 남긴 제작·판매·조정 기록을 옵션별로 보여준다.
-function historyRows(product, records) {
+// 등록 후 남긴 제작·판매·조정 기록을 옵션별로 보여준다. 기초 수량은 표 아래 문장으로 안내(Figma 기준).
+function historyRows(records) {
   const rows = []
   for (const r of records) {
     const sign = r.type === 'sale' || (r.type === 'adjust' && r.direction === 'decrease') ? -1 : 1
@@ -382,11 +382,6 @@ function historyRows(product, records) {
         delta: `${sign > 0 ? '+' : '−'}${l.quantity}개`, after: `${l.stock_after}개`, note })
     }
   }
-  product.options.forEach((o, i) => {
-    rows.push({ key: `base-${i}`, date: product.quantity_date, type: '제작', option: o.name,
-      delta: `+${(o.initial_quantity || 0) + (o.produced_quantity || 0)}개`, after: '—',
-      note: `기초 수량 등록 · 기존 판매 ${o.sold_quantity || 0}개` })
-  })
   return rows
 }
 
@@ -396,7 +391,7 @@ function History({ product }) {
   const [option, setOption] = useState('전체 옵션')
   const res = useLoad(() => listRecords(project.id, product.id), [project.id, product.id])
   const s = summarize(product)
-  const rows = res.data ? historyRows(product, res.data) : []
+  const rows = res.data ? historyRows(res.data) : []
   const shown = rows.filter((h) => (type === '전체' || h.type === type) && (option === '전체 옵션' || h.option === option))
   const sales = (res.data || []).filter((r) => r.type === 'sale')
   const unpaid = sales.reduce((n, r) => n + r.unpaid_amount, 0)
@@ -438,7 +433,7 @@ function History({ product }) {
                 <span style={{ width: 78 }}>{h.delta}</span><span style={{ width: 84 }}>{h.after}</span><span className="table__grow">{h.note}</span>
               </div>
             ))}
-            {!shown.length && <p className="t-ui table__empty">이 조건의 기록이 없어요.</p>}
+            {!shown.length && <p className="t-ui table__empty">{rows.length ? '이 조건의 기록이 없어요.' : '등록 후 남긴 제작·판매·조정 기록이 아직 없어요.'}</p>}
           </div>
           <p className="t-ui">기초 수량 기준: {product.quantity_date || '—'} · 제작 {s.made}개 / 누적 판매 {s.sold}개 / 재고 {s.stock}개<br />기존 누적 판매는 오늘 판매량과 신규 정산에 다시 반영하지 않습니다.</p>
         </div>
@@ -451,6 +446,16 @@ function History({ product }) {
       <p className="t-ui">기록을 잘못 남겼나요? 수량을 직접 덮어쓰지 않고 원기록을 남긴 채 재고 조정으로 정정해야 합니다.<br />판매 취소와 환불은 재고 조정만으로 처리되지 않습니다.</p>
     </Page>
   )
+}
+
+// 옵션 판매가가 비어 있으면 기본 판매가를 따른다(백엔드 규칙)
+function priceSplit(product) {
+  const base = product.options.filter((o) => o.sale_price == null).map((o) => o.name)
+  const own = product.options.filter((o) => o.sale_price != null)
+  return [
+    base.length ? `기본 금액 적용: ${base.join(' · ')}` : '기본 금액 적용 옵션 없음',
+    own.length ? `개별 금액: ${own.map((o) => `${o.name} ${won(o.sale_price)}`).join(' · ')}` : '',
+  ].filter(Boolean).join(' / ')
 }
 
 // ── HF-PRD-10E 제품 정보 수정 ─────────────
@@ -532,12 +537,15 @@ function Edit({ product, onSaved }) {
             <Button disabled={busy} onClick={() => input.current.click()}>사진 추가</Button>
           </div>
         </Section>
-        <Section title="기본 가격">
+        <Section title="기본 가격과 옵션별 적용">
           <div className="field-row">
             <Field id="edit-cost" label="기본 제작원가 (원)" inputMode="numeric" value={comma(f.cost)} onChange={(e) => setF({ ...f, cost: digits(e.target.value) })} />
             <Field id="edit-price" label="기본 판매가 (원)" inputMode="numeric" value={comma(f.sale_price)} onChange={(e) => setF({ ...f, sale_price: digits(e.target.value) })} />
           </div>
-          <p className="t-ui">기본 판매가를 바꾸면 기본 금액 적용 옵션의 판매가가 함께 바뀌어요.</p>
+          <p className="t-ui">
+            {priceSplit(product)}
+            <br />기본 가격을 바꾸면 기본 금액 적용 옵션만 변경됩니다. 기존 판매 금액은 유지됩니다.
+          </p>
           <div className="choice-row">
             {['실제 기록', '예상 가격'].map((b) => (
               <Choice key={b} selected={(b === '예상 가격') === f.price_estimated} onClick={() => setF({ ...f, price_estimated: b === '예상 가격' })}>{b}</Choice>

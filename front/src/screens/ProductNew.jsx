@@ -3,7 +3,7 @@
 import { useRef, useState } from 'react'
 import closeIcon from '../assets/icon-close.svg'
 import Shell from '../components/Shell.jsx'
-import { Button, ChoiceGroup, Field, FormLayout, InfoCard, LoadState, PinnedFooter, Section, Toast } from '../components/ui.jsx'
+import { Button, ChoiceGroup, Field, FormLayout, InfoCard, LabelText, LoadState, PinnedFooter, Section, Toast } from '../components/ui.jsx'
 import { createProduct, listProducts, photoUrl, updateProduct, uploadPhoto } from '../api/products.js'
 import { useLoad } from '../api/client.js'
 import { go, paths } from '../router.js'
@@ -220,7 +220,7 @@ function OptionDimension({ label, values, setValues, placeholder, addLabel }) {
   }
   return (
     <div className="option-dim">
-      <p className="t-control">{label}</p>
+      <p className="t-control"><LabelText>{label}</LabelText></p>
       <div className="choice-row">
         {values.map((v) => <OptionValue key={v} label={v} onRemove={() => setValues(values.filter((x) => x !== v))} />)}
       </div>
@@ -239,7 +239,7 @@ function OptionStep({ f, setF, save, busy }) {
   return (
     <>
       <Heading step={2} title="컬러·크기별 옵션과 가격을 정리하세요"
-        subtitle={`${f.name} · 기본 금액을 적용하고 필요한 옵션만 수정할 수 있어요.`} />
+        subtitle={`${f.name ? `${f.name} · ` : ''}기본 금액을 적용하고 필요한 옵션만 수정할 수 있어요.`} />
       <div className="viewport">
         <div className="container stack-32">
           <Section title="기본 가격">
@@ -309,7 +309,7 @@ function QuantityStep({ f, setF, save, busy }) {
   return (
     <>
       <Heading step={3} title="제작 수량과 판매량을 확인하세요"
-        subtitle={`${f.name} · 실제 제작 수량과 현재까지 판매한 수량을 입력해주세요.`} />
+        subtitle={`${f.name ? `${f.name} · ` : ''}실제 제작 수량과 현재까지 판매한 수량을 입력해주세요.`} />
       <div className="viewport">
         <div className="container stack-32">
           <div className="row row--top">

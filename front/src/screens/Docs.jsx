@@ -26,9 +26,34 @@ const ago = (iso) => {
   return days <= 0 ? '오늘' : days === 1 ? '어제' : `${days}일 전`
 }
 
+// ── 목록 불러오기 (탭 개수에도 사용) ─────────────────────
+async function loadDocs(projectId) {
+  const [docs, tasks, posts] = await Promise.all([listDocs(projectId), listTasks(projectId), listPosts(projectId)])
+  const sns = posts.map((p) => ({
+    ...p, template_id: 'sns', sns: true, tasks: tasks.filter((t) => t.id === p.task_id && !t.done),
+  }))
+  return [...docs.map((d) => ({ ...d, tasks: tasks.filter((t) => t.source?.doc_id === d.id && !t.done) })), ...sns]
+}
+
+async function loadRefs(projectId) {
+  const [files, records, contacts, outputs] = await Promise.all([
+    listFiles(projectId), listRecords(projectId), listContacts(projectId), listItems(projectId, 'document').catch(() => []),
+  ])
+  return [
+    ...files.filter((f) => f.asset_type === 'document').map((f) => ({ key: `f-${f.id}`, type: '파일', title: f.file_name, kind: f.mime_type.split('/').pop(), raw: f })),
+    ...outputs.map((o) => ({ key: `o-${o.key}`, type: '산출물', title: o.title || '제목 없는 산출물', kind: 'AI 산출물', raw: o })),
+    ...records.map((r) => ({ key: `r-${r.key}`, type: '기록', title: r.title || '제목 없는 기록', kind: '참고 기록', raw: r })),
+    ...contacts.map((c) => ({ key: `c-${c.id}`, type: '거래처', title: c.name, kind: c.category || '거래처', scope: c.scope, raw: c })),
+  ]
+}
+
 // ── 공통 상단 도구 ──────────────────────────────────────
 function DocTools({ tab, docs, refs, scope }) {
-  const { brand } = useWorkspace()
+  const { brand, project } = useWorkspace()
+  // 지금 보지 않는 탭의 개수도 HF처럼 보여준다
+  const other = useLoad(() => (tab === 'docs' ? loadRefs(project.id) : loadDocs(project.id)).then((l) => l.length), [project.id, tab])
+  if (tab === 'docs') refs = other.data
+  else docs = other.data
   return (
     <div className="stack-16">
       <div className="choice-row">
@@ -85,13 +110,7 @@ function StatusFilterDialog({ value, onClose, onApply }) {
 // HF-LIB-01 · LIB-02
 export function DocsHome({ dialog, scope }) {
   const { project } = useWorkspace()
-  const res = useLoad(async () => {
-    const [docs, tasks, posts] = await Promise.all([listDocs(project.id), listTasks(project.id), listPosts(project.id)])
-    const sns = posts.map((p) => ({
-      ...p, template_id: 'sns', sns: true, tasks: tasks.filter((t) => t.id === p.task_id && !t.done),
-    }))
-    return [...docs.map((d) => ({ ...d, tasks: tasks.filter((t) => t.source?.doc_id === d.id && !t.done) })), ...sns]
-  }, [project.id])
+  const res = useLoad(() => loadDocs(project.id), [project.id])
   const docs = [...(res.data || [])].sort((a, b) => b.updated_at.localeCompare(a.updated_at))
   const [kind, setKind] = useState('all')
   const [status, setStatus] = useState('전체')
@@ -279,17 +298,7 @@ function AddRecordDialog({ busy, onClose, onSave }) {
 // HF-LIB-03 참고 자료 + LIB-08~11
 export function Library({ dialog }) {
   const { project, brand } = useWorkspace()
-  const res = useLoad(async () => {
-    const [files, records, contacts, outputs] = await Promise.all([
-      listFiles(project.id), listRecords(project.id), listContacts(project.id), listItems(project.id, 'document').catch(() => []),
-    ])
-    return [
-      ...files.filter((f) => f.asset_type === 'document').map((f) => ({ key: `f-${f.id}`, type: '파일', title: f.file_name, kind: f.mime_type.split('/').pop(), raw: f })),
-      ...outputs.map((o) => ({ key: `o-${o.key}`, type: '산출물', title: o.title || '제목 없는 산출물', kind: 'AI 산출물', raw: o })),
-      ...records.map((r) => ({ key: `r-${r.key}`, type: '기록', title: r.title || '제목 없는 기록', kind: '참고 기록', raw: r })),
-      ...contacts.map((c) => ({ key: `c-${c.id}`, type: '거래처', title: c.name, kind: c.category || '거래처', scope: c.scope, raw: c })),
-    ]
-  }, [project.id])
+  const res = useLoad(() => loadRefs(project.id), [project.id])
   const items = res.data || []
   const [open, setOpen] = useState(dialog === 'add' || dialog === 'contact' ? { type: dialog === 'add' ? 'add-record' : 'add-contact' } : null)
   const [type, setType] = useState('전체')

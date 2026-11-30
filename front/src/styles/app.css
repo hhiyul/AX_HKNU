@@ -1716,13 +1716,12 @@ a.conv-row__body {
   font-size: 13px;
 }
 
-.doc-page__h1 { font-size: 22px; font-weight: 700; letter-spacing: -0.02em; margin-bottom: 4px; }
-.doc-page__h2 { font-size: 16px; font-weight: 700; letter-spacing: -0.01em; margin-top: 12px; }
-.doc-page__h3 { font-size: 14px; font-weight: 600; margin-top: 6px; }
-.doc-page__li { padding-left: 4px; }
-.doc-page__table { width: 100%; border-collapse: collapse; font-size: 12px; }
-.doc-page__table th { background: var(--bg); text-align: left; font-weight: 600; }
-.doc-page__table th, .doc-page__table td { padding: 8px; border-bottom: 1px solid var(--line); }
+.doc-page h1 { font-size: 22px; font-weight: 700; letter-spacing: -0.02em; }
+.doc-page h2 { font-size: 16px; font-weight: 700; letter-spacing: -0.01em; margin-top: 12px; }
+.doc-page h3 { font-size: 14px; font-weight: 600; margin-top: 6px; }
+.doc-page table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.doc-page th { background: var(--bg); text-align: left; font-weight: 600; }
+.doc-page th, .doc-page td { padding: 8px; border-bottom: 1px solid var(--line); }
 
 .preview__sheet--small {
   flex-basis: 520px;
