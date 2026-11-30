@@ -25,6 +25,13 @@ export const toBrand = (b) => ({
   fields: b.keywords || [],
   targetCustomer: b.target_customer || '',
   colors: b.colors || [],
+  value: b.value || '',
+  tones: b.tones || [],
+  example: b.expression_example || '',
+  avoid: b.avoid_expressions || '',
+  sns: b.sns_url || '',
+  website: b.website || '',
+  contact: b.contact || '',
   status: b.status,
 })
 export const toProject = (p) => ({
@@ -34,6 +41,8 @@ export const toProject = (p) => ({
   description: p.description || '',
   note: p.note || '',
   stage: p.stage,
+  purposes: p.purposes || [],
+  targetDate: p.target_date || '',
   updatedAt: p.updated_at,
   revision: p.revision,
 })

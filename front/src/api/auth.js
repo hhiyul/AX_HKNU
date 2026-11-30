@@ -9,3 +9,5 @@ export const signup = ({ email, password, creatorName }) =>
 export const logout = () => post('/auth/logout')
 export const updateProfile = (creatorName) => patch('/profile', { creator_name: creatorName })
 export const updateTheme = (theme) => patch('/profile', { theme })
+// 지금 비밀번호를 확인한 뒤 로그인 이메일을 바꾼다.
+export const changeEmail = (email, password) => patch('/profile/email', { email, password })

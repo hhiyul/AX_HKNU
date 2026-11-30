@@ -11,6 +11,8 @@ export const createDoc = (pid, body) =>
   post(base(pid), body, { headers: { 'Idempotency-Key': crypto.randomUUID() } })
 export const renameDoc = (pid, id, title, revision) => patch(`${base(pid)}/${id}`, { title, revision })
 export const trashDoc = (pid, id) => del(`${base(pid)}/${id}`)
+// 문서 이미지와 편집값(원본 파일은 그대로)
+export const saveDocImages = (pid, id, images, revision) => put(`${base(pid)}/${id}/images`, { images, revision })
 
 export const saveDraft = (pid, docId, sectionId, text, draftRevision) =>
   put(`${sec(pid, docId, sectionId)}/draft`, { text, draft_revision: draftRevision })

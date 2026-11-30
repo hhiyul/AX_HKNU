@@ -2,19 +2,21 @@
 // HF-LIB-01 작성 전 · LIB-02 전체 문서 · LIB-03 참고 자료 · LIB-04~07 문서 관리
 // LIB-08 거래처 · LIB-09 참고 파일 · LIB-10 참고 기록 · LIB-11 자료 추가 · EX-3 상태 필터
 // DOC-01/01A 새 문서 · DOC-02/03 제품 선택
-// 브랜드 전체 사업계획서·SNS 글 문서는 백엔드에 아직 양식이 없다.
+// SNS 글은 /sns-posts 에 따로 저장하고 문서 목록에 함께 보여준다. 라인업은 같은 브랜드의 다른 프로젝트 제품도 고를 수 있다.
 import { useRef, useState } from 'react'
 import Shell from '../components/Shell.jsx'
 import { Button, Choice, Dialog, Field, FormLayout, LoadState, Page, Section, SuggestedAction, Toast } from '../components/ui.jsx'
 import { createDoc, docState, exportUrl, getDoc, listDocs, renameDoc, TEMPLATE, trashDoc } from '../api/docs.js'
-import { createContact, createRecord, fileUrl, listContacts, listFiles, listRecords, updateContact, uploadFile } from '../api/library.js'
-import { listProducts, summarize } from '../api/products.js'
+import { createContact, createRecord, fileLinks, fileUrl, listContacts, listFiles, listRecords, updateContact, uploadFile } from '../api/library.js'
+import { listBrandProducts, listProducts, summarize } from '../api/products.js'
+import { listPosts } from '../api/sns.js'
 import { listTasks } from '../api/tasks.js'
 import { useLoad } from '../api/client.js'
 import { go, paths } from '../router.js'
 import { useWorkspace } from '../workspace.jsx'
 
-const KIND_FILTERS = [['all', '전체'], ['funding', '펀딩'], ['business_plan', '사업계획서']]
+const KIND_FILTERS = [['all', '전체'], ['funding', '펀딩'], ['business_plan', '사업계획서'], ['sns', 'SNS 글']]
+const SNS_STATE = { draft: '작성 중', saved: '저장 완료' }
 const ago = (iso) => {
   if (!iso) return ''
   const days = Math.floor((Date.now() - new Date(iso)) / 86400000)
@@ -81,8 +83,11 @@ function StatusFilterDialog({ value, onClose, onApply }) {
 export function DocsHome({ dialog, scope }) {
   const { project } = useWorkspace()
   const res = useLoad(async () => {
-    const [docs, tasks] = await Promise.all([listDocs(project.id), listTasks(project.id)])
-    return docs.map((d) => ({ ...d, tasks: tasks.filter((t) => t.source?.doc_id === d.id && !t.done) }))
+    const [docs, tasks, posts] = await Promise.all([listDocs(project.id), listTasks(project.id), listPosts(project.id)])
+    const sns = posts.map((p) => ({
+      ...p, template_id: 'sns', sns: true, tasks: tasks.filter((t) => t.id === p.task_id && !t.done),
+    }))
+    return [...docs.map((d) => ({ ...d, tasks: tasks.filter((t) => t.source?.doc_id === d.id && !t.done) })), ...sns]
   }, [project.id])
   const docs = [...(res.data || [])].sort((a, b) => b.updated_at.localeCompare(a.updated_at))
   const [kind, setKind] = useState('all')
@@ -92,7 +97,7 @@ export function DocsHome({ dialog, scope }) {
   const empty = !res.loading && !res.error && docs.length === 0
   const list = docs
     .filter((d) => kind === 'all' || d.template_id === kind)
-    .filter((d) => status === '전체' || docState(d).label === status)
+    .filter((d) => status === '전체' || (d.sns ? SNS_STATE[d.status] === status || (status === '작성 완료' && d.status === 'saved') : docState(d).label === status))
     .filter((d) => !q.trim() || d.title.includes(q.trim()))
   const count = (k) => docs.filter((d) => k === 'all' || d.template_id === k).length
 
@@ -126,6 +131,25 @@ export function DocsHome({ dialog, scope }) {
               </div>
               <div className="table">
                 {list.map((d) => {
+                  if (d.sns) {
+                    return (
+                      <a key={d.id} className="table__row doc-row" href={`#${paths.snsEdit(d.id)}`}>
+                        <span className="table__grow table__identity">
+                          <span className="t-row-title">{d.title}</span>
+                          <span className="t-ui c-body">SNS 글 · {d.purpose} · {project.name}</span>
+                          <span className="t-ui">최근 수정 · {ago(d.updated_at)}</span>
+                        </span>
+                        <span className="table__identity" style={{ width: 152 }}>
+                          <span className="t-control">{SNS_STATE[d.status] || d.status}</span><span className="t-ui">게시 이미지 {d.images.length}개</span>
+                        </span>
+                        <span className="table__identity" style={{ width: 228 }}>
+                          <span className="t-control">{d.task_id ? (d.tasks.length ? '게시할 일 남음' : '게시할 일 완료') : '게시할 일 미연결'}</span>
+                          <span className="t-ui">{d.tasks[0]?.title || '직접 게시 후 할 일을 완료로 표시해요'}</span>
+                        </span>
+                        <span className="btn">열기</span>
+                      </a>
+                    )
+                  }
                   const st = docState(d)
                   return (
                     <a key={d.id} className="table__row doc-row" href={`#${paths.docManage(d.id)}`}>
@@ -178,16 +202,28 @@ function ContactDialog({ initial, busy, onClose, onSave }) {
   )
 }
 
-// HF-LIB-09 참고 파일 정보 · 연결된 문서는 겉값(파일↔문서 연결 API 없음)
+// HF-LIB-09 참고 파일 정보 · 이 파일을 쓰는 문서(항목 자료·문서 이미지)·SNS 글·정산 증빙
 function FileDialog({ item, onClose }) {
   const { project } = useWorkspace()
+  const res = useLoad(() => fileLinks(item.id), [item.id])
+  const links = res.data || { docs: [], sns_posts: [], ledger_entries: [] }
+  const none = !links.docs.length && !links.sns_posts.length && !links.ledger_entries.length
   return (
     <Dialog title={item.file_name} onClose={onClose}
       actions={<><Button size={44} onClick={onClose}>닫기</Button><Button size={44} tone="ink" onClick={() => window.open(fileUrl(item.id), '_blank', 'noopener')}>파일 열기</Button></>}>
       <p className="t-ui c-body">파일 · {project.name}</p>
       <p className="t-control">문서 작성과 견적 확인에 참고하는 자료예요.</p>
       <p className="t-row-title">연결된 문서</p>
-      <p className="t-ui c-body">아직 연결된 문서가 없어요.</p>
+      <LoadState res={res}>
+        {none && <p className="t-ui c-body">아직 연결된 문서가 없어요. 문서 항목의 참고 자료나 정산 증빙으로 연결할 수 있어요.</p>}
+        {links.docs.map((d) => (
+          <a key={d.id} className="link-btn link-btn--ink" href={`#${paths.docManage(d.id)}`}>{TEMPLATE[d.template_id]?.short || '문서'} · {d.title}</a>
+        ))}
+        {links.sns_posts.map((p) => <a key={p.id} className="link-btn link-btn--ink" href={`#${paths.snsEdit(p.id)}`}>SNS 글 · {p.title}</a>)}
+        {links.ledger_entries.map((e) => (
+          <a key={e.id} className="link-btn link-btn--ink" href={`#${paths.finance}`}>정산 증빙 · {e.title} · {e.date.replaceAll('-', '.')}</a>
+        ))}
+      </LoadState>
     </Dialog>
   )
 }
@@ -440,8 +476,11 @@ export function ProductPick({ type = 'fund' }) {
   const [lineup, setLineup] = useState(false)
   const cfg = PICK[type]
   const res = useLoad(() => listProducts(project.id), [project.id])
+  const brandRes = useLoad(() => (brand ? listBrandProducts(brand.id) : Promise.resolve([])), [brand?.id])
   const products = res.data || []
   const ready = products.filter((p) => p.status === 'registered')
+  const others = (brandRes.data || []).filter((p) => p.project_id !== project.id)
+  const lineupNames = Object.fromEntries([...ready, ...others].map((p) => [p.id, p.name]))
   const drafts = products.filter((p) => p.status !== 'registered')
   const [selected, setSelected] = useState(null)
   const chosen = selected ?? ready.map((p) => p.id)
@@ -453,7 +492,7 @@ export function ProductPick({ type = 'fund' }) {
   const start = async () => {
     setBusy(true)
     try {
-      const name = title.trim() || (type === 'brand' ? `${brand?.name} 사업계획서` : `${products.find((p) => p.id === chosen[0])?.name || project.name} ${cfg.kind}`)
+      const name = title.trim() || (type === 'brand' ? `${brand?.name} 사업계획서` : `${lineupNames[chosen[0]] || project.name} ${cfg.kind}`)
       const doc = await createDoc(project.id, { template_id: cfg.template, title: name, product_ids: chosen })
       go(paths.docEdit(doc.id, doc.sections[0].section_id))
     } catch (err) { setBusy(false); setToast(err.message) }
@@ -477,7 +516,7 @@ export function ProductPick({ type = 'fund' }) {
           <div className="choice-row choice-row--bar">
             <Choice selected>{cfg.scope}</Choice>
             <Button onClick={() => setLineup(true)}>선택 범위 변경</Button>
-            <p className="t-ui choice-row__end">입력 완료 제품 {chosen.length}개 선택됨</p>
+            <p className="t-ui choice-row__end">입력 완료 제품 {chosen.length}개 선택됨{chosen.some((id) => others.some((o) => o.id === id)) ? ' · 다른 프로젝트 제품 포함' : ''}</p>
           </div>
           {ready.length ? (
             <div className="cols-2">
@@ -510,14 +549,18 @@ export function ProductPick({ type = 'fund' }) {
         </div>
         {type === 'brand' && <p className="t-caption">브랜드의 모든 등록 완료 제품·프로젝트가 기본 선택돼요. 필요 없는 항목은 제외할 수 있어요.</p>}
       </Page>
-      {/* HF-DOC-05 라인업 선택 · 다른 프로젝트 제품은 겉값(현재 프로젝트 제품만 불러옴) */}
+      {/* HF-DOC-05 라인업 선택 · 같은 브랜드의 다른 프로젝트 등록 완료 제품도 고를 수 있다 */}
       {lineup && (
         <Dialog title="소개할 제품 라인업을 선택하세요." size="medium" onClose={() => setLineup(false)}
           actions={<><Button onClick={() => setLineup(false)}>취소</Button><Button size={44} tone="ink" onClick={() => setLineup(false)}>선택한 라인업 적용</Button></>}>
           <p className="t-control c-body">브랜드 전체 · 다른 프로젝트의 제품도 소개에 활용할 수 있어요.</p>
-          <div className="cols-2">
-            {ready.map((p) => <PickCard key={p.id} name={p.name} line={project.name} selected={chosen.includes(p.id)} onToggle={() => toggle(p.id)} />)}
-          </div>
+          <LoadState res={brandRes}>
+            <div className="cols-2">
+              {ready.map((p) => <PickCard key={p.id} name={p.name} line={project.name} selected={chosen.includes(p.id)} onToggle={() => toggle(p.id)} />)}
+              {others.map((p) => <PickCard key={p.id} name={p.name} line={p.project_name} selected={chosen.includes(p.id)} onToggle={() => toggle(p.id)} />)}
+            </div>
+            {!ready.length && !others.length && <p className="t-control">브랜드에 등록 완료한 제품이 없어요.</p>}
+          </LoadState>
         </Dialog>
       )}
       {toast && <Toast message={toast} onDone={() => setToast('')} />}

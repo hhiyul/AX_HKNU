@@ -2,9 +2,11 @@
 // 제품(/products)·할 일(/tasks)·메모(프로젝트 note)를 실제 데이터로 보여준다.
 import { useState } from 'react'
 import Shell from '../components/Shell.jsx'
-import { Button, Card, LoadState, MetricCard, PageHeading, Section, StatusCard, TextField, Toast } from '../components/ui.jsx'
+import { Button, Card, ChoiceGroup, Dialog, Field, LoadState, MetricCard, PageHeading, Section, StatusCard, TextField, Toast } from '../components/ui.jsx'
 import { listTasks, today } from '../api/tasks.js'
 import { updateProject } from '../api/workspace.js'
+import { docState, listDocs } from '../api/docs.js'
+import { listPosts } from '../api/sns.js'
 import { useLoad } from '../api/client.js'
 import { ProductTable, useProducts } from './ProductList.jsx'
 import { paths } from '../router.js'
@@ -35,6 +37,89 @@ function Tasks() {
           )}
         </Card>
       </LoadState>
+    </Section>
+  )
+}
+
+// 목적별 준비 상태: 펀딩·사업계획서는 문서, SNS 홍보는 SNS 글, 그 밖의 목적은 할 일 제목으로 본다.
+function purposeState(purpose, { docs, posts, tasks }) {
+  const docOf = { 펀딩: 'funding', 사업계획서: 'business_plan' }[purpose]
+  if (docOf) {
+    const mine = docs.filter((d) => d.template_id === docOf)
+    if (!mine.length) return ['시작 전', '연결된 문서가 없어요.']
+    const doneDocs = mine.filter((d) => docState(d).done)
+    return [doneDocs.length ? '준비 완료' : '작성 중', `문서 ${mine.length}개 · 작성 완료 ${doneDocs.length}개`]
+  }
+  if (purpose === 'SNS 홍보') {
+    if (!posts.length) return ['시작 전', '저장한 SNS 글이 없어요.']
+    const saved = posts.filter((p) => p.status === 'saved')
+    return [saved.length ? '준비 완료' : '작성 중', `SNS 글 ${posts.length}개 · 저장 ${saved.length}개`]
+  }
+  const mine = tasks.filter((t) => t.title.includes(purpose))
+  if (!mine.length) return ['시작 전', '연결된 할 일이 없어요.']
+  const left = mine.filter((t) => !t.done).length
+  return [left ? '진행 중' : '준비 완료', `할 일 ${mine.length}개 · 남은 일 ${left}개`]
+}
+
+const PURPOSE_OPTIONS = ['펀딩', 'SNS 홍보', '전시', '사업계획서']
+
+function PurposeDialog({ onClose }) {
+  const ws = useWorkspace()
+  const known = ws.project.purposes.filter((p) => PURPOSE_OPTIONS.includes(p))
+  const extra = ws.project.purposes.filter((p) => !PURPOSE_OPTIONS.includes(p)).join(', ')
+  const [picked, setPicked] = useState(known)
+  const [custom, setCustom] = useState(extra)
+  const [date, setDate] = useState(ws.project.targetDate)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const purposes = [...picked, ...custom.split(',').map((s) => s.trim()).filter(Boolean)]
+  const save = async () => {
+    setBusy(true)
+    try {
+      ws.putProject(await updateProject(ws.project.id, { revision: ws.project.revision, purposes, target_date: date || null }))
+      onClose()
+    } catch (err) {
+      setBusy(false)
+      setError(err.code === 'REVISION_CONFLICT' ? '다른 곳에서 먼저 수정했어요. 새로고침 후 다시 저장해주세요.' : err.message)
+    }
+  }
+  return (
+    <Dialog title="목적과 목표일" onClose={busy ? undefined : onClose}
+      actions={<><Button onClick={onClose} disabled={busy}>취소</Button><Button tone="blue" disabled={busy} onClick={save}>저장</Button></>}>
+      <ChoiceGroup label="목적" options={PURPOSE_OPTIONS} value={picked} onChange={setPicked} />
+      <Field id="purpose-custom" label="직접 입력한 목적" help="여러 개면 쉼표로 나눠주세요." value={custom} onChange={(e) => setCustom(e.target.value)} />
+      <Field id="purpose-date" type="date" label="목표일" value={date} onChange={(e) => setDate(e.target.value)} help={error || undefined} />
+    </Dialog>
+  )
+}
+
+function Purposes() {
+  const { project } = useWorkspace()
+  const [open, setOpen] = useState(false)
+  const res = useLoad(async () => {
+    const [docs, posts, tasks] = await Promise.all([listDocs(project.id), listPosts(project.id), listTasks(project.id)])
+    return { docs, posts, tasks }
+  }, [project.id])
+  return (
+    <Section title="목적별 준비 상태">
+      {project.purposes.length === 0 ? (
+        <Card>
+          <p className="t-control">프로젝트 목적을 정하면 문서·SNS 글·할 일로 준비 상태를 보여드려요.</p>
+          <div className="btn-row"><Button onClick={() => setOpen(true)}>목적 정하기</Button></div>
+        </Card>
+      ) : (
+        <LoadState res={res}>
+          {res.data && project.purposes.map((p) => {
+            const [state, body] = purposeState(p, res.data)
+            return <StatusCard key={p} title={p} state={state} body={body} />
+          })}
+        </LoadState>
+      )}
+      <div className="row">
+        <p className="t-ui c-body" style={{ flex: 1 }}>{project.targetDate ? `목표일 ${project.targetDate.replaceAll('-', '.')}` : '목표일 미정'}</p>
+        {project.purposes.length > 0 && <Button onClick={() => setOpen(true)}>목적·목표일 수정</Button>}
+      </div>
+      {open && <PurposeDialog onClose={() => setOpen(false)} />}
     </Section>
   )
 }
@@ -72,6 +157,7 @@ export default function ProjectHome() {
   const low = items.filter((p) => p.status === 'low')
   const sold = done.reduce((s, p) => s + p.sold, 0)
   const stock = done.reduce((s, p) => s + p.stock, 0)
+  const todaySold = done.reduce((s, p) => s + (p.today || 0), 0)
 
   return (
     <Shell section="home">
@@ -80,7 +166,7 @@ export default function ProjectHome() {
         <div className="container stack-32">
           <LoadState res={res}>
             <div className="cols-3">
-              <MetricCard label="오늘 판매량" value="—" note="날짜별 판매 기록이 생기면 집계" />
+              <MetricCard label="오늘 판매량" value={`${todaySold}개`} note="오늘 남긴 판매 기록 합계" />
               <MetricCard label="누적 판매량" value={`${sold}개`} note="등록 완료 제품 합계" />
               <MetricCard label="현재 재고" value={`${stock}개`} note="옵션별 재고 합계" />
             </div>
@@ -111,12 +197,7 @@ export default function ProjectHome() {
 
           <div className="cols-2">
             <Tasks />
-            {/* 목적은 아직 저장할 곳이 없어 HF 겉값으로 보여준다 */}
-            <Section title="목적별 준비 상태">
-              {['펀딩', 'SNS 홍보'].map((p) => (
-                <StatusCard key={p} title={p} state="시작 전" body={done.length ? '연결된 문서·할 일 없음' : '연결된 문서·할 일이 없어요.'} />
-              ))}
-            </Section>
+            <Purposes />
           </div>
 
           <Section title="제품별 판매·재고 현황">

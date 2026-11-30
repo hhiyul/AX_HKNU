@@ -60,6 +60,12 @@ async def rename_doc(doc_id: str, body: schema.DocRename, ws: Workspace = Depend
     return to_api(await structured_docs.rename_doc(ws.db, ws.project_id, doc_id, body.title, body.revision))
 
 
+@router.put("/{doc_id}/images", response_model=schema.DocOut)
+async def save_images(doc_id: str, body: schema.DocImagesSave, ws: Workspace = Depends()):
+    """문서에 쓰는 이미지와 편집값(보정·필터·회전·자르기)을 저장한다. 원본 파일은 바꾸지 않는다."""
+    return to_api(await structured_docs.save_images(ws.db, ws.user_id, ws.project_id, doc_id, body.images, body.revision))
+
+
 @router.delete("/{doc_id}", status_code=204)
 async def trash_doc(doc_id: str, ws: Workspace = Depends()):
     """휴지통으로 옮긴다. 연결된 일정은 그대로 둔다."""

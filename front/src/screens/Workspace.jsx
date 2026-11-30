@@ -1,7 +1,7 @@
 // HF 15 · 알림함(HF-WS-02) · 내 계정(HF-WS-03)
 import { useState } from 'react'
 import Shell from '../components/Shell.jsx'
-import { Button, Field, LoadState, Page, Toast } from '../components/ui.jsx'
+import { Button, Dialog, Field, LoadState, Page, Toast } from '../components/ui.jsx'
 import { go, paths } from '../router.js'
 import * as authApi from '../api/auth.js'
 import { SAMPLE_MODE, useLoad } from '../api/client.js'
@@ -64,11 +64,40 @@ export function Notifications() {
   )
 }
 
+// 이메일 변경: 지금 비밀번호를 확인한 뒤 바꾼다(이메일 인증은 아직 없음).
+function EmailDialog({ current, onClose, onSaved }) {
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const valid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) && email.trim().toLowerCase() !== current
+  const save = async () => {
+    setBusy(true)
+    setError('')
+    try {
+      onSaved(await authApi.changeEmail(email.trim(), password))
+    } catch (err) {
+      setBusy(false)
+      setError(err.code === 'WRONG_PASSWORD' ? '비밀번호가 맞지 않아요.' : err.code === 'EMAIL_TAKEN' ? '이미 사용 중인 이메일이에요.' : err.message)
+    }
+  }
+  return (
+    <Dialog title="이메일 변경" onClose={busy ? undefined : onClose}
+      actions={<><Button onClick={onClose} disabled={busy}>취소</Button><Button tone="blue" disabled={!valid || !password || busy} onClick={save}>이메일 변경</Button></>}>
+      <p className="t-control">지금 이메일 {current}</p>
+      <Field id="email-new" label="새 이메일" type="email" value={email} autoComplete="email" onChange={(e) => setEmail(e.target.value)} />
+      <Field id="email-password" label="지금 비밀번호" type="password" value={password} autoComplete="current-password"
+        onChange={(e) => setPassword(e.target.value)} help={error || '본인 확인을 위해 지금 비밀번호를 입력해주세요.'} />
+    </Dialog>
+  )
+}
+
 export function Account() {
   const session = useSession()
   const [name, setName] = useState(session.user?.name || '')
   const [busy, setBusy] = useState(false)
   const [toast, setToast] = useState('')
+  const [emailOpen, setEmailOpen] = useState(false)
   const changed = name.trim() && name.trim() !== session.user?.name
 
   const save = async () => {
@@ -97,9 +126,9 @@ export function Account() {
       <Page title="내 계정" subtitle="계정 정보를 확인하고 로그인 설정을 관리하세요.">
         <div className="account-form stack-16">
           <Field id="account-name" label="이름" value={name} maxLength={50} onChange={(e) => setName(e.target.value)} />
-          {/* 백엔드에 이메일 변경이 아직 없어 읽기 전용 */}
           <Field id="account-email" label="이메일" type="email" value={session.user?.email || ''} readOnly
-            help="이메일은 아직 바꿀 수 없어요." />
+            help="로그인에 쓰는 이메일이에요." />
+          <div><Button onClick={() => setEmailOpen(true)} disabled={SAMPLE_MODE}>이메일 변경</Button></div>
           <div className="btn-row btn-row--tight row--end">
             <Button href={paths.authReset}>비밀번호 재설정</Button>
             <Button tone="blue" disabled={!changed || busy} onClick={save}>변경 사항 저장</Button>
@@ -107,6 +136,10 @@ export function Account() {
           <div><Button onClick={signOut}>로그아웃</Button></div>
         </div>
       </Page>
+      {emailOpen && (
+        <EmailDialog current={session.user?.email || ''} onClose={() => setEmailOpen(false)}
+          onSaved={(user) => { session.signedIn(user); setEmailOpen(false); setToast('이메일을 변경했어요.') }} />
+      )}
       {toast && <Toast message={toast} onDone={() => setToast('')} />}
     </Shell>
   )

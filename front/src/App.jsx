@@ -76,13 +76,13 @@ export default function App() {
   if (section === 'notifications') return <Notifications />
   if (section === 'account' || section === 'settings') return <Account />
   if (section === 'finance') {
-    if (sub === 'unpaid') return <Unpaid key={query.state} state={query.state} />
+    if (sub === 'unpaid') return <Unpaid />
     return <Finance key={`${query.dialog}-${query.filter}`} dialog={query.dialog} filter={query.filter} />
   }
   if (section === 'schedule') return <Schedule key={`${query.view}-${query.month}-${query.dialog}-${query.state}`} view={query.view} month={query.month} dialog={query.dialog} state={query.state} />
   if (section === 'sns') {
-    if (sub === 'new') return <SnsSetup />
-    return <SnsEdit key={`${sub}-${query.state}-${query.dialog}`} state={query.state} dialog={sub === 'saved' ? 'saved' : query.dialog} />
+    if (sub === 'new') return <SnsSetup key={query.conversation || 'new'} conversation={query.conversation} />
+    return <SnsEdit key={`${parts[2]}-${query.dialog}`} id={parts[2]} dialog={query.dialog} />
   }
   if (section === 'docs') {
     if (!sub) return <DocsHome key={`${query.dialog}-${query.scope}`} dialog={query.dialog} scope={query.scope} />

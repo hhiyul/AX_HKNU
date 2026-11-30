@@ -6,3 +6,8 @@ export const getLedger = (projectId) => get(`/projects/${projectId}/ledger`)
 export const createEntry = (projectId, body) => post(`/projects/${projectId}/ledger`, body)
 export const updateEntry = (projectId, id, body) => patch(`/projects/${projectId}/ledger/${id}`, body)
 export const deleteEntry = (projectId, id) => del(`/projects/${projectId}/ledger/${id}`)
+
+// 판매 기록(재고와 같은 기록)과 입금. 입금은 정산 수입 내역으로 남는다.
+export const listSales = (projectId, status = 'all') => get(`/projects/${projectId}/sales?status=${status}`)
+export const addPayment = (projectId, saleId, body) =>
+  post(`/projects/${projectId}/sales/${saleId}/payments`, body, { headers: { 'Idempotency-Key': crypto.randomUUID() } })

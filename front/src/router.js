@@ -66,8 +66,7 @@ export const paths = {
   done: (id) => `/docs/done/${id}`,
   // 11 SNS
   snsSetup: '/sns/new',
-  snsEdit: '/sns/edit',
-  snsSaved: '/sns/saved',
+  snsEdit: (id) => `/sns/edit/${id}`,
   // 01 로그인 · 계정
   login: '/login',
   loginBrand: '/login/brand',

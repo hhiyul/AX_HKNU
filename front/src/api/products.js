@@ -16,6 +16,15 @@ export function uploadPhoto(file, { projectId, brandId }) {
 }
 export const photoUrl = (assetId) => `${BASE}/assets/${assetId}/file`
 
+// 같은 브랜드의 여러 프로젝트 등록 완료 제품(문서 라인업). 각 제품에 project_name
+export const listBrandProducts = (brandId) => get(`/products${brandId ? `?brand_id=${brandId}` : ''}`)
+
+// 제작·판매·재고 조정 기록. 응답 { record, product }
+export const createRecord = (projectId, productId, body) =>
+  post(`/projects/${projectId}/products/${productId}/records`, body, { headers: { 'Idempotency-Key': crypto.randomUUID() } })
+export const listRecords = (projectId, productId) =>
+  get(`/projects/${projectId}/stock-records${productId ? `?product_id=${productId}` : ''}`)
+
 const OPTION_KEYS = ['name', 'size', 'color', 'sale_price', 'initial_quantity', 'produced_quantity', 'sold_quantity', 'replenishment_threshold']
 const PRODUCT_KEYS = ['name', 'intent', 'material', 'process', 'photo_ids', 'cost', 'sale_price', 'price_estimated', 'quantity_date', 'status']
 
@@ -27,13 +36,18 @@ export function toBody(p, patch = {}) {
   return { ...body, ...patch }
 }
 
+// 옵션별 수량: 기초 수량 + 등록 후 기록(제작·판매·조정)
+export const madeOf = (o) => (o.initial_quantity || 0) + (o.produced_quantity || 0) + (o.recorded_produced || 0)
+export const soldOf = (o) => (o.sold_quantity || 0) + (o.recorded_sold || 0)
+export const stockOf = (o) => o.inventory ?? (madeOf(o) - soldOf(o) + (o.adjusted_quantity || 0))
+
 // 목록·상세 화면에서 쓰는 요약
 export function summarize(p) {
   const options = p.options || []
   const sum = (f) => options.reduce((s, o) => s + (f(o) || 0), 0)
-  const made = sum((o) => (o.initial_quantity || 0) + (o.produced_quantity || 0))
-  const sold = sum((o) => o.sold_quantity)
-  const stock = sum((o) => o.inventory ?? ((o.initial_quantity || 0) + (o.produced_quantity || 0) - (o.sold_quantity || 0)))
+  const made = sum(madeOf)
+  const sold = sum(soldOf)
+  const stock = sum(stockOf)
   const low = p.status === 'registered'
     ? options.filter((o) => o.replenishment_threshold != null && (o.inventory ?? 0) <= o.replenishment_threshold)
     : []

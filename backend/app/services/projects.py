@@ -22,7 +22,7 @@ from app.storage import delete_file
 # 프로젝트에 딸린 자료. 프로젝트를 완전히 지우면 함께 지운다.
 CHILD_COLLECTIONS = [
     "items", "cost_sheets", "messages", "conversations", "ai_runs", "structured_docs", "doc_sections", "tasks", "ledger_entries",
-    "products", "contacts", "task_registrations",
+    "products", "contacts", "task_registrations", "stock_records", "sns_posts",
 ]
 STAGE_LABELS = {"planning": "기획", "prototype": "시제품", "ready": "판매 준비", "selling": "판매 중"}
 NO_BRAND = "none"
@@ -115,7 +115,7 @@ async def update_project(db: AsyncDatabase, user_id: ObjectId, project_id: str, 
         # 자기 자신은 참고 프로젝트로 걸 수 없다.
         if project["_id"] in changes["chip_refs"]:
             raise not_found()
-    if {"name", "brand_id", "description"} & changes.keys():
+    if {"name", "brand_id", "description", "purposes", "target_date"} & changes.keys():
         log = "프로젝트 설정 변경"
     if "note" in changes:
         log = "나만의 메모 수정"

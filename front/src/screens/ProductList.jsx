@@ -4,6 +4,8 @@ import Shell from '../components/Shell.jsx'
 import { Button, Choice, Field, LoadState, Page } from '../components/ui.jsx'
 import { listProducts, summarize } from '../api/products.js'
 import { useLoad } from '../api/client.js'
+import { listSales } from '../api/ledger.js'
+import { today } from '../api/tasks.js'
 import { productStatusLabel } from '../data/sample.js'
 import { paths } from '../router.js'
 import { useWorkspace } from '../workspace.jsx'
@@ -14,7 +16,7 @@ const FILTERS = [
   ['draft', '작성 중'],
 ]
 
-// 오늘 판매량은 날짜별 판매 기록이 있어야 집계할 수 있어 아직 '—'로 둔다.
+// 오늘 판매량은 오늘(한국 날짜) 남긴 판매 기록의 수량 합이다.
 export function ProductTable({ items }) {
   return (
     <div className="table">
@@ -35,7 +37,7 @@ export function ProductTable({ items }) {
               <span className="t-row-title">{p.name}</span>
               <span className="t-ui c-body">{p.summary}</span>
             </span>
-            <span className="t-control" style={{ width: 104 }}>—</span>
+            <span className="t-control" style={{ width: 104 }}>{draft ? '—' : `${p.today || 0}개`}</span>
             <span className="t-control" style={{ width: 120 }}>{draft ? '—' : `${p.sold}개`}</span>
             <span className="t-control" style={{ width: 104 }}>{draft ? '—' : `${p.stock}개`}</span>
             <span className="t-ui" style={{ width: 120 }}>{productStatusLabel[p.status]}</span>
@@ -50,8 +52,16 @@ export function ProductTable({ items }) {
 // 지금 프로젝트의 제품 목록(요약)을 불러온다. 프로젝트 홈에서도 쓴다.
 export function useProducts() {
   const { project } = useWorkspace()
-  const res = useLoad(() => listProducts(project.id), [project.id])
-  return { ...res, items: (res.data || []).map(summarize).reverse() }
+  const res = useLoad(async () => {
+    const [products, sales] = await Promise.all([listProducts(project.id), listSales(project.id).catch(() => ({ sales: [] }))])
+    const now = today()
+    const sold = {}
+    for (const sale of sales.sales.filter((x) => x.date === now)) {
+      sold[sale.product_id] = (sold[sale.product_id] || 0) + sale.lines.reduce((n, l) => n + l.quantity, 0)
+    }
+    return products.map((p) => ({ ...summarize(p), today: sold[p.id] || 0 }))
+  }, [project.id])
+  return { ...res, items: [...(res.data || [])].reverse() }
 }
 
 export default function ProductList() {
@@ -103,7 +113,7 @@ export default function ProductList() {
                 </div>
               ))}
               <ProductTable items={shown} />
-              <p className="t-ui">누적 판매량과 재고는 제품 정보의 옵션별 수량으로 계산해요. 오늘 판매량은 날짜별 판매 기록이 생기면 집계해요.</p>
+              <p className="t-ui">누적 판매량과 재고는 제품 정보의 옵션별 수량으로 계산해요. 오늘 판매량은 오늘 남긴 판매 기록으로 집계해요.</p>
               {count.draft > 0 && (
                 <p className="t-ui">작성 중 제품은 수량 집계와 문서 제품 선택에서 제외합니다.</p>
               )}

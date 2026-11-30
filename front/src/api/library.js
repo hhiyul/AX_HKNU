@@ -11,6 +11,8 @@ export function uploadFile(file, { projectId, brandId }) {
   return post('/assets', form)
 }
 export const fileUrl = (assetId) => `${BASE}/assets/${assetId}/file`
+// 이 파일을 쓰는 문서·SNS 글·정산 내역
+export const fileLinks = (assetId) => get(`/assets/${assetId}/links`)
 
 export const listRecords = (projectId) => get(`/projects/${projectId}/items/record?limit=100`)
 export const createRecord = (projectId, title, content) =>

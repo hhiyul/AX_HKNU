@@ -1,11 +1,13 @@
 // 14 정산 — 백엔드 /projects/{id}/ledger
 // HF-FN-01 프로젝트 정산 · FN-02 지출 기록 후 · FN-03 수입 상세 · FN-04 수입·지출 기록 · FN-05 필터
 // FN-06 증빙 · FN-07 지출 필터 결과 · FN-08 판매·미입금 · FN-09 입금 기록 저장 · FN-10 거래 상세
-// 증빙 파일 연결과 판매·미입금은 백엔드에 아직 없어 안내만 한다.
+// 내역마다 증빙 파일(저장함 파일·새로 올린 파일)과 거래처를 연결한다.
+// 판매·미입금은 제품의 판매 기록(/sales)에서 읽고, 입금을 적으면 정산 수입 내역으로 남는다.
 import { useLayoutEffect, useRef, useState } from 'react'
 import Shell from '../components/Shell.jsx'
-import { Button, Dialog, Field, InfoCard, LoadState, MetricCard, Page, Toast } from '../components/ui.jsx'
-import { createEntry, deleteEntry, getLedger, updateEntry } from '../api/ledger.js'
+import { Button, Choice, Dialog, Field, InfoCard, LoadState, MetricCard, Page, Toast } from '../components/ui.jsx'
+import { addPayment, createEntry, deleteEntry, getLedger, listSales, updateEntry } from '../api/ledger.js'
+import { fileUrl, listContacts, listFiles, uploadFile } from '../api/library.js'
 import { today } from '../api/tasks.js'
 import { useLoad } from '../api/client.js'
 import { paths } from '../router.js'
@@ -83,6 +85,13 @@ const Req = () => <span className="req-badge">필수</span>
 
 // FN-04 기록 · 상세에서 수정 — 저장은 한 번만, 실패하면 쓴 내용을 그대로 두고 다시 기록할 수 있다.
 function RecordDialog({ initial, busy, onClose, onSave, onDelete }) {
+  const { project, brand } = useWorkspace()
+  const files = useLoad(() => listFiles(project.id), [project.id])
+  const contacts = useLoad(() => listContacts(project.id), [project.id])
+  const [evidence, setEvidence] = useState((initial?.evidence || []).map((f) => f.id))
+  const [contactId, setContactId] = useState(initial?.contact?.id || '')
+  const [uploading, setUploading] = useState(false)
+  const upload = useRef(null)
   const [type, setType] = useState(initial?.type || 'expense')
   const [title, setTitle] = useState(initial?.title || '')
   const [amount, setAmount] = useState(initial ? withComma(String(initial.amount)) : '')
@@ -101,7 +110,7 @@ function RecordDialog({ initial, busy, onClose, onSave, onDelete }) {
     setSaving(true)
     setFailed(false)
     try {
-      await onSave({ type, title: title.trim(), amount: money.value, date, note: note.trim() })
+      await onSave({ type, title: title.trim(), amount: money.value, date, note: note.trim(), evidence_ids: evidence, contact_id: contactId || null })
     } catch {
       setSaving(false)
       setFailed(true)
@@ -127,6 +136,34 @@ function RecordDialog({ initial, busy, onClose, onSave, onDelete }) {
       <MoneyField id="fin-amount" label={<>금액 (원) <Req /></>} value={amount} onChange={setAmount} touched={touched} disabled={lock} />
       <Field id="fin-date" type="date" label={<>날짜 <Req /></>} value={date} disabled={lock} onChange={(e) => setDate(e.target.value)} />
       <Field id="fin-memo" label="메모" value={note} maxLength={200} disabled={lock} onChange={(e) => setNote(e.target.value)} />
+      <div className="field">
+        <label className="t-control" htmlFor="fin-contact">거래처</label>
+        <select id="fin-contact" className="field__input field__input--line" value={contactId} disabled={lock} onChange={(e) => setContactId(e.target.value)}>
+          <option value="">연결 안 함</option>
+          {(contacts.data || []).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+        </select>
+      </div>
+      <div className="field">
+        <p className="t-control">증빙 파일 · {evidence.length}개 연결</p>
+        <div className="choice-row">
+          {(files.data || []).map((f) => (
+            <Choice key={f.id} selected={evidence.includes(f.id)}
+              onClick={() => setEvidence(evidence.includes(f.id) ? evidence.filter((x) => x !== f.id) : [...evidence, f.id])}>{f.file_name}</Choice>
+          ))}
+        </div>
+        <input ref={upload} type="file" hidden onChange={async (e) => {
+          const file = e.target.files[0]
+          e.target.value = ''
+          if (!file) return
+          setUploading(true)
+          try {
+            const saved = await uploadFile(file, { projectId: project.id, brandId: brand?.id })
+            files.setData((list) => [saved, ...(list || [])])
+            setEvidence((cur) => [...cur, saved.id])
+          } catch { /* 올리지 못하면 연결하지 않는다 */ } finally { setUploading(false) }
+        }} />
+        <div className="btn-row"><Button disabled={lock || uploading} onClick={() => upload.current.click()}>{uploading ? '올리는 중…' : '영수증·견적서 올리기'}</Button></div>
+      </div>
       {failed && (
         <div className="notice" role="alert">
           <p className="t-row-title c-warning">{KIND[type]}을 기록하지 못했어요.</p>
@@ -154,7 +191,7 @@ function FilterDialog({ value, onClose, onApply }) {
   )
 }
 
-// HF-FN-03 수입 내역 · FN-06 증빙 · FN-10 거래 상세 — 증빙·거래처 연결은 겉값
+// HF-FN-03 수입 내역 · FN-06 증빙 · FN-10 거래 상세 — 연결한 증빙 파일·거래처·판매 기록
 function DetailDialog({ entry, onClose, onEdit }) {
   const income = entry.type === 'income'
   return (
@@ -164,12 +201,17 @@ function DetailDialog({ entry, onClose, onEdit }) {
       <p className="t-control">{income ? '입금일' : '지출일'}  {dotted(entry.date)}</p>
       <p className="t-heading">{income ? '수입' : '지출'}  {signed(entry)}</p>
       {entry.note && <p className="t-control">{entry.note}</p>}
-      {!income && (
-        <>
-          <p className="t-control">연결 자료: 아직 연결한 증빙이 없어요.</p>
-          <div className="btn-row"><Button size={44} href={paths.library}>저장함에서 보기</Button></div>
-        </>
-      )}
+      {entry.contact && <p className="t-control">거래처 · {entry.contact.name}</p>}
+      {entry.sale_id && <p className="t-control">판매 기록에서 받은 입금이에요.</p>}
+      {entry.evidence.length ? (
+        <div className="stack-8">
+          <p className="t-control">연결 자료 {entry.evidence.length}개</p>
+          {entry.evidence.map((f) => (
+            <button key={f.id} type="button" className="link-btn link-btn--ink" onClick={() => window.open(fileUrl(f.id), '_blank', 'noopener')}>{f.file_name}</button>
+          ))}
+        </div>
+      ) : <p className="t-control">연결 자료: 아직 연결한 증빙이 없어요. 수정에서 연결할 수 있어요.</p>}
+      <div className="btn-row"><Button size={44} href={paths.library}>저장함에서 보기</Button></div>
       <p className="t-ui">{income ? '실제 입금 내역' : '실제 지출 내역'}</p>
     </Dialog>
   )
@@ -232,7 +274,7 @@ export default function Finance({ dialog, filter: initialFilter }) {
               <p className="t-section" style={{ flex: 1, fontSize: 22 }}>거래 내역 · {shown.length}건</p>
               <Button tone="ghost" onClick={() => setOpen({ type: 'filter' })}>전체 기간</Button>
               <Button tone="ghost" onClick={() => setOpen({ type: 'filter' })}>{filter === '전체' ? '전체 구분' : filter}</Button>
-              <Button href={paths.unpaid}>미입금 0원</Button>
+              <Button href={paths.unpaid}>미입금 {won(ledger.unpaid || 0)}</Button>
             </div>
             <div className="table">
               <div className="table__head t-ui">
@@ -244,7 +286,7 @@ export default function Finance({ dialog, filter: initialFilter }) {
                   <span style={{ width: 128 }}>{dotted(e.date)}</span><span style={{ width: 60 }}>{KIND[e.type]}</span>
                   <span className="table__grow t-row-title" style={{ fontSize: 16 }}>{e.title}</span>
                   <span style={{ width: 140, textAlign: 'right' }}>{signed(e)}</span>
-                  <span className="t-ui" style={{ width: 160 }}>{e.type === 'income' ? '판매 대금' : '증빙 미연결'}{e.note ? ` · ${e.note}` : ''}</span>
+                  <span className="t-ui" style={{ width: 160 }}>{e.evidence.length ? `증빙 ${e.evidence.length}개` : e.sale_id ? '판매 입금' : '증빙 미연결'}{e.contact ? ` · ${e.contact.name}` : ''}</span>
                   <button type="button" className="link-btn link-btn--ink" style={{ width: 80 }} onClick={() => setOpen({ type: 'detail', id: e.id })}>{e.type === 'income' ? '내역 보기' : '증빙 보기'}</button>
                 </div>
               ))}
@@ -285,49 +327,94 @@ export default function Finance({ dialog, filter: initialFilter }) {
 }
 
 // HF-FN-08 판매·미입금 내역 · FN-09 입금 기록을 저장했어요
-// 판매·입금 연결 API가 아직 없어 HF 화면 그대로 겉값만 보여준다(저장되지 않음).
-export function Unpaid({ state }) {
-  const [paid, setPaid] = useState(state === 'saved' ? 150000 : 0)
-  const [amount, setAmount] = useState('150000')
-  const [date, setDate] = useState('2026.11.26')
-  const [toast, setToast] = useState('')
-  const total = 150000
-  const saved = paid > 0
+// 판매 기록(제품 상세의 판매 기록)마다 판매 금액·입금액·미입금액을 보여주고, 입금을 적으면 정산 수입으로 남긴다.
+function PaymentDialog({ sale, onClose, onSaved }) {
+  const { project } = useWorkspace()
+  const [amount, setAmount] = useState(withComma(String(sale.unpaid_amount)))
+  const [date, setDate] = useState(today())
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const money = parseMoney(amount)
+  const over = money.state === 'ok' && money.value > sale.unpaid_amount
+  const save = async () => {
+    setBusy(true)
+    try {
+      onSaved(await addPayment(project.id, sale.id, { amount: money.value, date }), money.value, date)
+    } catch (err) { setBusy(false); setError(err.message) }
+  }
+  return (
+    <Dialog title="입금 기록" onClose={busy ? undefined : onClose}
+      actions={<><Button onClick={onClose} disabled={busy}>취소</Button><Button tone="blue" disabled={money.state !== 'ok' || over || !date || busy} onClick={save}>입금 기록 저장</Button></>}>
+      <p className="t-control">{sale.product_name} · 판매일 {dotted(sale.date)} · 미입금 {won(sale.unpaid_amount)}</p>
+      <p className="t-control">입금을 기록해도 판매 수량과 재고는 다시 변경되지 않아요.</p>
+      <MoneyField id="paid-amount" label="입금액 (원)" value={amount} onChange={setAmount} />
+      <Field id="paid-date" type="date" label="입금일" value={date} onChange={(e) => setDate(e.target.value)} />
+      {(over || error) && <p className="t-ui c-warning" role="alert">{error || '입금액이 미입금액보다 많아요.'}</p>}
+    </Dialog>
+  )
+}
+
+export function Unpaid() {
+  const { project } = useWorkspace()
+  const res = useLoad(() => listSales(project.id), [project.id])
+  const [onlyUnpaid, setOnlyUnpaid] = useState(true)
+  const [paying, setPaying] = useState(null)
+  const [done, setDone] = useState(null)
+  const sales = res.data?.sales || []
+  const shown = onlyUnpaid ? sales.filter((x) => x.unpaid_amount > 0) : sales
+  const count = sales.reduce((n, x) => n + x.lines.reduce((m, l) => m + l.quantity, 0), 0)
+  const amount = sales.reduce((n, x) => n + x.amount, 0)
+  const paid = sales.reduce((n, x) => n + x.paid_amount, 0)
   return (
     <Shell section="finance">
       <Page title="판매·미입금 내역" subtitle="판매 수량과 실제 입금은 구분해서 관리해요.">
-        <div className="cols-4">
-          <MetricCard label="판매 수량" value="5개" note="재고에 반영됨" />
-          <MetricCard label="판매 금액" value="150,000원" note="판매 당시 단가 30,000원" />
-          <MetricCard label="입금액" value={won(paid)} note={saved ? '입금일 2026.11.26' : '아직 입금되지 않았어요'} />
-          <MetricCard label="미입금액" value={won(total - paid)} note="판매 금액 − 누적 입금액" />
-        </div>
-        <div className="card">
-          <p className="t-heading">제품 · 옵션 · 판매 수량</p>
-          <p className="t-ui c-body">판매일 2026.11.25 · 판매 S-1125-01 · 정산 A-1125-01</p>
-        </div>
-        {saved ? (
-          <div className="notice notice--roomy">
-            <p className="t-row-title">입금 기록을 저장했어요.</p>
-            <p className="t-control">입금 150,000원 · 2026.11.26 · 미입금 0원<br />판매 수량과 재고는 다시 변경되지 않았어요.</p>
-            <div className="btn-row btn-row--tight">
-              <Button href={paths.finance}>정산으로 돌아가기</Button>
-              <Button href={paths.products}>제품 변동 이력</Button>
-            </div>
+        <LoadState res={res}>
+          <div className="cols-4">
+            <MetricCard label="판매 수량" value={`${count}개`} note="재고에 반영됨" />
+            <MetricCard label="판매 금액" value={won(amount)} note="판매 당시 단가 기준" />
+            <MetricCard label="입금액" value={won(paid)} note="정산 수입으로 남은 입금" />
+            <MetricCard label="미입금액" value={won(res.data?.unpaid || 0)} note="판매 금액 − 누적 입금액" />
           </div>
-        ) : (
-          <div className="stack-16" style={{ width: 538 }}>
-            <p className="t-control">입금을 기록해도 판매 수량과 재고는 다시 변경되지 않아요.</p>
-            <MoneyField id="paid-amount" label="입금액 (원)" value={amount} onChange={setAmount} />
-            <Field id="paid-date" label="입금일" value={date} onChange={(e) => setDate(e.target.value)} />
-            <div className="row row--end">
-              <Button href={paths.finance}>정산으로 돌아가기</Button>
-              <Button tone="blue" disabled={!amount || !date.trim()} onClick={() => { setPaid(Math.min(Number(amount), total)); setToast('입금 기록을 저장했어요.') }}>입금 기록 저장</Button>
+          {done && (
+            <div className="notice notice--roomy">
+              <p className="t-row-title">입금 기록을 저장했어요.</p>
+              <p className="t-control">입금 {won(done.amount)} · {dotted(done.date)} · 남은 미입금 {won(done.sale.unpaid_amount)}<br />판매 수량과 재고는 다시 변경되지 않았어요.</p>
+              <div className="btn-row btn-row--tight">
+                <Button href={paths.finance}>정산으로 돌아가기</Button>
+                <Button href={paths.productHistory(done.sale.product_id)}>제품 변동 이력</Button>
+              </div>
             </div>
+          )}
+          <div className="row">
+            <p className="t-section" style={{ flex: 1, fontSize: 22 }}>판매 기록 · {shown.length}건</p>
+            <Choice selected={onlyUnpaid} onClick={() => setOnlyUnpaid(true)}>미입금만</Choice>
+            <Choice selected={!onlyUnpaid} onClick={() => setOnlyUnpaid(false)}>전체</Choice>
           </div>
-        )}
+          <div className="table">
+            <div className="table__head t-ui">
+              <span style={{ width: 120 }}>판매일</span><span className="table__grow">제품 · 옵션 · 수량</span>
+              <span style={{ width: 120, textAlign: 'right' }}>판매 금액</span><span style={{ width: 120, textAlign: 'right' }}>미입금</span><span style={{ width: 120 }} />
+            </div>
+            {shown.map((x) => (
+              <div key={x.id} className="table__row t-control">
+                <span style={{ width: 120 }}>{dotted(x.date)}</span>
+                <span className="table__grow">{x.product_name} · {x.lines.map((l) => `${l.option_name} ${l.quantity}개`).join(', ')}{x.contact_name ? ` · ${x.contact_name}` : ''}</span>
+                <span style={{ width: 120, textAlign: 'right' }}>{won(x.amount)}</span>
+                <span style={{ width: 120, textAlign: 'right' }}>{won(x.unpaid_amount)}</span>
+                <span style={{ width: 120 }}>{x.unpaid_amount > 0 ? <Button onClick={() => setPaying(x)}>입금 기록</Button> : <span className="t-ui">입금 완료</span>}</span>
+              </div>
+            ))}
+            {!shown.length && (
+              <p className="t-control table__empty">{sales.length ? '미입금 판매가 없어요.' : '아직 판매 기록이 없어요. 제품 상세에서 판매를 기록하면 여기에 모여요.'}</p>
+            )}
+          </div>
+          <div className="btn-row"><Button href={paths.finance}>정산으로 돌아가기</Button><Button href={paths.products}>제품 목록</Button></div>
+        </LoadState>
       </Page>
-      {toast && <Toast message={toast} onDone={() => setToast('')} />}
+      {paying && (
+        <PaymentDialog sale={paying} onClose={() => setPaying(null)}
+          onSaved={(sale, amount, date) => { setPaying(null); setDone({ sale, amount, date }); res.reload() }} />
+      )}
     </Shell>
   )
 }

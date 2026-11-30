@@ -13,6 +13,10 @@ MAX_CHIP_REFS = 5
 ChipRefs = Annotated[list[str], Field(max_length=MAX_CHIP_REFS)]
 # 진행 단계. 사용자가 직접 바꾸며 작성률에 따라 자동으로 바뀌지 않는다.
 Stage = Literal["planning", "prototype", "ready", "selling"]
+# 프로젝트 목적(펀딩, SNS 홍보, 전시, 직접 입력한 목적). 여러 개를 고를 수 있다.
+Purposes = Annotated[list[Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=50)]], Field(max_length=10)]
+# 목표일(YYYY-MM-DD). null이면 아직 정하지 않음
+TargetDate = Annotated[str | None, Field(pattern=r"^\d{4}-\d{2}-\d{2}$")]
 # active 진행 중, archived 보관함, trash 휴지통
 Status = Literal["active", "archived", "trash"]
 
@@ -33,6 +37,8 @@ class ProjectCreate(RequestModel):
     # 마지막으로 작업하던 화면. 재방문 때 이어서 열 위치로 쓴다.
     current_step: Step = "overview"
     stage: Stage = "planning"
+    purposes: Purposes = []
+    target_date: TargetDate = None
     # 새 프로젝트 마법사의 6개 문항 답변. 보내지 않으면 6개 모두 미작성으로 시작한다.
     plan: Annotated[list[PlanAnswer], Field(max_length=6)] | None = None
 
@@ -52,6 +58,9 @@ class ProjectUpdate(RequestModel):
     description: LongText = None
     current_step: Step = None
     stage: Stage = None
+    purposes: Purposes = None
+    # null을 보내면 목표일을 비운다.
+    target_date: TargetDate = None
     # 보관(archived), 휴지통으로 이동(trash), 복원(active)
     status: Status = None
     # 나만의 메모장
@@ -70,6 +79,8 @@ class ProjectOut(BaseModel):
     description: str | None = None
     current_step: str
     stage: Stage = "planning"
+    purposes: list[str] = []
+    target_date: str | None = None
     status: Status
     archived_at: datetime | None = None
     deleted_at: datetime | None = None

@@ -164,12 +164,12 @@ export function SourcesDialog({ sources, onClose }) {
 }
 
 // HF-AI-24 이 답변으로 다음 작업
-export function MoreDialog({ onClose }) {
+export function MoreDialog({ onClose, conversationId }) {
   return (
     <Dialog title="이 답변으로 다음 작업" size="wide" onClose={onClose}>
       <p className="t-control c-body">대화의 내용을 필요한 문서 작업으로 이어가세요.</p>
       <SuggestedAction title="펀딩 문서 만들기" body="제품을 선택하고, 기록된 정보를 바탕으로 항목별로 작성해요." action="제품 선택 →" href={paths.docPick('fund')} />
-      <SuggestedAction title="SNS 글 작성" body="목적·말투·길이를 정하고, 제품 소개글과 게시 이미지를 준비해요." action="SNS 글 작성 →" href={paths.snsSetup} />
+      <SuggestedAction title="SNS 글 작성" body="목적·말투·길이를 정하고, 제품 소개글과 게시 이미지를 준비해요." action="SNS 글 작성 →" href={conversationId ? `${paths.snsSetup}?conversation=${conversationId}` : paths.snsSetup} />
     </Dialog>
   )
 }
@@ -515,7 +515,7 @@ export default function Conversation({ id, run: runParam }) {
       {open === 'context' && <ContextDialog onClose={() => setOpen(null)} />}
       {open?.type === 'scope' && <ScopeDialog onClose={() => setOpen(null)} onApply={() => { setOpen(null); setToast('참고 범위를 적용했어요.') }} />}
       {open?.type === 'sources' && <SourcesDialog sources={open.msg.source_manifest || []} onClose={() => setOpen(null)} />}
-      {open?.type === 'more' && <MoreDialog onClose={() => setOpen(null)} />}
+      {open?.type === 'more' && <MoreDialog conversationId={id} onClose={() => setOpen(null)} />}
       {open?.type === 'insert' && (
         <InsertDialog text={open.msg.content} onClose={() => setOpen(null)}
           onSaved={(doc, sec) => {
