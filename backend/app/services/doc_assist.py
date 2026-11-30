@@ -40,7 +40,8 @@ async def _brand_reference(db: AsyncDatabase, project: dict) -> dict:
     brand = await db.brands.find_one({"_id": project.get("brand_id")}) if project.get("brand_id") else None
     if brand is None:
         raise AppError(422, "NO_BRAND", "연결된 브랜드가 없습니다.")
-    fields = ("name", "description", "target_customer", "keywords", "colors")
+    fields = ("name", "description", "target_customer", "keywords", "colors", "value", "tones",
+              "expression_example", "avoid_expressions")
     return {"type": "brand", "id": str(brand["_id"]), "content": {key: brand.get(key) for key in fields}}
 
 

@@ -1,5 +1,6 @@
 // HF-BR-01 브랜드 설정 · 필수 정보 / HF-BR-03 브랜드 설정 · 선택 정보
-// 백엔드 /brands: name·description(한 줄 소개)·keywords(분야)·target_customer·colors 를 저장한다.
+// 백엔드 /brands: name·description(한 줄 소개)·keywords(분야)·target_customer·colors와
+// 선택 정보(value·tones·expression_example·avoid_expressions·sns_url·website·contact)를 저장한다.
 // ?new=1 이면 새 브랜드를 만들고, 아니면 지금 고른 브랜드를 고친다.
 import { useState } from 'react'
 import Shell from '../components/Shell.jsx'
@@ -94,7 +95,13 @@ function OptionalStep({ target }) {
   const ws = useWorkspace()
   const [customer, setCustomer] = useState(target.targetCustomer)
   const [colors, setColors] = useState(target.colors.join(', '))
-  const [tones, setTones] = useState([])
+  const [tones, setTones] = useState(target.tones || [])
+  const [more, setMore] = useState({
+    value: target.value || '', example: target.example || '', avoid: target.avoid || '',
+    sns: target.sns || '', website: target.website || '', contact: target.contact || '',
+  })
+  const put = (k) => (e) => setMore({ ...more, [k]: e.target.value })
+  const text = (v) => v.trim() || null
   const [busy, setBusy] = useState(false)
   const [toast, setToast] = useState('')
 
@@ -105,6 +112,13 @@ function OptionalStep({ target }) {
       ws.putBrand(await wsApi.updateBrand(target.id, {
         target_customer: customer.trim() || null,
         colors: colors.split(',').map((c) => c.trim()).filter(Boolean),
+        value: text(more.value),
+        tones,
+        expression_example: text(more.example),
+        avoid_expressions: text(more.avoid),
+        sns_url: text(more.sns),
+        website: text(more.website),
+        contact: text(more.contact),
       }))
       go(paths.setupProject)
     } catch (err) {
@@ -138,23 +152,24 @@ function OptionalStep({ target }) {
         <Section title="고객과 제작 가치">
           <Field id="brand-customer" label="주요 고객 · 선택" value={customer} placeholder="주요 고객 입력"
             onChange={(e) => setCustomer(e.target.value)} />
-          <Field id="brand-value" multiline label="차별점·제작 가치 · 선택" help="브랜드 소개와 사업계획서에 활용해요. (아직 저장되지 않아요)" />
+          <Field id="brand-value" multiline label="차별점·제작 가치 · 선택" help="브랜드 소개와 사업계획서에 활용해요."
+            value={more.value} maxLength={5000} onChange={put('value')} />
         </Section>
         <Section title="말투와 표현">
-          <p className="t-ui c-body">말투·표현 예시·피할 표현은 아직 저장되지 않아요.</p>
+          <p className="t-ui c-body">AI가 SNS 글과 문서를 쓸 때 말투·표현 예시·피할 표현을 참고해요.</p>
           <ChoiceGroup label="말투" options={TONES} value={tones} onChange={setTones} />
-          <Field id="brand-example" multiline label="표현 예시 · 선택" help="브랜드답다고 느끼는 문장을 적어주세요." />
-          <Field id="brand-avoid" label="피할 표현 · 선택" />
+          <Field id="brand-example" multiline label="표현 예시 · 선택" help="브랜드답다고 느끼는 문장을 적어주세요."
+            value={more.example} maxLength={5000} onChange={put('example')} />
+          <Field id="brand-avoid" label="피할 표현 · 선택" value={more.avoid} maxLength={5000} onChange={put('avoid')} />
         </Section>
         <Section title="시각 자료">
           <Field id="brand-color" label="대표 컬러 · 선택" placeholder="색상 코드 입력 (예: #445AD2, #F1F3FF)" value={colors}
             onChange={(e) => setColors(e.target.value)} help="여러 개면 쉼표로 나눠주세요. 문서 표지 등에 활용해요." />
         </Section>
         <Section title="운영 정보">
-          <p className="t-ui c-body">운영 정보는 아직 저장되지 않아요.</p>
-          <Field id="brand-sns" label="SNS 주소 · 선택" placeholder="SNS 주소 입력" />
-          <Field id="brand-web" label="웹사이트 · 선택" placeholder="웹사이트 주소 입력" />
-          <Field id="brand-contact" label="문의 연락처 · 선택" placeholder="문의용 이메일 또는 연락처 입력" />
+          <Field id="brand-sns" label="SNS 주소 · 선택" placeholder="SNS 주소 입력" value={more.sns} maxLength={200} onChange={put('sns')} />
+          <Field id="brand-web" label="웹사이트 · 선택" placeholder="웹사이트 주소 입력" value={more.website} maxLength={200} onChange={put('website')} />
+          <Field id="brand-contact" label="문의 연락처 · 선택" placeholder="문의용 이메일 또는 연락처 입력" value={more.contact} maxLength={200} onChange={put('contact')} />
         </Section>
       </FormLayout>
       {toast && <Toast message={toast} onDone={() => setToast('')} />}

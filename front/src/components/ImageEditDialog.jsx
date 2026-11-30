@@ -1,7 +1,6 @@
 // 12 문서 이미지 편집: HF-DOC-17 기본 · 자르기 · 회전 · 따뜻한 필터 · 흑백
-// 원본은 보관하고, 문서에 쓸 편집본만 적용한다. 미리보기는 CSS filter/transform으로 보여준다.
+// 원본은 보관하고, 문서에 쓸 편집값만 저장한다(백엔드 /docs/{id}/images). 미리보기는 CSS filter/transform으로 보여준다.
 import { useState } from 'react'
-import productPhoto from '../assets/product-bracelet.png'
 import { Button, Choice, Dialog } from './ui.jsx'
 
 const SLIDERS = ['노출', '대비', '채도', '온도', '색조', '하이라이트', '그림자', '명도']
@@ -10,6 +9,17 @@ const PRESETS = {
   따뜻한: { 온도: 40, 채도: 10 },
   흑백: { 채도: -100 },
 }
+
+// 저장한 편집값을 이미지에 입히는 스타일(문서 화면·미리보기에서 함께 쓴다)
+export function editStyle(edit = {}) {
+  const v = { ...Object.fromEntries(SLIDERS.map((s) => [s, 0])), ...(PRESETS[edit.preset] || {}), ...(edit.values || {}) }
+  return {
+    filter: filterOf(v),
+    transform: `rotate(${edit.rotate || 0}deg) scale(${edit.crop ? 1.6 : 1})`,
+    transformOrigin: edit.crop ? '62% 64%' : 'center',
+  }
+}
+export const aspectOf = (ratio) => (ratio === '1:1' ? '1 / 1' : ratio === '4:3' ? '4 / 3' : '600 / 358')
 
 function filterOf(v) {
   const n = (k) => (v[k] || 0) / 100
@@ -22,27 +32,30 @@ function filterOf(v) {
   ].join(' ')
 }
 
-export default function ImageEditDialog({ onClose, onApply, initial = {} }) {
+export default function ImageEditDialog({ src, onClose, onApply, initial = {}, busy }) {
   const [tab, setTab] = useState('보정')
-  const [values, setValues] = useState({ ...Object.fromEntries(SLIDERS.map((s) => [s, 0])), ...(PRESETS[initial.preset] || {}) })
-  const [preset, setPreset] = useState(initial.preset || '원본')
+  const [values, setValues] = useState({ ...Object.fromEntries(SLIDERS.map((s) => [s, 0])), ...(PRESETS[initial.preset] || {}), ...(initial.values || {}) })
+  const [preset, setPreset] = useState(initial.preset ?? '원본')
   const [rotate, setRotate] = useState(initial.rotate || 0)
   const [crop, setCrop] = useState(!!initial.crop)
-  const [ratio, setRatio] = useState('원본 비율')
+  const [ratio, setRatio] = useState(initial.ratio || '원본 비율')
+  // 프리셋에서 바꾼 값만 저장한다(프리셋 값은 저장한 preset이 다시 채운다).
+  const changed = () => Object.fromEntries(SLIDERS.filter((s) => values[s] !== ((PRESETS[preset] || {})[s] || 0)).map((s) => [s, values[s]]))
+
 
   const applyPreset = (p) => {
     setPreset(p)
     setValues({ ...Object.fromEntries(SLIDERS.map((s) => [s, 0])), ...PRESETS[p] })
   }
   const reset = () => { applyPreset('원본'); setRotate(0); setCrop(false); setRatio('원본 비율') }
-  const aspect = ratio === '1:1' ? '1 / 1' : ratio === '4:3' ? '4 / 3' : '600 / 358'
+  const aspect = aspectOf(ratio)
 
   return (
     <Dialog title="이미지 편집" size="image" onClose={onClose}>
       <div className="image-edit">
         <div className="image-edit__left">
           <div className="image-edit__stage" style={{ aspectRatio: aspect }}>
-            <img src={productPhoto} alt="편집 중인 제품 사진"
+            <img src={src} alt="편집 중인 사진"
               style={{ filter: filterOf(values), transform: `rotate(${rotate}deg) scale(${crop ? 1.6 : 1})`, transformOrigin: crop ? '62% 64%' : 'center' }} />
           </div>
           <div className="btn-row">
@@ -76,7 +89,7 @@ export default function ImageEditDialog({ onClose, onApply, initial = {} }) {
         <span className="btn-row btn-row--tight">
           <Button size={44} onClick={reset}>초기화</Button>
           <Button onClick={onClose}>취소</Button>
-          <Button size={44} tone="ink" onClick={() => onApply?.()}>편집본 적용</Button>
+          <Button size={44} tone="ink" disabled={busy} onClick={() => onApply?.({ preset, values: changed(), rotate: ((rotate % 360) + 360) % 360, crop, ratio })}>편집본 적용</Button>
         </span>
       </div>
     </Dialog>

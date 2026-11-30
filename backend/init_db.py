@@ -65,6 +65,14 @@ COLLECTIONS = {
             "description": ["string"],
             "target_customer": ["string"],
             "logo_asset_id": ["objectId"],
+            # 선택 정보: 차별점·제작 가치, 말투, 표현 예시, 피할 표현, SNS·웹사이트·문의 연락처
+            "value": ["string"],
+            "tones": ["array"],
+            "expression_example": ["string"],
+            "avoid_expressions": ["string"],
+            "sns_url": ["string"],
+            "website": ["string"],
+            "contact": ["string"],
         },
     ),
     "projects": build_schema(
@@ -82,6 +90,10 @@ COLLECTIONS = {
             # AI 채팅 설정과 메시지 수. 채팅은 프로젝트당 하나라 따로 컬렉션을 두지 않는다.
             # 진행 단계(planning, prototype, ready, selling), 메모장, AI가 채우는 다음 할 일
             "stage": ["string"],
+            # 목적(여러 개)·목표·목표일(YYYY-MM-DD)
+            "purposes": ["array"],
+            "goal": ["string"],
+            "target_date": ["string"],
             "note": ["string"],
             "next_action": ["string"],
             # 보관함·휴지통에 들어간 시각. 둘 다 없으면 진행 중이다.
@@ -179,7 +191,9 @@ COLLECTIONS = {
             "revision": "int",
             **TIMESTAMPS,
         },
-        optional={"note": ["string"], "deleted_at": ["date"]},
+        # 증빙 파일, 거래처, 판매 입금이면 판매 기록(stock_records)
+        optional={"note": ["string"], "deleted_at": ["date"], "evidence_ids": ["array"], "contact_id": ["objectId"],
+                  "sale_id": ["objectId"]},
     ),
     # 중복 요청 방지 기록. 7일 뒤 자동으로 지워진다.
     "requests": build_schema(
@@ -201,7 +215,8 @@ COLLECTIONS = {
             "revision": "int",
             **TIMESTAMPS,
         },
-        optional={"last_section_id": ["string"], "deleted_at": ["date"]},
+        # images: 문서에 쓰는 이미지와 편집값 [{asset_id, edit}]. 원본 파일은 바꾸지 않는다.
+        optional={"last_section_id": ["string"], "deleted_at": ["date"], "images": ["array"]},
     ),
     # 문서 항목. text는 저장 본문, draft는 임시 입력. reviewed_revision == revision이면 검토 완료.
     "doc_sections": build_schema(
@@ -236,6 +251,11 @@ COLLECTIONS = {
             # 채팅에서 AI가 사용자 요청으로 등록한 일정: 실행 id와 실행 안 중복 방지 키
             "source_run_id": ["string"],
             "source_command_key": ["string"],
+            # SNS 글에서 연결한 게시할 일
+            "source_sns_id": ["objectId"],
+            # 반복(none·weekly·monthly)과 같은 반복의 회차를 묶는 id
+            "repeat": ["string"],
+            "series_id": ["objectId"],
             "deleted_at": ["date"],
         },
     ),
@@ -289,12 +309,29 @@ COLLECTIONS.update({
     "contacts": build_schema({"user_id": "objectId", **TIMESTAMPS, "revision": "int", "name": "string", "scope": enum("project", "brand")},
                              {"project_id": ["objectId"], "brand_id": ["objectId"], "deleted_at": ["date"]}),
     "task_registrations": build_schema({"user_id": "objectId", "project_id": "objectId", "created_at": "date", "results": "array"}, {}),
+    # 등록한 제품의 제작·판매·재고 조정 기록. 고치거나 지우지 않고 반대 기록으로 정정한다.
+    "stock_records": build_schema(
+        {**OWNED, "product_id": "objectId", "product_name": "string", "type": enum("production", "sale", "adjust"),
+         "date": "string", "lines": "array", "created_at": "date"},
+        {"note": ["string"], "direction": ["string"], "reason": ["string"], "contact_id": ["objectId"],
+         "contact_name": ["string"], "amount": ["int", "long"],
+         # 판매 기록의 누적 입금(판매 금액을 넘지 않게 지키는 값). 보이는 입금액은 정산 수입 내역의 합이다.
+         "paid_total": ["int", "long"]}),
+    # SNS 글. status saved는 본문과 게시 이미지가 있는 저장 완료 글이다.
+    "sns_posts": build_schema(
+        {**OWNED, **TIMESTAMPS, "revision": "int", "title": "string", "status": enum("draft", "saved"),
+         "body": "string", "images": "array", "product_ids": "array"},
+        {"purpose": ["string"], "tone": ["string"], "length": ["string"], "request": ["string"], "hashtags": ["string"],
+         "conversation_id": ["objectId"], "task_id": ["objectId"], "deleted_at": ["date"]}),
 })
 
 INDEXES = {
     "products": [([("project_id", ASCENDING), ("updated_at", DESCENDING)], {})],
     "contacts": [([("user_id", ASCENDING), ("project_id", ASCENDING), ("brand_id", ASCENDING)], {})],
     "task_registrations": [([("project_id", ASCENDING)], {})],
+    "stock_records": [([("project_id", ASCENDING), ("product_id", ASCENDING), ("date", DESCENDING)], {}),
+                      ([("project_id", ASCENDING), ("type", ASCENDING), ("date", DESCENDING)], {})],
+    "sns_posts": [([("project_id", ASCENDING), ("updated_at", DESCENDING)], {})],
     "users": [([("email", ASCENDING)], UNIQUE)],
     "brands": [([("user_id", ASCENDING), ("created_at", DESCENDING)], {})],
     "projects": [
@@ -338,7 +375,7 @@ INDEXES = {
         ([("conversation_id", ASCENDING), ("ordinal", ASCENDING)], {}),
     ],
     "conversations": [([("project_id", ASCENDING), ("last_message_at", DESCENDING)], {})],
-    "ledger_entries": [([("project_id", ASCENDING), ("date", DESCENDING)], {})],
+    "ledger_entries": [([("project_id", ASCENDING), ("date", DESCENDING)], {}), ([("sale_id", ASCENDING)], {})],
     "requests": [
         ([("user_id", ASCENDING), ("key", ASCENDING)], UNIQUE),
         ([("created_at", ASCENDING)], {"expireAfterSeconds": 7 * 24 * 60 * 60}),

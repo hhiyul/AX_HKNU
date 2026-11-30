@@ -2,7 +2,8 @@
 // HF-DOC-22~25 항목별 직접 확인 · DOC-18~20 검토 결과 · DOC-27/28 작성 완료 · DOC-29~31 미리보기·다운로드
 import { useState } from 'react'
 import Shell from '../components/Shell.jsx'
-import { Button, Dialog, InfoCard, LoadState, Page, Toast } from '../components/ui.jsx'
+import { Button, Choice, Dialog, Field, InfoCard, LoadState, Page, Toast } from '../components/ui.jsx'
+import { createTask, listTasks, today } from '../api/tasks.js'
 import { docState, exportUrl, getDoc, previewDoc, reviewSection, TEMPLATE } from '../api/docs.js'
 import { useLoad } from '../api/client.js'
 import { go, paths } from '../router.js'
@@ -22,7 +23,8 @@ function download(projectId, docId, fmt) {
 export function Review({ id, dialog }) {
   const { project } = useWorkspace()
   const res = useDoc(id)
-  const [open, setOpen] = useState(dialog === 'result' ? 'result' : null)
+  const [open, setOpen] = useState(['result', 'task', 'batch'].includes(dialog) ? dialog : null)
+  const [chip, setChip] = useState('필수 항목 누락')
   const [busy, setBusy] = useState(false)
   const [toast, setToast] = useState('')
   const doc = res.data
@@ -56,7 +58,7 @@ export function Review({ id, dialog }) {
                   <div className="btn-row btn-row--tight">
                     <Button href={paths.docEdit(doc.id, doc.sections[0].section_id)}>작성 화면으로</Button>
                     <Button onClick={() => setOpen('result')}>검토 결과 보기</Button>
-                    <Button tone="ink" disabled={!st.done} onClick={() => go(paths.done(doc.id))}>{st.done ? '작성 완료' : '모든 필수 항목을 확인해주세요'}</Button>
+                    <Button tone="ink" disabled={!st.done} onClick={() => setOpen('batch')}>{st.done ? '검토 완료 후 할 일 정리' : '모든 필수 항목을 확인해주세요'}</Button>
                   </div>
                 ),
               }}>
@@ -64,6 +66,11 @@ export function Review({ id, dialog }) {
                 <InfoCard title={`직접 확인 ${reviewed}/${total}`} body={`필수 ${p.required_reviewed}/${p.required_total} · 선택 ${p.optional_reviewed}/${p.optional_total}`} />
                 <InfoCard title={`작성 전 필수 항목 ${unwritten.length}개`} body={unwritten.length ? '먼저 작성하고 저장해주세요.' : '모두 작성했어요.'} />
                 <InfoCard title={`저장 전 임시 입력 ${drafts.length}개`} body={drafts.length ? '항목 저장 후 확인할 수 있어요.' : '저장하지 않은 입력 없음'} />
+              </div>
+              <div className="choice-row choice-row--tight">
+                {[['필수 항목 누락', unwritten.length], ['원본 정보 차이', 0], ['일정·금액 불일치', 0], ['미확정 정보', drafts.length]].map(([l, n]) => (
+                  <Choice key={l} selected={chip === l} onClick={() => setChip(l)}>{l} {n}</Choice>
+                ))}
               </div>
               <div>
                 {doc.sections.map((s) => {
@@ -86,11 +93,14 @@ export function Review({ id, dialog }) {
                 })}
               </div>
               <p className="t-ui">글을 다시 저장하면 그 항목은 다시 확인해야 해요.</p>
+              <div className="btn-row"><Button onClick={() => setOpen('task')}>연결된 할 일 보기</Button></div>
             </Page>
           )
         })()}
       </LoadState>
       {open === 'result' && doc && <ReviewResult doc={doc} onClose={() => setOpen(null)} />}
+      {open === 'task' && doc && <LinkedTask doc={doc} onClose={() => setOpen(null)} />}
+      {open === 'batch' && doc && <BatchTasks doc={doc} onClose={() => setOpen(null)} />}
       {toast && <Toast message={toast} onDone={() => setToast('')} />}
     </Shell>
   )
@@ -104,6 +114,80 @@ export function ReviewResult({ doc, onClose }) {
     <Dialog title="검토 결과" onClose={onClose} actions={<Button size={44} tone="ink" onClick={onClose}>확인</Button>}>
       <p className="t-control">{doc.title} · {st.review} 항목 확인 완료</p>
       <p className="t-control">{st.done ? '필수 항목을 모두 작성하고 확인했어요. 남은 실행할 일은 일정에서 관리해요.' : `확인이 필요한 필수 항목: ${left.map((s) => s.title).join(' · ')}`}</p>
+    </Dialog>
+  )
+}
+
+// HF-DOC-21 연결된 할 일 — 이 문서에서 등록한 일정(반복은 겉값)
+function LinkedTask({ doc, onClose }) {
+  const { project } = useWorkspace()
+  const res = useLoad(() => listTasks(project.id).then((l) => l.filter((t) => t.source?.doc_id === doc.id)), [project.id, doc.id])
+  const [repeat, setRepeat] = useState('없음')
+  const first = res.data?.[0]
+  return (
+    <Dialog title="연결된 할 일" onClose={onClose}
+      actions={<><Button size={44} onClick={onClose}>문서로 돌아가기</Button><Button size={44} tone="ink" href={paths.schedule}>일정에서 보기</Button></>}>
+      <LoadState res={res}>
+        {first ? (
+          <>
+            <p className="t-ui">출처 · {doc.title}{first.source?.section_title ? ` / ${first.source.section_title}` : ''}</p>
+            <Field id="lt-task" label="할 일" value={first.title} readOnly />
+            <Field id="lt-date" label="날짜" value={first.date.replaceAll('-', '.')} readOnly />
+            <div className="row">
+              <p className="t-control" style={{ width: 120 }}>반복</p>
+              {['없음', '매주', '매월'].map((r) => <Choice key={r} selected={repeat === r} onClick={() => setRepeat(r)}>{r}</Choice>)}
+            </div>
+            {res.data.length > 1 && <p className="t-ui">이 문서에 연결된 할 일 {res.data.length}개 중 첫 번째예요.</p>}
+          </>
+        ) : <p className="t-control">이 문서에 연결된 할 일이 없어요.</p>}
+      </LoadState>
+    </Dialog>
+  )
+}
+
+// HF-DOC-26 남은 할 일 · 일괄 확인 — 고른 할 일을 이 문서에 연결해 일정에 등록한다.
+function BatchTasks({ doc, onClose }) {
+  const { project } = useWorkspace()
+  const [rows, setRows] = useState([
+    { on: true, text: `${doc.title} 공개 준비`, date: '' },
+    { on: true, text: '최종 내용 확인', date: '' },
+  ])
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const set = (i, patch) => setRows(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)))
+  const picked = rows.filter((r) => r.on && r.text.trim())
+  const finish = async (register) => {
+    setBusy(true)
+    try {
+      if (register) {
+        for (const r of picked) {
+          await createTask(project.id, { title: r.text.trim(), date: r.date || today(), source_doc_id: doc.id })
+        }
+      }
+      go(paths.done(doc.id))
+    } catch (err) { setBusy(false); setError(err.message) }
+  }
+  return (
+    <Dialog title="남은 실행할 일을 정리하세요." size="batch" onClose={onClose}>
+      <p className="t-ui c-body">추가할 일을 골라 주세요. 날짜를 비우면 오늘로 등록해요.</p>
+      <p className="t-control">{doc.title}</p>
+      {rows.map((r, i) => (
+        <div key={i} className="card">
+          <div><Choice selected={r.on} onClick={() => set(i, { on: !r.on })}>추가할 일</Choice></div>
+          <div className="field-row">
+            <Field id={`bt-${i}`} label="할 일 내용" value={r.text} onChange={(e) => set(i, { text: e.target.value })} />
+            <Field id={`bd-${i}`} type="date" label="날짜 · 선택" value={r.date} onChange={(e) => set(i, { date: e.target.value })} />
+          </div>
+        </div>
+      ))}
+      {error && <p className="t-ui auth-field__error">{error}</p>}
+      <div className="dialog__actions dialog__actions--split">
+        <p className="t-ui">{picked.length}개 선택됨 · 확인 후 등록</p>
+        <span className="btn-row btn-row--tight">
+          <Button size={44} disabled={busy} onClick={() => finish(false)}>추가 없이 완료</Button>
+          <Button size={44} tone="ink" disabled={!picked.length || busy} onClick={() => finish(true)}>선택한 할 일 등록·완료</Button>
+        </span>
+      </div>
     </Dialog>
   )
 }

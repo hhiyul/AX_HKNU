@@ -29,6 +29,12 @@ class ProfileUpdate(RequestModel):
     theme: Theme | None = None
 
 
+class EmailChange(RequestModel):
+    # 지금 비밀번호를 확인한 뒤 바꾼다. 이메일 인증은 아직 없다.
+    email: NormalizedEmail
+    password: str = Field(max_length=128)
+
+
 class UserOut(BaseModel):
     id: str
     email: str

@@ -1,5 +1,13 @@
 import { useState } from 'react'
 import chevronUp from '../assets/chevron-up.svg'
+import iconHouse from '../assets/icon-house.svg'
+import iconChat from '../assets/icon-message-circle.svg'
+import iconCalendar from '../assets/icon-calendar-days.svg'
+import iconPackage from '../assets/icon-package.svg'
+import iconFile from '../assets/icon-file-text.svg'
+import iconWallet from '../assets/icon-wallet.svg'
+import iconBell from '../assets/icon-bell.svg'
+import iconSettings from '../assets/icon-settings.svg'
 import { listConversations } from '../api/chat.js'
 import { SAMPLE_MODE, useLoad } from '../api/client.js'
 import { updateTheme } from '../api/auth.js'
@@ -29,21 +37,16 @@ function BrandRail() {
   )
 }
 
-function NavItem({ to, active, children }) {
-  return (
-    <a className="nav-item" href={`#${to}`} aria-current={active ? 'page' : undefined}>{children}</a>
-  )
+// Lucide 아이콘을 글자색으로 칠한다(선택·다크 모드에서 색이 따라감)
+function NavIcon({ src }) {
+  return <span className="nav-icon" aria-hidden="true" style={{ WebkitMaskImage: `url("${src}")`, maskImage: `url("${src}")` }} />
 }
 
-function SidebarHead() {
-  const { brand, project } = useWorkspace()
+function NavItem({ to, active, icon, children }) {
   return (
-    <>
-      <a className="t-row-title" href={`#${paths.brand}`}>{brand?.name}</a>
-      <a className="t-control" href={`#${paths.home}`}>{project?.name}</a>
-      <p className="t-ui c-body">프로젝트</p>
-      <div className="sidebar__divider" />
-    </>
+    <a className="nav-item" href={`#${to}`} aria-current={active ? 'page' : undefined}>
+      <NavIcon src={icon} />{children}
+    </a>
   )
 }
 
@@ -109,8 +112,8 @@ function SidebarFoot({ section }) {
     <div className="sidebar__footer">
       <div className="sidebar__divider" />
       <a className="sidebar__footer-link" href={`#${paths.notifications}`}
-        aria-current={section === 'notifications' ? 'page' : undefined}>알림함</a>
-      <button type="button" className="sidebar__footer-link" aria-haspopup="dialog" onClick={() => setOpen(true)}>설정</button>
+        aria-current={section === 'notifications' ? 'page' : undefined}><NavIcon src={iconBell} />알림함</a>
+      <button type="button" className="sidebar__footer-link" aria-haspopup="dialog" onClick={() => setOpen(true)}><NavIcon src={iconSettings} />설정</button>
       {open && <SettingsDialog onClose={() => setOpen(false)} />}
     </div>
   )
@@ -145,13 +148,14 @@ function ChatHistory({ activeId }) {
   )
 }
 
+// HF 최신: 홈 · AI 채팅 · 일정 · 제품 · 문서 · 정산 순서, Lucide 아이콘
 const NAV = [
-  ['home', paths.home, '프로젝트 홈'],
-  ['products', paths.products, '제품 관리'],
-  ['chat', paths.chat, 'AI 채팅'],
-  ['docs', paths.docs, '문서'],
-  ['schedule', paths.schedule, '일정'],
-  ['finance', paths.finance, '정산'],
+  ['home', paths.home, '프로젝트 홈', iconHouse],
+  ['chat', paths.chat, 'AI 채팅', iconChat],
+  ['schedule', paths.schedule, '프로젝트 일정', iconCalendar],
+  ['products', paths.products, '제품 관리', iconPackage],
+  ['docs', paths.docs, '문서 관리', iconFile],
+  ['finance', paths.finance, '정산', iconWallet],
 ]
 
 // HF / Workspace / Navigation / home·products·chat·docs·schedule·finance
@@ -159,11 +163,10 @@ const NAV = [
 function Sidebar({ section, activeConversation }) {
   return (
     <aside className="sidebar" aria-label="프로젝트 메뉴">
-      <SidebarHead />
       <nav className="sidebar__nav">
-        {NAV.map(([key, to, label]) => (
+        {NAV.map(([key, to, label, icon]) => (
           <div key={key} style={{ display: 'contents' }}>
-            <NavItem to={to} active={section === key}>{label}</NavItem>
+            <NavItem to={to} active={section === key} icon={icon}>{label}</NavItem>
             {key === 'chat' && section === 'chat' && (
               <>
                 <a className="nav-new-chat" href={`#${paths.chatNew}`}>＋ 새 채팅</a>

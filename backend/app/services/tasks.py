@@ -4,6 +4,9 @@
 - AI 할 일 후보(proposal)는 확인 전에는 일정이 아니다. 같은 후보로 다시 등록하면 기존 일정을 돌려준다.
 - 업무 완료(done)는 문서 검토 완료와 서로 바꾸지 않는다.
 """
+import calendar
+import datetime as dt
+
 from bson import ObjectId
 from pymongo import ReturnDocument
 from pymongo.asynchronous.database import AsyncDatabase
@@ -70,6 +73,35 @@ async def _proposal_source(db, project_id: ObjectId, body) -> tuple[ObjectId, st
     return ident, doc_id, section_id
 
 
+# 반복 일정: 마지막 날을 비우면 만드는 회차 수, 한 번에 만들 수 있는 최대 회차
+DEFAULT_OCCURRENCES = {"weekly": 12, "monthly": 6}
+MAX_OCCURRENCES = 52
+
+
+def _add_months(day: dt.date, months: int) -> dt.date:
+    """매월 같은 날. 그 달에 없는 날(31일 등)은 그 달 마지막 날로 맞춘다."""
+    total = day.month - 1 + months
+    year, month = day.year + total // 12, total % 12 + 1
+    return dt.date(year, month, min(day.day, calendar.monthrange(year, month)[1]))
+
+
+def occurrences(start: dt.date, repeat: str, until: dt.date | None) -> list[dt.date]:
+    if repeat == "none":
+        return [start]
+    if until is not None and until < start:
+        raise AppError(422, "INVALID_REPEAT", "반복 마지막 날은 시작 날짜 이후여야 합니다.")
+    step = (lambda i: start + dt.timedelta(weeks=i)) if repeat == "weekly" else (lambda i: _add_months(start, i))
+    if until is None:
+        return [step(i) for i in range(DEFAULT_OCCURRENCES[repeat])]
+    days = []
+    for i in range(MAX_OCCURRENCES + 1):
+        day = step(i)
+        if day > until:
+            return days
+        days.append(day)
+    raise AppError(422, "TOO_MANY_OCCURRENCES", f"반복 일정은 한 번에 {MAX_OCCURRENCES}회까지 만들 수 있습니다.")
+
+
 async def create_task(db: AsyncDatabase, user_id: ObjectId, project_id: ObjectId, body) -> tuple[dict, bool]:
     """(일정, 새로 만들었는지). 같은 제안으로 다시 등록하면 기존 일정을 그대로 돌려준다."""
     proposal_id, source_doc, source_section = None, body.source_doc_id, body.source_section_id
@@ -89,14 +121,23 @@ async def create_task(db: AsyncDatabase, user_id: ObjectId, project_id: ObjectId
         existing = await db.tasks.find_one({"user_id": user_id, "source_proposal_id": proposal_id})
         if existing:
             return await task_view(db, existing, existing=True), False
+    if body.repeat != "none" and proposal_id:
+        raise AppError(422, "INVALID_REPEAT", "AI 할 일 후보는 한 번만 등록할 수 있습니다.")
+    dates = occurrences(body.date, body.repeat, body.repeat_until)
     now = utcnow()
     task = {
         "user_id": user_id, "project_id": project_id, "title": body.title, "date": body.date.isoformat(),
+        "repeat": body.repeat, "series_id": ObjectId() if body.repeat != "none" else None,
         "note": body.note, "done": False, "source_doc_id": doc_id, "source_section_id": source_section,
         "source_proposal_id": proposal_id, "deleted_at": None, "revision": 1, "created_at": now, "updated_at": now,
         "purpose_ids": purposes, "source_conversation_id": (origin or {}).get("conversation_id"),
         "source_message_id": (origin or {}).get("_id"),
     }
+    if len(dates) > 1:
+        # 회차마다 일정 하나. 첫 회차를 돌려준다.
+        rows = [{**task, "date": day.isoformat()} for day in dates]
+        ids = (await db.tasks.insert_many(rows)).inserted_ids
+        return await task_view(db, {**rows[0], "_id": ids[0]}), True
     try:
         task["_id"] = (await db.tasks.insert_one(task)).inserted_id
     except DuplicateKeyError:

@@ -134,5 +134,27 @@ async def delete_asset(db: AsyncDatabase, user_id: ObjectId, asset_id: str) -> N
     asset = await get_owned_asset(db, user_id, asset_id)
     await db.brands.update_many({"logo_asset_id": asset["_id"]}, {"$set": {"logo_asset_id": None}})
     await db.projects.update_many({"file_refs": asset["_id"]}, {"$pull": {"file_refs": asset["_id"]}})
+    # 증빙·SNS 게시 이미지·문서 이미지에서도 연결을 푼다.
+    await db.ledger_entries.update_many({"evidence_ids": asset["_id"]}, {"$pull": {"evidence_ids": asset["_id"]}})
+    await db.sns_posts.update_many({"images.asset_id": asset["_id"]}, {"$pull": {"images": {"asset_id": asset["_id"]}}})
+    await db.structured_docs.update_many({"images.asset_id": asset["_id"]}, {"$pull": {"images": {"asset_id": asset["_id"]}}})
     await db.assets.delete_one({"_id": asset["_id"]})
     await delete_file(asset["_id"])
+
+
+async def asset_links(db: AsyncDatabase, user_id: ObjectId, asset_id: str) -> dict:
+    """이 파일을 쓰는 곳: 문서(항목 자료·문서 이미지), SNS 글 게시 이미지, 정산 증빙. 휴지통 자료는 뺀다."""
+    asset = await get_owned_asset(db, user_id, asset_id)
+    ident = asset["_id"]
+    doc_ids = {row["doc_id"] async for row in db.doc_sections.find({"user_id": user_id, "material_ids": ident}, {"doc_id": 1})}
+    docs = await db.structured_docs.find(
+        {"user_id": user_id, "deleted_at": None, "$or": [{"_id": {"$in": list(doc_ids)}}, {"images.asset_id": ident}]},
+        {"title": 1, "project_id": 1, "template_id": 1},
+    ).sort("updated_at", -1).to_list()
+    posts = await db.sns_posts.find(
+        {"user_id": user_id, "deleted_at": None, "images.asset_id": ident}, {"title": 1, "project_id": 1}
+    ).sort("updated_at", -1).to_list()
+    entries = await db.ledger_entries.find(
+        {"user_id": user_id, "deleted_at": None, "evidence_ids": ident}, {"title": 1, "project_id": 1, "date": 1, "type": 1}
+    ).sort("date", -1).to_list()
+    return {"docs": docs, "sns_posts": posts, "ledger_entries": entries}
