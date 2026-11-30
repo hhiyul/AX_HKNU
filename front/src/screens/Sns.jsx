@@ -8,6 +8,7 @@ import { Button, Choice, Dialog, Field, FormLayout, LoadState, Page, Photo, Sect
 import { listProducts, photoUrl } from '../api/products.js'
 import { LENGTHS, PURPOSES, TONES, createPost, getPost, linkPostTask, regeneratePost, savePost } from '../api/sns.js'
 import { today } from '../api/tasks.js'
+import { listConversations } from '../api/chat.js'
 import { useLoad } from '../api/client.js'
 import { go, paths } from '../router.js'
 import { useWorkspace } from '../workspace.jsx'
@@ -25,10 +26,22 @@ function Pick({ title, options, value, onChange, help }) {
   )
 }
 
+// 제품 요약: 소재 / 색 / 크기 (예: 칠보 장식 · 은 체인 / 레드 · 블루 / S · M)
+const uniq = (xs) => [...new Set(xs.filter(Boolean))]
+const productSummary = (p) => [
+  p.material,
+  uniq((p.options || []).map((o) => o.color)).join(' · '),
+  uniq((p.options || []).map((o) => o.size)).join(' · '),
+].filter(Boolean).join(' / ') || (p.options || []).map((o) => o.name).join(' · ')
+
+const two = (i) => String(i + 1).padStart(2, '0')
+const Req = () => <span className="req-badge">필수</span>
+
 // HF-AI-16 SNS 글 작성 조건
 export function SnsSetup({ conversation }) {
   const { project } = useWorkspace()
   const res = useLoad(() => listProducts(project.id), [project.id])
+  const convRes = useLoad(() => (conversation ? listConversations(project.id) : Promise.resolve([])), [project.id, conversation])
   const ready = (res.data || []).filter((p) => p.status === 'registered')
   const [picked, setPicked] = useState(null)
   const chosen = picked ?? ready.slice(0, 1).map((p) => p.id)
@@ -39,6 +52,7 @@ export function SnsSetup({ conversation }) {
   const [busy, setBusy] = useState(false)
   const [toast, setToast] = useState('')
   const back = conversation ? paths.conversation(conversation) : paths.chat
+  const conv = (convRes.data || []).find((c) => c.id === conversation)
   const toggle = (id) => setPicked(chosen.includes(id) ? chosen.filter((x) => x !== id) : [...chosen, id])
 
   const create = async () => {
@@ -52,40 +66,48 @@ export function SnsSetup({ conversation }) {
   }
 
   return (
-    <Shell section="chat">
-      <Page title="SNS 글 작성 조건" subtitle="참고할 제품과 글의 목적·말투·길이를 정하세요."
+    <Shell section="docs">
+      <Page title="SNS 글 작성 조건" subtitle="AI 채팅에서 선택한 제품을 참고해 글의 목적·말투·길이를 정하세요."
         actions={<Button href={back}>대화로 돌아가기</Button>}
         footer={{
           note: busy ? 'AI가 초안을 만들고 있어요…' : '참고 제품·목적·말투·길이를 확인한 뒤 초안을 만들어요.',
           children: <Button tone="ink" disabled={busy} aria-busy={busy} onClick={create}>{busy ? '초안 만드는 중…' : '초안 만들기'}</Button>,
         }}>
         <FormLayout aside={
-          <div className="card">
-            <p className="t-row-title" style={{ fontSize: 16 }}>참고 제품 {chosen.length}개</p>
-            <LoadState res={res}>
-              {ready.length ? ready.map((p) => (
-                <label key={p.id} className="pick-card">
-                  <span className="t-row-title" style={{ fontSize: 16 }}>{p.name}</span>
-                  <span className="t-ui">{(p.options || []).map((o) => o.name).join(' · ')}</span>
-                  <span className="pick-card__check">
-                    <input type="checkbox" checked={chosen.includes(p.id)} onChange={() => toggle(p.id)} />
-                    <span className="c-blue">{chosen.includes(p.id) ? '선택됨' : '선택'}</span>
-                  </span>
-                </label>
-              )) : (
-                <>
-                  <p className="t-control">등록 완료한 제품이 없어요. 제품 없이 브랜드 정보로 쓸 수 있어요.</p>
-                  <div className="btn-row"><Button href={paths.productNew}>제품 등록</Button></div>
-                </>
-              )}
-            </LoadState>
-            {conversation && <p className="t-ui">저장한 글에서 원본 대화로 돌아갈 수 있어요.</p>}
-          </div>
+          <>
+            <div className="card">
+              <p className="t-row-title" style={{ fontSize: 16 }}>참고 제품 {chosen.length}개</p>
+              <LoadState res={res}>
+                {ready.length ? ready.map((p) => (
+                  <div key={p.id} className="stack-16">
+                    {ready.length > 1 && <p className="t-control">{p.name}</p>}
+                    <Photo src={p.photo_ids?.[0] ? photoUrl(p.photo_ids[0]) : null} label="사진 없음" meta="제품에 등록된 사진" width={240} />
+                    <p className="t-control">{productSummary(p)}</p>
+                    <div className="btn-row">
+                      <Button href={paths.product(p.id)}>제품 정보 보기</Button>
+                      {ready.length > 1 && <Choice selected={chosen.includes(p.id)} onClick={() => toggle(p.id)}>참고 제품</Choice>}
+                    </div>
+                  </div>
+                )) : (
+                  <>
+                    <p className="t-control">등록 완료한 제품이 없어요. 제품 없이 브랜드 정보로 쓸 수 있어요.</p>
+                    <div className="btn-row"><Button href={paths.productNew}>제품 등록</Button></div>
+                  </>
+                )}
+              </LoadState>
+            </div>
+            {conversation && (
+              <div className="card">
+                <p className="t-row-title" style={{ fontSize: 16 }}>원본 대화 연결</p>
+                <p className="t-control">{conv?.title || '원본 대화'}<br />글을 저장해도 원본 제품과 대화로 돌아갈 수 있어요.</p>
+              </div>
+            )}
+          </>
         }>
           <Pick title="글의 목적" options={PURPOSES} value={purpose} onChange={setPurpose} />
-          <Pick title="말투" options={TONES} value={tone} onChange={setTone} help="브랜드에 기록한 말투·표현 예시·피할 표현을 참고해요." />
+          <Pick title="말투" options={TONES} value={tone} onChange={setTone} help="브랜드에 기록한 표현과 피할 표현을 참고해요." />
           <Pick title="길이" options={LENGTHS} value={length} onChange={setLength} />
-          <Field id="sns-extra" multiline label="추가 요청 · 선택" placeholder="예: 제품의 색과 소재를 소개하고, 일상의 착용 장면을 담아주세요."
+          <Field id="sns-extra" multiline label="추가 요청 · 선택" placeholder="제품의 색과 소재를 소개하고, 일상의 착용 장면을 담아주세요."
             value={request} maxLength={2000} onChange={(e) => setRequest(e.target.value)} />
         </FormLayout>
       </Page>
