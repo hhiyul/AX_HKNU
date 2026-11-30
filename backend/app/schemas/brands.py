@@ -17,6 +17,14 @@ class BrandCreate(RequestModel):
     target_customer: LongText = None
     keywords: TextList = []
     colors: TextList = []
+    # 선택 정보: 차별점·제작 가치, 말투, 표현 예시, 피할 표현, 운영 정보(SNS·웹사이트·문의 연락처)
+    value: LongText = None
+    tones: TextList = []
+    expression_example: LongText = None
+    avoid_expressions: LongText = None
+    sns_url: ShortText = None
+    website: ShortText = None
+    contact: ShortText = None
 
 
 class BrandUpdate(RequestModel):
@@ -27,6 +35,14 @@ class BrandUpdate(RequestModel):
     target_customer: LongText = None
     keywords: TextList = None
     colors: TextList = None
+    # 선택 정보: 차별점·제작 가치, 말투, 표현 예시, 피할 표현, 운영 정보(SNS·웹사이트·문의 연락처)
+    value: LongText = None
+    tones: TextList = None
+    expression_example: LongText = None
+    avoid_expressions: LongText = None
+    sns_url: ShortText = None
+    website: ShortText = None
+    contact: ShortText = None
     logo_asset_id: str | None = None
     status: DraftStatus = None
 
@@ -40,6 +56,13 @@ class BrandOut(BaseModel):
     target_customer: str | None = None
     keywords: list[str]
     colors: list[str]
+    value: str | None = None
+    tones: list[str] = []
+    expression_example: str | None = None
+    avoid_expressions: str | None = None
+    sns_url: str | None = None
+    website: str | None = None
+    contact: str | None = None
     logo_asset_id: str | None = None
     status: DraftStatus
     created_at: datetime

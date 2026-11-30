@@ -47,7 +47,6 @@ class ProjectCreate(RequestModel):
         return unique_purposes(purposes)
 
 
-
 class ProjectUpdate(RequestModel):
     # 보낸 필드만 저장한다. brand_id, description, note는 null을 보내면 비운다. 나머지는 null을 받지 않는다.
     revision: Revision

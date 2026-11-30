@@ -8,6 +8,8 @@ from app.schemas.common import RequestModel, Revision
 
 TaskTitle = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
 TaskNote = Annotated[str, StringConstraints(max_length=1000)]
+# 반복: 회차마다 일정 하나를 만들고 같은 series_id로 묶는다. 회차별로 완료를 따로 관리한다.
+Repeat = Literal["none", "weekly", "monthly"]
 
 
 class TaskCreate(RequestModel):
@@ -20,6 +22,9 @@ class TaskCreate(RequestModel):
     source_section_id: str | None = None
     source_proposal_id: str | None = None
     purpose_ids: list[Literal["funding", "business_plan"]] = Field(default_factory=list, max_length=2)
+    repeat: Repeat = "none"
+    # 반복 마지막 날(포함). 비우면 매주 12회, 매월 6회
+    repeat_until: dt.date | None = None
 
 
 class TaskBatch(RequestModel):
@@ -55,7 +60,11 @@ class TaskOut(BaseModel):
     source_proposal_id: str | None = None
     source_conversation_id: str | None = None
     source_message_id: str | None = None
+    # SNS 글에서 연결한 게시할 일
+    source_sns_id: str | None = None
     purpose_ids: list[str] = []
+    repeat: Repeat = "none"
+    series_id: str | None = None
     status: Literal["active", "trash"]
     # 같은 AI 후보로 이미 등록돼 있던 일정을 돌려줬으면 true
     existing: bool = False

@@ -2,15 +2,17 @@
 // 항목마다: 임시 입력(입력칸을 벗어나면 저장) → 항목 저장 → 직접 검토 완료.
 // 오른쪽 AI 도움: 초안·다듬기·확인 후보를 받아 비교한 뒤 임시 입력으로 반영한다(HF-DOC-13/15).
 import { useEffect, useRef, useState } from 'react'
+import ImageEditDialog, { aspectOf, editStyle } from '../components/ImageEditDialog.jsx'
 import Shell from '../components/Shell.jsx'
 import { Button, Choice, Dialog, LoadState, Toast } from '../components/ui.jsx'
 import {
-  applyCandidate, assistSection, discardDraft, getDoc, proposeTasks, reviewSection, saveDraft, saveSection, sectionMessages, TEMPLATE,
+  applyCandidate, assistSection, discardDraft, getDoc, proposeTasks, reviewSection, saveDocImages, saveDraft, saveSection, sectionMessages, TEMPLATE,
 } from '../api/docs.js'
 import { createTask, today } from '../api/tasks.js'
 import { AssistContextDialog, InspectionDialog } from '../components/DocHelpers.jsx'
 import { Proposals } from './Conversation.jsx'
 import { useLoad } from '../api/client.js'
+import { listProducts, photoUrl, won } from '../api/products.js'
 import { useRun } from '../api/chat.js'
 import { paths } from '../router.js'
 import { useWorkspace } from '../workspace.jsx'
@@ -41,6 +43,36 @@ function CompareDialog({ section, before, after, outdated, onClose, onApply }) {
   )
 }
 
+// HF-DOC-16 제품 원본 정보 변경 확인 — 문서를 만들 때의 제품 정보와 지금 제품 정보를 비교한다.
+function SourceChangeDialog({ doc, onClose }) {
+  const { project } = useWorkspace()
+  const res = useLoad(() => listProducts(project.id), [project.id])
+  const snaps = doc.product_snapshots || []
+  const rows = snaps.map((snap) => {
+    const now = (res.data || []).find((p) => p.id === (snap.id || snap._id))
+    return { name: snap.name, before: snap.sale_price, after: now?.sale_price }
+  })
+  const changed = rows.filter((r) => r.after != null && r.after !== r.before)
+  return (
+    <Dialog title={changed.length ? '제품 정보가 변경됐어요.' : '참고한 제품 정보'} size="task" onClose={onClose}
+      actions={<><Button size={44} onClick={onClose}>현재 문서 유지</Button><Button size={44} tone="ink" href={paths.products}>제품 정보 확인</Button></>}>
+      <LoadState res={res}>
+        {rows.length === 0 && <p className="t-control">이 문서에 연결한 제품이 없어요.</p>}
+        {rows.map((r) => (
+          <div key={r.name} className="stack-8">
+            <p className="t-control">{r.name} · 기본 판매가</p>
+            <div className="compare">
+              <div className="compare__card"><p className="t-ui">문서에 남아 있는 금액</p><p className="t-heading">{r.before != null ? won(r.before) : '—'}</p></div>
+              <div className="compare__card compare__card--ai"><p className="t-ui">현재 제품 정보</p><p className="t-heading">{r.after != null ? won(r.after) : '—'}</p></div>
+            </div>
+          </div>
+        ))}
+      </LoadState>
+      <p className="t-control">문서 내용은 유지돼요. 변경된 값을 확인하고 직접 반영해주세요.</p>
+    </Dialog>
+  )
+}
+
 function SectionCard({ s, value, onChange, onBlur, onSave, onReview, onAi, onDiscard, busy, refEl }) {
   const dirty = value !== s.text
   return (
@@ -66,7 +98,57 @@ function SectionCard({ s, value, onChange, onBlur, onSave, onReview, onAi, onDis
   )
 }
 
-function Editor({ doc: initial, section }) {
+// HF 12 문서 이미지: 선택한 제품 사진 중 문서에 쓸 이미지를 고르고 편집값을 저장한다(원본 파일은 그대로).
+function DocImagesDialog({ doc, onClose, onSaved }) {
+  const { project } = useWorkspace()
+  const used = doc.images || []
+  const photos = (doc.product_snapshots || []).flatMap((p) => p.photo_ids || [])
+  const candidates = [...new Set([...used.map((i) => i.asset_id), ...photos])]
+  const [editing, setEditing] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const edits = Object.fromEntries(used.map((i) => [i.asset_id, i.edit]))
+  const save = async (images) => {
+    setBusy(true)
+    setError('')
+    try {
+      onSaved(await saveDocImages(project.id, doc.id, images, doc.revision))
+      setEditing(null)
+    } catch (err) { setError(conflictMsg(err)) } finally { setBusy(false) }
+  }
+  const toggle = (id) => save(edits[id] ? used.filter((i) => i.asset_id !== id) : [...used, { asset_id: id, edit: {} }])
+  const apply = (edit) => save(edits[editing]
+    ? used.map((i) => (i.asset_id === editing ? { ...i, edit } : i))
+    : [...used, { asset_id: editing, edit }])
+
+  if (editing) {
+    return <ImageEditDialog src={photoUrl(editing)} initial={edits[editing] || {}} busy={busy} onClose={() => setEditing(null)} onApply={apply} />
+  }
+  return (
+    <Dialog title="문서 이미지" size="sns" onClose={busy ? undefined : onClose} actions={<Button size={44} tone="ink" onClick={onClose}>닫기</Button>}>
+      <p className="t-control">문서에 고른 제품의 사진이에요. 문서에 쓸 이미지를 고르고 편집하세요. 원본 사진은 그대로 남아요.</p>
+      {candidates.length ? (
+        <div className="cols-2">
+          {candidates.map((id) => (
+            <div key={id} className="stack-16">
+              <div className="image-edit__stage" style={{ aspectRatio: aspectOf(edits[id]?.ratio), width: 240 }}>
+                <img src={photoUrl(id)} alt="문서 이미지" style={editStyle(edits[id])} />
+              </div>
+              <div className="btn-row btn-row--tight">
+                <Choice selected={!!edits[id]} onClick={() => !busy && toggle(id)}>문서에 사용</Choice>
+                <Button disabled={busy} onClick={() => setEditing(id)}>편집</Button>
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : <p className="t-control">이 문서에 고른 제품의 사진이 없어요. 제품을 골라 만든 문서에서 사진을 쓸 수 있어요.</p>}
+      {error && <p className="t-ui c-warning" role="alert">{error}</p>}
+    </Dialog>
+  )
+}
+
+function Editor({ doc: initial, section, dialog: initialPanel }) {
+  const [panel, setPanel] = useState(initialPanel || null)
   const { project } = useWorkspace()
   const [doc, setDoc] = useState(initial)
   const sections = doc.sections
@@ -187,6 +269,7 @@ function Editor({ doc: initial, section }) {
             </div>
             <Button onClick={() => setDialog('inspect')}>문서 점검</Button>
             <Button href={paths.docManage(doc.id)}>문서 관리</Button>
+            <Button onClick={() => setPanel('source')}>참고 제품</Button>
             <Button tone="ink" href={paths.review(doc.id)}>검토하기</Button>
           </div>
           <div className="row t-ui">
@@ -219,6 +302,7 @@ function Editor({ doc: initial, section }) {
           <div className="row">
             <p className="t-row-title" style={{ flex: 1 }}>AI 도움</p>
             <Button onClick={() => setDialog('context')}>참고할 자료 고르기</Button>
+            <Button onClick={() => setPanel('image')}>이미지 편집</Button>
           </div>
           <p className="t-ui c-body">{cur.section_id} · {cur.title} · 프로젝트 정보와 고른 자료를 참고해요</p>
         </div>
@@ -258,6 +342,11 @@ function Editor({ doc: initial, section }) {
             value={ask} maxLength={2000} onChange={(e) => setAsk(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && askAi(values[active] ? 'refine' : 'draft')} />
         </div>
       </aside>
+      {panel === 'source' && <SourceChangeDialog doc={doc} onClose={() => setPanel(null)} />}
+      {panel && panel.startsWith('image') && (
+        <DocImagesDialog doc={doc} onClose={() => setPanel(null)}
+          onSaved={(saved) => { setDoc((d) => ({ ...d, images: saved.images, revision: saved.revision })); setToast('편집본을 적용했어요.') }} />
+      )}
       {compare && (
         <CompareDialog section={cur} before={values[active]} after={compare.msg.candidate.text} outdated={compare.outdated}
           onClose={() => setCompare(null)} onApply={() => apply(compare.msg, !!compare.outdated)} />
@@ -271,12 +360,12 @@ function Editor({ doc: initial, section }) {
   )
 }
 
-export default function DocEditor({ id, section }) {
+export default function DocEditor({ id, section, dialog }) {
   const { project } = useWorkspace()
   const res = useLoad(() => getDoc(project.id, id), [project.id, id])
   return (
     <Shell section="docs">
-      <LoadState res={res}>{res.data && <Editor key={res.data.id} doc={res.data} section={section} />}</LoadState>
+      <LoadState res={res}>{res.data && <Editor key={res.data.id} doc={res.data} section={section} dialog={dialog} />}</LoadState>
     </Shell>
   )
 }

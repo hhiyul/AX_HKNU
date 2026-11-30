@@ -11,6 +11,8 @@ export function uploadFile(file, { projectId, brandId, assetType = 'document' })
   return post('/assets', form)
 }
 export const fileUrl = (assetId) => `${BASE}/assets/${assetId}/file`
+// 이 파일을 쓰는 문서·SNS 글·정산 내역
+export const fileLinks = (assetId) => get(`/assets/${assetId}/links`)
 // 지우면 파일을 참고하던 AI 설정(file_refs)에서도 빠진다.
 export const deleteFile = (assetId) => del(`/assets/${assetId}`)
 

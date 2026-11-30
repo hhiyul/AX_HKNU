@@ -75,7 +75,8 @@ async def get_projection(db: AsyncDatabase, project: dict, wanted: list[str]) ->
             # 브랜드에는 revision이 없어 수정 시각으로 대신한다.
             "revision": brand["updated_at"].isoformat() if brand else None,
             "brand": {
-                key: brand.get(key) for key in ("name", "description", "target_customer", "keywords", "colors")
+                key: brand.get(key) for key in ("name", "description", "target_customer", "keywords", "colors", "value", "tones",
+                                                "expression_example", "avoid_expressions")
             }
             if brand
             else None,
