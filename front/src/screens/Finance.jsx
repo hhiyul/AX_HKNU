@@ -261,7 +261,7 @@ export default function Finance({ dialog, filter: initialFilter }) {
 
   return (
     <Shell section="finance">
-      <Page title="정산" subtitle={`${project.name} · 실제 입출금을 한눈에 확인하세요.`}
+      <Page title="정산" subtitle={`${project.name} · 실제 입출금과 예상 비용을 구분해 확인하세요.`}
         actions={<><Button onClick={() => setOpen({ type: 'trash' })}>휴지통</Button><Button tone="soft" href={paths.chatFrom('finance')}>AI로 정산 살펴보기</Button><Button tone="blue" onClick={() => setOpen({ type: 'record' })}>수입·지출 기록</Button></>}>
         <LoadState res={res}>
           <div className="cols-3">
@@ -297,6 +297,14 @@ export default function Finance({ dialog, filter: initialFilter }) {
             </div>
           </div>
         </LoadState>
+        <div className="notice notice--roomy">
+          <p className="t-section" style={{ fontSize: 22 }}>예상 비용</p>
+          <p className="t-control c-body">시제품 제작 견적 0원 · 실제 지출에 포함되지 않아요.</p>
+          <div className="btn-row">
+            <Button tone="ghost" href={paths.library}>견적서 열기</Button>
+            <Button tone="ghost" href={paths.docs}>문서 예산 항목</Button>
+          </div>
+        </div>
       </Page>
       {open?.type === 'record' && (
         <RecordDialog busy={busy} onClose={() => setOpen(null)} onSave={record} />

@@ -164,7 +164,7 @@ export function Choice({ selected, onClick, children }) {
   return (
     <button type="button" className="choice" aria-pressed={!!selected} onClick={onClick}>
       <span>{children}</span>
-      {selected && <img src={checkIcon} width="16" height="16" alt="" />}
+      {selected && <img src={checkIcon} width="20" height="20" alt="" />}
     </button>
   )
 }

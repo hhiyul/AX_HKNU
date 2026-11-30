@@ -511,6 +511,22 @@ input {
   font-size: 15px;
 }
 
+/* HF Action: 본문·아래 고정 줄의 버튼은 40 · 16 · 모서리 8 (머리말·대화상자는 36 그대로) */
+.viewport .btn:not(.btn--32):not(.btn--44),
+.pinned-footer .btn:not(.btn--32):not(.btn--44) {
+  height: 40px;
+  padding: 0 var(--space-16);
+  border-radius: var(--radius-8);
+  font-size: 16px;
+  line-height: 24px;
+}
+.viewport .dialog .btn:not(.btn--32):not(.btn--44) {
+  height: var(--button-36);
+  padding: 0 var(--space-12);
+  font-size: 14px;
+  line-height: 20px;
+}
+
 /* 아직 누를 수 없어요: 옅은 테두리와 흐린 글자 */
 .btn:disabled,
 .btn[aria-disabled='true'] {
@@ -2317,8 +2333,8 @@ span.auth-link { cursor: default; }
 .notice-list {
   display: flex;
   flex-direction: column;
-  gap: var(--space-16);
-  margin: 0;
+  gap: var(--space-24);
+  margin: 24px 0 0; /* HF-WS-02: 제목 아래 목록 시작 164px */
   padding: 0;
   list-style: none;
 }

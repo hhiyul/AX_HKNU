@@ -467,7 +467,10 @@ export function DocManage({ id }) {
                         <Button onClick={() => { window.location.href = exportUrl(project.id, doc.id, 'docx') }}>Word</Button>
                         <Button onClick={() => { window.location.href = exportUrl(project.id, doc.id, 'pdf') }}>PDF</Button>
                       </div>
-                      : <p className="t-ui">필수 항목의 작성·검토를 완료하면 내려받기를 권장해요. 미리보기에서 지금 저장본을 확인할 수 있어요.</p>}
+                      : <>
+                        <div className="btn-row"><Button disabled>Word·PDF 내려받기</Button></div>
+                        <p className="t-ui">모든 항목의 작성·검토를 완료하면 내려받을 수 있어요.</p>
+                      </>}
                   </div>
                 </>
               }>
@@ -489,7 +492,7 @@ export function DocManage({ id }) {
                     ) : <p className="t-ui c-body">아직 저장한 항목이 없어요. 내용 편집에서 시작해보세요.</p>}
                   </div>
                 </Section>
-                <Section title="참고한 제품">
+                <Section title="참고한 제품·자료">
                   <div className="btn-row btn-row--tight">
                     {(doc.product_snapshots || []).map((s) => <Button key={s._id || s.id} href={paths.product(s._id || s.id)}>{s.name} · 제품 정보</Button>)}
                     <Button href={paths.library}>참고 자료 보기</Button>

@@ -163,6 +163,7 @@ export default function Schedule({ view: initialView = 'month', dialog, state })
                   {more && (
                     <div className="menu" role="menu">
                       <button type="button" role="menuitem" onClick={() => { setFilter({ ...filter, status: '완료' }); setMore(false) }}>완료한 일정 보기</button>
+                      <button type="button" role="menuitem" onClick={() => { setView('list'); setMore(false) }}>날짜 미정 일정 보기</button>
                     </div>
                   )}
                 </span>

@@ -65,13 +65,13 @@ function Steps({ current }) {
     <ol className="steps">
       {STEPS.map((title, i) => {
         const n = i + 1
-        const state = n < current ? '입력 완료' : n === current ? '작성 중' : '다음 단계'
+        const state = n < current ? '입력 완료' : '' // HF: 마친 단계에만 '입력 완료'
         return (
           <li key={title} className="step" aria-current={n === current ? 'step' : undefined}>
             <span className="t-row-title step__num">{n}</span>
             <span className="step__label">
               <span className="t-control">{title}</span>
-              <span className="t-ui">{state}</span>
+              {state && <span className="t-ui">{state}</span>}
             </span>
           </li>
         )
@@ -162,11 +162,8 @@ function BasicStep({ f, set, setF, save, busy, onError }) {
             <>
               <div className="card card--muted">
                 <p className="t-row-title">제품 등록</p>
-                <p className="t-ui">1 / 3 · 기본 정보</p>
-                <p className="t-control">다음 단계에서 컬러·크기별 옵션과 가격을 입력해요.</p>
                 <div className="divider" />
-                <p className="t-ui">{f.id ? '작성 중 · 저장됨' : '아직 저장 전'}</p>
-                <p className="t-control">나중에 제품 목록에서 이어서 입력할 수 있어요.</p>
+                <p className="t-control">나중에 프로젝트 홈에서 이어서 입력할 수 있어요.</p>
               </div>
               {warn && (
                 <div className="card">
@@ -315,7 +312,7 @@ function QuantityStep({ f, setF, save, busy }) {
           <div className="row row--top">
             <Field id="p-basis-date" type="date" label="기초 수량 기준일 · 필수" value={f.quantity_date} className="w-400"
               onChange={(e) => setF({ ...f, quantity_date: e.target.value })} />
-            <p className="t-ui">이미 보유한 수량과 기존 누적 판매량을 등록합니다.<br />등록한 뒤에는 기초 수량과 기준일을 다시 바꿀 수 없어요.</p>
+            <p className="t-ui">이미 보유한 수량과 기존 누적 판매량을 등록합니다.<br />일자가 없는 기존 판매량은 오늘 판매량과 새 정산에 다시 반영하지 않습니다.</p>
           </div>
           <div className="cols-3">
             <InfoCard title={`제작 수량 ${made}개`} body="실제로 제작한 수량" />

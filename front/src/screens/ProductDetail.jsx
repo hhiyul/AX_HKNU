@@ -369,8 +369,8 @@ function Detail({ product, dialog, onSaved }) {
 }
 
 // ── HF-PRD-14 수량 변동 이력 ─────────────────────────────
-// 등록 후 남긴 제작·판매·조정 기록을 옵션별로 보여준다. 기초 수량은 표 아래 문장으로 안내(Figma 기준).
-function historyRows(records) {
+// 기초 수량(등록할 때 입력) 한 줄과 등록 후 남긴 제작·판매·조정 기록을 옵션별로 보여준다.
+function historyRows(product, records) {
   const rows = []
   for (const r of records) {
     const sign = r.type === 'sale' || (r.type === 'adjust' && r.direction === 'decrease') ? -1 : 1
@@ -382,6 +382,11 @@ function historyRows(records) {
         delta: `${sign > 0 ? '+' : '−'}${l.quantity}개`, after: `${l.stock_after}개`, note })
     }
   }
+  product.options.forEach((o, i) => {
+    rows.push({ key: `base-${i}`, date: product.quantity_date, type: '제작', option: o.name,
+      delta: `+${(o.initial_quantity || 0) + (o.produced_quantity || 0)}개`, after: '—',
+      note: `기초 수량 등록 · 기존 판매 ${o.sold_quantity || 0}개` })
+  })
   return rows
 }
 
@@ -391,7 +396,7 @@ function History({ product }) {
   const [option, setOption] = useState('전체 옵션')
   const res = useLoad(() => listRecords(project.id, product.id), [project.id, product.id])
   const s = summarize(product)
-  const rows = res.data ? historyRows(res.data) : []
+  const rows = res.data ? historyRows(product, res.data) : []
   const shown = rows.filter((h) => (type === '전체' || h.type === type) && (option === '전체 옵션' || h.option === option))
   const sales = (res.data || []).filter((r) => r.type === 'sale')
   const unpaid = sales.reduce((n, r) => n + r.unpaid_amount, 0)
