@@ -149,7 +149,7 @@ function Memo() {
 }
 
 export default function ProjectHome() {
-  const { project } = useWorkspace()
+  const { project, brand } = useWorkspace()
   const res = useProducts()
   const items = res.items
   const done = items.filter((p) => p.status !== 'draft')
@@ -161,7 +161,9 @@ export default function ProjectHome() {
 
   return (
     <Shell section="home">
-      <PageHeading title={project.name} subtitle={project.description || '프로젝트 목표를 정리해보세요.'} />
+      <PageHeading eyebrow={[brand?.name, project.name].filter(Boolean).join(' · ')}
+        title={project.goal || project.name}
+        subtitle={project.purposes.length ? `목적 · ${project.purposes.join(' · ')}` : project.description || '프로젝트 목적을 정해보세요.'} />
       <div className="viewport">
         <div className="container stack-32">
           <LoadState res={res}>

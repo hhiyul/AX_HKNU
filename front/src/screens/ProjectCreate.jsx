@@ -47,7 +47,7 @@ export default function ProjectCreate() {
         title="어떤 프로젝트를 시작할까요?"
         subtitle="목적이 여러 개여도 제품·문서·할 일을 한곳에서 관리해요."
         footer={{
-          note: ready ? '필수 정보 입력 완료' : '프로젝트명·목적·목표를 입력해주세요.',
+          note: ready ? '' : '프로젝트명·목적·목표를 입력해주세요.',
           children: (
             <div className="btn-row btn-row--tight">
               <Button href={paths.setupBrand}>브랜드 설정</Button>
@@ -80,10 +80,11 @@ export default function ProjectCreate() {
           )}
           <Field id="project-goal" multiline label="목표 · 필수" help="이 프로젝트에서 달성하고 싶은 결과를 적어주세요."
             value={goal} placeholder="예: 첫 펀딩 공개와 SNS 홍보 콘텐츠 준비를 마칩니다." onChange={(e) => setGoal(e.target.value)} />
-          <div className="field-row">
-            <Field id="project-date" type="date" label="목표일 · 선택" help="나중에 정해도 돼요." value={targetDate}
+          <div className="field-row field-row--labeled">
+            <p className="t-ui field-row__label">선택 정보</p>
+            <Field id="project-date" type="date" label="목표일" value={targetDate}
               onChange={(e) => setTargetDate(e.target.value)} />
-            <Field id="project-desc" label="프로젝트 설명 · 선택" placeholder="추가 설명 입력" value={desc}
+            <Field id="project-desc" label="프로젝트 설명" placeholder="추가 설명 입력" value={desc}
               onChange={(e) => setDesc(e.target.value)} />
           </div>
         </FormLayout>

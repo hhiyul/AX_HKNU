@@ -67,7 +67,7 @@ input {
   align-items: center;
   gap: var(--space-24);
   padding: var(--space-24) var(--space-8);
-  background: var(--rail);
+  background: var(--rail-gradient);
   color: var(--on-rail);
 }
 
@@ -83,9 +83,10 @@ input {
 .brand-rail__brand {
   width: 100%;
   padding: var(--space-16) var(--space-8);
-  background: var(--on-rail);
-  color: var(--rail);
+  background: var(--pale);
+  color: var(--ink);
   border-radius: var(--radius-8);
+  box-shadow: inset 0 0 0 1px var(--blue);
   text-align: center;
 }
 
@@ -841,7 +842,7 @@ input {
 
 /* 브랜드 모드 왼쪽 메뉴: 38px · 16 Medium · 옅은 배경 선택 */
 .nav-item--brand {
-  height: 38px;
+  height: var(--nav-item-height);
   color: var(--ink);
   font-weight: 500;
   font-size: 16px;
@@ -1697,6 +1698,32 @@ a.conv-row__body {
   background: var(--bg);
 }
 
+.preview__sheet:has(.doc-page) {
+  background: var(--bg);
+  padding: var(--space-24) 80px;
+}
+
+.doc-page {
+  min-height: 640px;
+  padding: 40px 32px;
+  background: #fff;
+  border: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  word-break: keep-all;
+  line-height: 1.7;
+  font-size: 13px;
+}
+
+.doc-page__h1 { font-size: 22px; font-weight: 700; letter-spacing: -0.02em; margin-bottom: 4px; }
+.doc-page__h2 { font-size: 16px; font-weight: 700; letter-spacing: -0.01em; margin-top: 12px; }
+.doc-page__h3 { font-size: 14px; font-weight: 600; margin-top: 6px; }
+.doc-page__li { padding-left: 4px; }
+.doc-page__table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.doc-page__table th { background: var(--bg); text-align: left; font-weight: 600; }
+.doc-page__table th, .doc-page__table td { padding: 8px; border-bottom: 1px solid var(--line); }
+
 .preview__sheet--small {
   flex-basis: 520px;
   padding: var(--space-24) 80px;
@@ -2007,10 +2034,10 @@ a.conv-row__body {
   display: flex;
   flex: 0 0 800px;
   flex-direction: column;
-  justify-content: space-between;
+  gap: clamp(64px, calc(50vh - 244px), 296px);
   height: 100vh;
   padding: var(--space-64);
-  background: var(--rail);
+  background: var(--auth-gradient);
   color: var(--on-rail);
 }
 
@@ -2553,3 +2580,34 @@ button.sidebar__footer-link {
   padding: var(--space-12) 0;
   border-bottom: 1px solid var(--line);
 }
+
+/* HF 필수 표시 */
+.req-badge {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  margin-left: var(--space-8);
+  padding: 0 var(--space-8);
+  border: 1px solid var(--blue);
+  border-radius: 4px;
+  background: var(--pale);
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 20px;
+  vertical-align: middle;
+}
+
+/* HF-BR-02 선택 정보 줄: 왼쪽 작은 라벨 + 두 칸 */
+.field-row--labeled > .field-row__label {
+  flex: 0 0 auto;
+  padding-top: 2px;
+  font-weight: 700;
+}
+
+.page-heading__eyebrow {
+  margin-bottom: calc(var(--space-8) * -1);
+}
+
+/* HF-LIB-03 자료 줄: 구분은 링크 바로 왼쪽 */
+.lib-row > .table__identity { flex: 1 1 auto; min-width: 0; }

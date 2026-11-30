@@ -54,7 +54,6 @@ function RequiredStep({ target }) {
       title="브랜드의 기본 정보를 알려주세요"
       subtitle="프로젝트와 문서 작성에 함께 사용할 정보예요."
       footer={{
-        note: `필수 정보 ${done}개 입력 완료`,
         children: <Button tone="blue" disabled={done < 3 || busy} onClick={() => save(paths.setupProject)}>저장하고 프로젝트 만들기</Button>,
       }}
     >
@@ -66,7 +65,6 @@ function RequiredStep({ target }) {
             <p className="t-control">{intro || '한 줄 소개를 입력하면 여기에 보여요.'}</p>
             <p className="t-ui">주요 분야 · {keywords.join(' · ') || '선택 전'}</p>
           </div>
-          <p className="t-control">이 정보는 브랜드의 여러 프로젝트에서 AI와 문서 작성에 함께 활용해요.</p>
         </>
       }>
         <Field id="brand-name" label="브랜드명 · 필수" value={name} maxLength={200} placeholder="브랜드명 입력"
@@ -82,9 +80,8 @@ function RequiredStep({ target }) {
         )}
         <Divider />
         <div className="btn-row">
-          <Button disabled={done < 3 || busy} onClick={() => save(paths.setupBrandMore)}>브랜드 표현·운영 정보 추가 (선택)</Button>
+          <Button disabled={done < 3 || busy} onClick={() => save(paths.setupBrandMore)}>브랜드 선택 정보 추가</Button>
         </div>
-        <p className="t-ui">주요 고객·말투·로고·컬러·연락처는 나중에 추가해도 돼요.</p>
       </FormLayout>
       {toast && <Toast message={toast} onDone={() => setToast('')} />}
     </Page>
@@ -130,7 +127,7 @@ function OptionalStep({ target }) {
   return (
     <Page
       title="브랜드 표현을 더해보세요"
-      subtitle="필요한 정보부터 채우고, 나중에 이어서 수정할 수 있어요."
+      subtitle="모두 선택 항목이에요. 나중에 추가하거나 수정할 수 있어요."
       footer={{
         note: '선택 정보는 나중에도 수정할 수 있어요.',
         children: (
@@ -150,26 +147,25 @@ function OptionalStep({ target }) {
         </div>
       }>
         <Section title="고객과 제작 가치">
-          <Field id="brand-customer" label="주요 고객 · 선택" value={customer} placeholder="주요 고객 입력"
+          <Field id="brand-customer" label="주요 고객" value={customer} placeholder="주요 고객 입력"
             onChange={(e) => setCustomer(e.target.value)} />
-          <Field id="brand-value" multiline label="차별점·제작 가치 · 선택" help="브랜드 소개와 사업계획서에 활용해요."
+          <Field id="brand-value" multiline label="차별점·제작 가치" help="브랜드 소개와 사업계획서에 활용해요."
             value={more.value} maxLength={5000} onChange={put('value')} />
         </Section>
         <Section title="말투와 표현">
-          <p className="t-ui c-body">AI가 SNS 글과 문서를 쓸 때 말투·표현 예시·피할 표현을 참고해요.</p>
-          <ChoiceGroup label="말투" options={TONES} value={tones} onChange={setTones} />
-          <Field id="brand-example" multiline label="표현 예시 · 선택" help="브랜드답다고 느끼는 문장을 적어주세요."
+          <ChoiceGroup options={TONES} value={tones} onChange={setTones} />
+          <Field id="brand-example" multiline label="표현 예시" help="브랜드답다고 느끼는 문장을 적어주세요."
             value={more.example} maxLength={5000} onChange={put('example')} />
-          <Field id="brand-avoid" label="피할 표현 · 선택" value={more.avoid} maxLength={5000} onChange={put('avoid')} />
+          <Field id="brand-avoid" label="피할 표현" value={more.avoid} maxLength={5000} onChange={put('avoid')} />
         </Section>
         <Section title="시각 자료">
-          <Field id="brand-color" label="대표 컬러 · 선택" placeholder="색상 코드 입력 (예: #445AD2, #F1F3FF)" value={colors}
+          <Field id="brand-color" label="대표 컬러" placeholder="색상 코드 입력 (예: #445AD2, #F1F3FF)" value={colors}
             onChange={(e) => setColors(e.target.value)} help="여러 개면 쉼표로 나눠주세요. 문서 표지 등에 활용해요." />
         </Section>
         <Section title="운영 정보">
-          <Field id="brand-sns" label="SNS 주소 · 선택" placeholder="SNS 주소 입력" value={more.sns} maxLength={200} onChange={put('sns')} />
-          <Field id="brand-web" label="웹사이트 · 선택" placeholder="웹사이트 주소 입력" value={more.website} maxLength={200} onChange={put('website')} />
-          <Field id="brand-contact" label="문의 연락처 · 선택" placeholder="문의용 이메일 또는 연락처 입력" value={more.contact} maxLength={200} onChange={put('contact')} />
+          <Field id="brand-sns" label="SNS 주소" placeholder="SNS 주소 입력" value={more.sns} maxLength={200} onChange={put('sns')} />
+          <Field id="brand-web" label="웹사이트" placeholder="웹사이트 주소 입력" value={more.website} maxLength={200} onChange={put('website')} />
+          <Field id="brand-contact" label="문의 연락처" placeholder="문의용 이메일 또는 연락처 입력" value={more.contact} maxLength={200} onChange={put('contact')} />
         </Section>
       </FormLayout>
       {toast && <Toast message={toast} onDone={() => setToast('')} />}

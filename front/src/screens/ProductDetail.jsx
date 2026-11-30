@@ -315,8 +315,8 @@ function Detail({ product, dialog, onSaved }) {
         }}>
         <div className="stack-16">
           <div className="cols-3">
-            <MetricCard label="오늘 판매량" value={records.data ? `${soldToday(records.data)}개` : '—'} note="오늘 남긴 판매 기록 합계" />
-            <MetricCard label="누적 판매량" value={`${s.sold}개`} note="옵션별 누적 판매량 합계" />
+            <MetricCard label="오늘 판매량" value={records.data ? `${soldToday(records.data)}개` : '—'} note="오늘 날짜의 판매 기록" />
+            <MetricCard label="누적 판매량" value={`${s.sold}개`} note="기존 판매 + 이후 판매 기록" />
             <MetricCard label="현재 재고" value={`${s.stock}개`} note={`제작 ${s.made} − 판매 ${s.sold} ± 조정`} />
           </div>
           {s.low.length > 0 && (
@@ -333,6 +333,7 @@ function Detail({ product, dialog, onSaved }) {
               <Button href={paths.productHistory(product.id)}>변동 이력 보기</Button>
             </div>
           )}
+          {!draft && <p className="t-ui c-body">제품별 수량은 옵션별 기록을 합산합니다. 반품·불량·증정은 재고 조정에 사유를 남겨주세요.</p>}
         </div>
         {product.options.length > 0 && <Section title="옵션별 수량"><OptionTable options={product.options} /></Section>}
         <FormLayout aside={

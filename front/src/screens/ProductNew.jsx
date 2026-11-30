@@ -149,10 +149,13 @@ function BasicStep({ f, set, setF, save, busy, onError }) {
   const missing = Object.keys(names).filter((k) => !f[k].trim())
   const ok = missing.length === 0
   const { project } = useWorkspace()
+  // HF-PRD-06 처음엔 안내 없이, 다음을 눌렀을 때 비어 있으면 HF-PRD-09 필수 입력 안내
+  const [tried, setTried] = useState(false)
+  const warn = tried && !ok
   return (
     <>
       <Heading step={1} title="제품의 기본 정보를 기록하세요"
-        subtitle={`${project.name} · ${ok ? '다음 단계로 넘어가면 작성 중인 제품으로 저장해요.' : '입력할 항목을 확인해주세요.'}`} />
+        subtitle={`${project.name} · ${warn ? '입력할 항목을 확인해주세요.' : '내용을 입력하면 작성 중인 제품으로 보관해요.'}`} />
       <div className="viewport">
         <div className="container stack-32">
           <FormLayout aside={
@@ -165,7 +168,7 @@ function BasicStep({ f, set, setF, save, busy, onError }) {
                 <p className="t-ui">{f.id ? '작성 중 · 저장됨' : '아직 저장 전'}</p>
                 <p className="t-control">나중에 제품 목록에서 이어서 입력할 수 있어요.</p>
               </div>
-              {!ok && (
+              {warn && (
                 <div className="card">
                   <p className="t-row-title">입력할 정보가 남아 있어요.</p>
                   <p className="t-control">{missing.map((k) => names[k]).join(' · ')}</p>
@@ -175,21 +178,21 @@ function BasicStep({ f, set, setF, save, busy, onError }) {
             </>
           }>
             <Photos ids={f.photo_ids} onChange={(ids) => setF({ ...f, photo_ids: ids })} onError={onError} />
-            <RequiredField id="p-name" label="제품명 · 필수" value={f.name} onChange={set('name')} missing={!f.name.trim()} />
+            <RequiredField id="p-name" label="제품명 · 필수" value={f.name} onChange={set('name')} missing={tried && !f.name.trim()} />
             <RequiredField id="p-intent" multiline label="제작 의도 · 필수" value={f.intent} onChange={set('intent')}
-              missing={!f.intent.trim()} placeholder="제작 의도를 입력하세요." />
-            <RequiredField id="p-material" label="소재 · 필수" value={f.material} onChange={set('material')} missing={!f.material.trim()} />
+              missing={tried && !f.intent.trim()} placeholder="제작 의도를 입력하세요." />
+            <RequiredField id="p-material" label="소재 · 필수" value={f.material} onChange={set('material')} missing={tried && !f.material.trim()} />
             <RequiredField id="p-process" multiline label="제작 과정 · 필수" value={f.process} onChange={set('process')}
-              missing={!f.process.trim()} placeholder="제작 과정을 입력하세요."
+              missing={tried && !f.process.trim()} placeholder="제작 과정을 입력하세요."
               help="순서대로 정리하면 제작 계획에 활용할 수 있어요." />
           </FormLayout>
         </div>
       </div>
-      <PinnedFooter note={ok ? (f.id ? '작성 중 · 저장됨' : '입력 완료') : `입력 필요 · ${missing.map((k) => names[k]).join('·')}`}>
+      <PinnedFooter note={warn ? `입력 필요 · ${missing.map((k) => names[k]).join('·')}` : f.id ? '작성 중 · 내용 저장됨' : ''}>
         <div className="btn-row btn-row--tight">
           <Button href={paths.products}>나가기</Button>
           <Button disabled={busy || !f.name.trim()} onClick={() => save('draft')}>임시 저장</Button>
-          <Button tone="ink" disabled={!ok || busy} onClick={() => save('draft', 2)}>다음: 옵션·가격</Button>
+          <Button tone="ink" disabled={busy} onClick={() => (ok ? save('draft', 2) : setTried(true))}>다음: 옵션·가격</Button>
         </div>
       </PinnedFooter>
     </>

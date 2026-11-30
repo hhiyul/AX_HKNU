@@ -33,11 +33,10 @@ function BrandPanel() {
         <span className="t-row-title">AX STUDIO</span>
       </div>
       <div className="auth__message">
-        <p className="t-ui">YOUR CREATIVE WORKSPACE</p>
-        <p className="auth__display">당신의 작업이<br />자산으로 쌓이는 곳.</p>
-        <p className="auth__lead">제품 기록부터 문서와 일정까지,<br />나의 브랜드를 한곳에서 관리하세요.</p>
+        <p className="t-ui">CREATIVE WORKSPACE</p>
+        <p className="auth__display">당신의 작업이<br />자산으로 쌓이는 곳</p>
+        <p className="auth__lead">제품 기록부터 문서와 일정까지<br />나의 브랜드를 한곳에서 관리하세요.</p>
       </div>
-      <p className="t-ui">나만의 브랜드·프로젝트 매니저</p>
     </aside>
   )
 }
@@ -59,7 +58,7 @@ function AuthHeading({ title, children }) {
   return (
     <div className="auth__heading">
       <h1 className="t-page">{title}</h1>
-      <p className="t-control c-body">{children}</p>
+      {children && <p className="t-control c-body">{children}</p>}
     </div>
   )
 }
@@ -142,7 +141,7 @@ export function Login({ state }) {
         <button type="button" className="auth-back t-ui" onClick={() => window.history.back()}>
           <img src={arrowLeft} alt="" width="20" height="20" />돌아가기
         </button>
-        <AuthHeading title="이메일로 로그인">브랜드와 프로젝트의 작업을 이어가세요.</AuthHeading>
+        <AuthHeading title="이메일로 로그인" />
       </div>
       <form className="auth__login" onSubmit={submit} noValidate>
         <div className="auth__credentials">

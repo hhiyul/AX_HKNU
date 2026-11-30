@@ -107,7 +107,7 @@ export function DocsHome({ dialog, scope }) {
   return (
     <Shell section="docs">
       <Page title={empty ? '첫 문서를 만들어보세요' : '문서를 한곳에서 관리하세요'}
-        subtitle={empty ? '등록한 제품을 활용해 펀딩 문서·사업계획서를 작성할 수 있어요.' : '작성·검토·미리보기·내려받기를 문서에서 이어갑니다.'}>
+        subtitle={empty ? '등록한 제품을 활용해 펀딩 문서·사업계획서를 작성할 수 있어요.' : undefined}>
         <div className="stack-16">
           <DocTools tab="docs" docs={docs.length} scope={scope} />
           <div className="search-row">
@@ -319,12 +319,10 @@ export function Library({ dialog }) {
         <div className="stack-16">
           <DocTools tab="library" refs={items.length} />
           <div className="search-row">
-            <Field id="lib-search" label="참고 자료 검색" placeholder="파일명·기록 제목·거래처명을 입력하세요." value={q} onChange={(e) => setQ(e.target.value)} />
+            <Field id="lib-search" label="참고 자료 검색" placeholder="파일명·거래처명·내용을 입력하세요." value={q} onChange={(e) => setQ(e.target.value)} />
             <div className="btn-row btn-row--tight">
               <input ref={input} type="file" hidden accept=".txt,.md,.docx,.pdf,.png,.jpg,.jpeg,.webp" onChange={upload} />
-              <Button disabled={busy} onClick={() => input.current.click()}>파일 올리기</Button>
-              <Button onClick={() => setOpen({ type: 'add-record' })}>기록 추가</Button>
-              <Button tone="ink" onClick={() => setOpen({ type: 'add-contact' })}>거래처 추가</Button>
+              <Button tone="ink" disabled={busy} onClick={() => setOpen({ type: 'add' })}>자료 추가</Button>
             </div>
           </div>
         </div>
@@ -368,6 +366,17 @@ export function Library({ dialog }) {
           onConfirm={() => run(() => (open.entry.type === '파일'
             ? deleteFile(open.entry.raw.id)
             : deleteItem(project.id, open.entry.type === '산출물' ? 'document' : 'record', open.entry.raw.key, open.entry.raw.revision)), `${open.entry.type}을 삭제했어요.`)} />
+      )}
+      {open?.type === 'add' && (
+        <Dialog title="참고 자료 추가" onClose={() => setOpen(null)}>
+          <p className="t-control c-body">어떤 자료를 추가할지 골라주세요.</p>
+          <div className="choice-row">
+            <Choice onClick={() => { setOpen(null); input.current.click() }}>파일</Choice>
+            <Choice onClick={() => setOpen({ type: 'add-record' })}>기록</Choice>
+            <Choice onClick={() => setOpen({ type: 'add-contact' })}>거래처</Choice>
+          </div>
+          <p className="t-ui c-body">파일은 TXT·MD·DOCX·PDF·이미지를 올릴 수 있어요.</p>
+        </Dialog>
       )}
       {open?.type === 'output' && <OutputDialog item={open.item} onClose={() => setOpen(null)} />}
       {open?.type === 'record' && <RecordDialog item={open.item} onClose={() => setOpen(null)} />}

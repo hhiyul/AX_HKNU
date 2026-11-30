@@ -228,6 +228,40 @@ export function Done({ id }) {
   )
 }
 
+// 저장된 본문(마크다운)을 문서 한 장처럼 보여줌
+const strip = (s) => s.replace(/\*\*(.+?)\*\*/g, '$1').replace(/`(.+?)`/g, '$1')
+function DocText({ text }) {
+  const out = []
+  let table = null
+  const flush = () => { if (table) { out.push({ t: 'table', rows: table }); table = null } }
+  for (const raw of text.split('\n')) {
+    const line = raw.trim()
+    if (line.startsWith('|')) {
+      const cells = line.replace(/^\||\|$/g, '').split('|').map((c) => strip(c.trim()))
+      if (cells.every((c) => /^:?-{2,}:?$/.test(c))) continue
+      ;(table ||= []).push(cells)
+      continue
+    }
+    flush()
+    if (!line) continue
+    const h = line.match(/^(#{1,4})\s+(.*)$/)
+    if (h) out.push({ t: `h${Math.min(h[1].length, 3)}`, v: strip(h[2]) })
+    else if (/^[-*]\s+/.test(line)) out.push({ t: 'li', v: strip(line.replace(/^[-*]\s+/, '')) })
+    else out.push({ t: 'p', v: strip(line) })
+  }
+  flush()
+  return out.map((b, i) => {
+    if (b.t === 'table') return (
+      <table key={i} className="doc-page__table"><tbody>
+        {b.rows.map((r, j) => <tr key={j}>{r.map((c, k) => j === 0 ? <th key={k}>{c}</th> : <td key={k}>{c}</td>)}</tr>)}
+      </tbody></table>
+    )
+    if (b.t === 'li') return <p key={i} className="doc-page__li">· {b.v}</p>
+    const Tag = b.t === 'p' ? 'p' : b.t
+    return <Tag key={i} className={`doc-page__${b.t}`}>{b.v}</Tag>
+  })
+}
+
 // HF-DOC-29~31 미리보기·다운로드
 export function Preview({ id, dialog }) {
   const { project } = useWorkspace()
@@ -262,12 +296,23 @@ export function Preview({ id, dialog }) {
               </div>
             )}
             <div className="preview">
-              <div className="preview__sheet paper">
-                <p className="t-control pre">{preview.text || '아직 저장된 본문이 없어요.'}</p>
+              <div className="preview__sheet">
+                <div className="doc-page">
+                  {preview.text ? <DocText text={preview.text} /> : <p className="t-ui">아직 저장된 본문이 없어요.</p>}
+                </div>
               </div>
-              <div className="preview__side stack-16">
-                <p className="t-row-title">내려받기</p>
-                {FORMATS.map(([fmt, label]) => <Button key={fmt} tone={fmt === 'docx' ? 'ink' : undefined} onClick={() => get(fmt)}>{label} 내려받기</Button>)}
+              <div className="preview__side">
+                <p className="t-row-title">파일 형식 선택</p>
+                <div className="btn-row btn-row--tight">
+                  <Button tone="ink" onClick={() => get('docx')}>Word 내려받기</Button>
+                  <Button tone="ink" onClick={() => get('pdf')}>PDF 내려받기</Button>
+                </div>
+                <p className="t-control">표·칸·항목 순서와 페이지 구성을 유지해요.</p>
+                <p className="t-ui">{doc.title} · {TEMPLATE[doc.template_id]?.label}</p>
+                <div className="btn-row btn-row--tight">
+                  <Button size={32} onClick={() => get('md')}>Markdown</Button>
+                  <Button size={32} onClick={() => get('txt')}>텍스트</Button>
+                </div>
               </div>
             </div>
           </Page>

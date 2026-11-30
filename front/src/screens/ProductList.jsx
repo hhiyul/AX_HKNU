@@ -77,7 +77,7 @@ export default function ProductList() {
   }
   const shown = items
     .filter((p) => filter === 'all' || (filter === 'draft' ? p.status === 'draft' : p.status !== 'draft'))
-    .filter((p) => !query.trim() || p.name.includes(query.trim()))
+    .filter((p) => !query.trim() || p.name.includes(query.trim()) || p.material.includes(query.trim()))
   const low = items.filter((p) => p.status === 'low')
 
   return (
@@ -87,7 +87,7 @@ export default function ProductList() {
         subtitle={`${project.name} · ${items.length ? '제품 정보와 판매·재고를 관리하세요.' : '첫 제품을 등록해보세요.'}`}
       >
         <div className="search-row">
-          <Field id="product-search" label="제품 검색" placeholder="제품명을 입력하세요."
+          <Field id="product-search" label="제품 검색" placeholder="제품명이나 소재를 입력하세요."
             value={query} onChange={(e) => setQuery(e.target.value)} />
           <Button tone="ink" href={paths.productNew}>제품 등록</Button>
         </div>
@@ -113,7 +113,7 @@ export default function ProductList() {
                 </div>
               ))}
               <ProductTable items={shown} />
-              <p className="t-ui">누적 판매량과 재고는 제품 정보의 옵션별 수량으로 계산해요. 오늘 판매량은 오늘 남긴 판매 기록으로 집계해요.</p>
+              <p className="t-ui">오늘 판매량은 날짜별 판매 기록으로 집계하고, 누적 판매량과 재고는 제품 정보에서 관리해요.</p>
               {count.draft > 0 && (
                 <p className="t-ui">작성 중 제품은 수량 집계와 문서 제품 선택에서 제외합니다.</p>
               )}
