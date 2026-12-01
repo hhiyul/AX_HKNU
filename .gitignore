@@ -59,3 +59,6 @@ Thumbs.db
 .vscode/
 *.iml
 *.swp
+
+# HTTPS용 Origin 인증서 폴더 (docker-compose.https.yml)
+certs/
