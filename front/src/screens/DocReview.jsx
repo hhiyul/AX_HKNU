@@ -2,6 +2,7 @@
 // HF-DOC-22~25 항목별 직접 확인 · DOC-18~20 검토 결과 · DOC-27/28 작성 완료 · DOC-29~31 미리보기·다운로드
 import { useState } from 'react'
 import Shell from '../components/Shell.jsx'
+import Markdown from '../components/Markdown.jsx'
 import { Button, Choice, Dialog, Field, InfoCard, LoadState, Page, Toast } from '../components/ui.jsx'
 import { createTask, listTasks, today } from '../api/tasks.js'
 import { docState, exportUrl, getDoc, previewDoc, reviewSection, TEMPLATE } from '../api/docs.js'
@@ -262,12 +263,23 @@ export function Preview({ id, dialog }) {
               </div>
             )}
             <div className="preview">
-              <div className="preview__sheet paper">
-                <p className="t-control pre">{preview.text || '아직 저장된 본문이 없어요.'}</p>
+              <div className="preview__sheet">
+                <div className="doc-page">
+                  {preview.text ? <Markdown>{preview.text}</Markdown> : <p className="t-ui">아직 저장된 본문이 없어요.</p>}
+                </div>
               </div>
-              <div className="preview__side stack-16">
-                <p className="t-row-title">내려받기</p>
-                {FORMATS.map(([fmt, label]) => <Button key={fmt} tone={fmt === 'docx' ? 'ink' : undefined} onClick={() => get(fmt)}>{label} 내려받기</Button>)}
+              <div className="preview__side">
+                <p className="t-row-title">파일 형식 선택</p>
+                <div className="btn-row btn-row--tight">
+                  <Button tone="ink" onClick={() => get('docx')}>Word 내려받기</Button>
+                  <Button tone="ink" onClick={() => get('pdf')}>PDF 내려받기</Button>
+                </div>
+                <p className="t-control">표·칸·항목 순서와 페이지 구성을 유지해요.</p>
+                <p className="t-ui">{doc.title} · {TEMPLATE[doc.template_id]?.label}</p>
+                <div className="btn-row btn-row--tight">
+                  <Button size={32} onClick={() => get('md')}>Markdown</Button>
+                  <Button size={32} onClick={() => get('txt')}>텍스트</Button>
+                </div>
               </div>
             </div>
           </Page>

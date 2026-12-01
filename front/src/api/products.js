@@ -55,6 +55,7 @@ export function summarize(p) {
   return {
     id: p.id,
     name: p.name || '이름 없는 제품',
+    material: p.material || '',
     status: p.status === 'draft' ? 'draft' : low.length ? 'low' : 'registered',
     summary: p.status === 'draft' ? '작성 중 · 문서 선택 불가' : `옵션 ${options.length}개${price}`,
     made, sold, stock, low,

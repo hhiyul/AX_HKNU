@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import chevronUp from '../assets/chevron-up.svg'
 import iconHouse from '../assets/icon-house.svg'
 import iconChat from '../assets/icon-message-circle.svg'
 import iconCalendar from '../assets/icon-calendar-days.svg'
@@ -8,8 +7,8 @@ import iconFile from '../assets/icon-file-text.svg'
 import iconWallet from '../assets/icon-wallet.svg'
 import iconBell from '../assets/icon-bell.svg'
 import iconSettings from '../assets/icon-settings.svg'
-import { listConversations } from '../api/chat.js'
-import { SAMPLE_MODE, useLoad } from '../api/client.js'
+import iconFolderPlus from '../assets/icon-folder-plus.svg'
+import { SAMPLE_MODE } from '../api/client.js'
 import { updateTheme } from '../api/auth.js'
 import { go, paths } from '../router.js'
 import { useSession } from '../session.jsx'
@@ -119,35 +118,6 @@ function SidebarFoot({ section }) {
   )
 }
 
-// AI Wire / History Accordion + Recent Five Conversations
-function ChatHistory({ activeId }) {
-  const [open, setOpen] = useState(true)
-  const { project } = useWorkspace()
-  const res = useLoad(() => listConversations(project.id), [project.id, activeId])
-  const recentConversations = (res.data || []).filter((c) => c.message_count > 0).slice(0, 5)
-    .map((c) => ({ id: c.id, title: c.title || c.preview || '제목 없는 대화' }))
-  return (
-    <div className="history">
-      <button type="button" className="history__header" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
-        <span>최근 대화</span>
-        <img className="history__chevron" src={chevronUp} width="20" height="20" alt="" />
-      </button>
-      {open && (
-        <div className="history__list">
-          {recentConversations.map((c) => (
-            <a key={c.id} className="history__item" href={`#${paths.conversation(c.id)}`}
-              aria-current={c.id === activeId ? 'page' : undefined} title={c.title}>
-              {c.title}
-            </a>
-          ))}
-          <a className="history__all" href={`#${paths.conversations}`}
-            aria-current={activeId === 'all' ? 'page' : undefined}>전체 대화</a>
-        </div>
-      )}
-    </div>
-  )
-}
-
 // HF 최신: 홈 · AI 채팅 · 일정 · 제품 · 문서 · 정산 순서, Lucide 아이콘
 const NAV = [
   ['home', paths.home, '프로젝트 홈', iconHouse],
@@ -159,21 +129,12 @@ const NAV = [
 ]
 
 // HF / Workspace / Navigation / home·products·chat·docs·schedule·finance
-// AI 채팅을 고르면 그 아래에 새 채팅(40px)과 최근 대화가 열린다.
-function Sidebar({ section, activeConversation }) {
+function Sidebar({ section }) {
   return (
     <aside className="sidebar" aria-label="프로젝트 메뉴">
       <nav className="sidebar__nav">
         {NAV.map(([key, to, label, icon]) => (
-          <div key={key} style={{ display: 'contents' }}>
-            <NavItem to={to} active={section === key} icon={icon}>{label}</NavItem>
-            {key === 'chat' && section === 'chat' && (
-              <>
-                <a className="nav-new-chat" href={`#${paths.chatNew}`}>＋ 새 채팅</a>
-                <ChatHistory activeId={activeConversation} />
-              </>
-            )}
-          </div>
+          <NavItem key={key} to={to} active={section === key} icon={icon}>{label}</NavItem>
         ))}
       </nav>
       <SidebarFoot section={section} />
@@ -183,22 +144,17 @@ function Sidebar({ section, activeConversation }) {
 
 // HF / Workspace / Navigation / brand·projects : 프로젝트를 만들기 전 브랜드 메뉴
 const BRAND_NAV = [
-  ['setupBrand', paths.setupBrand, '브랜드 설정'],
-  ['setupProject', paths.setupProject, '프로젝트 만들기'],
+  ['setupBrand', paths.setupBrand, '브랜드 설정', iconSettings],
+  ['setupProject', paths.setupProject, '프로젝트 만들기', iconFolderPlus],
 ]
 
 function BrandSidebar({ section }) {
-  const { brand } = useWorkspace()
   return (
     <aside className="sidebar sidebar--brand" aria-label="브랜드 메뉴">
-      <a className="t-row-title" href={`#${brand ? paths.brand : paths.setupBrand}`}>{brand?.name || '새 브랜드'}</a>
-      <p className="t-control">프로젝트 만들기 전</p>
-      <p className="t-ui c-body">브랜드</p>
-      <div className="sidebar__divider" />
       <nav className="sidebar__nav">
-        {BRAND_NAV.map(([key, to, label]) => (
+        {BRAND_NAV.map(([key, to, label, icon]) => (
           <a key={key} className="nav-item nav-item--brand" href={`#${to}`}
-            aria-current={section === key ? 'page' : undefined}>{label}</a>
+            aria-current={section === key ? 'page' : undefined}><NavIcon src={icon} />{label}</a>
         ))}
       </nav>
       <SidebarFoot section={section} />
@@ -213,7 +169,7 @@ export default function Shell({ section, mode = 'project', activeConversation, c
       <BrandRail />
       {mode === 'brand'
         ? <BrandSidebar section={section} />
-        : <Sidebar section={section} activeConversation={activeConversation} />}
+        : <Sidebar section={section} />}
       <main className="workspace">{children}</main>
     </div>
   )

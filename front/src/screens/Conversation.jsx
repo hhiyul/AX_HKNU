@@ -516,7 +516,7 @@ export default function Conversation({ id, run: runParam }) {
   }
 
   const messages = res.data?.messages || []
-  const title = res.data?.conv?.title || messages.find((m) => m.role === 'USER')?.content?.slice(0, 40) || '새 채팅'
+  const title = res.data?.conv?.title || messages.find((m) => m.role === 'USER')?.content?.slice(0, 40) || '새 대화'
   const running = run.status === 'running'
   const lastUser = [...messages].reverse().find((m) => m.role === 'USER')
 
@@ -610,10 +610,10 @@ export default function Conversation({ id, run: runParam }) {
   )
 }
 
-// 일정·정산에서 연 새 채팅: 그 화면의 맥락을 담은 질문을 제안한다.
+// 일정·정산에서 연 새 대화: 그 화면의 맥락을 담은 질문을 제안한다.
 const FROM = {
-  schedule: { title: '일정에서 시작한 새 채팅', prompt: '다가오는 할 일과 기한 지난 할 일을 정리하고, 이번 주에 먼저 할 일을 추천해줘.', back: paths.schedule, label: '일정' },
-  finance: { title: '정산에서 시작한 새 채팅', prompt: '지금까지의 수입·지출 기록을 정리하고, 확인이 필요한 부분을 알려줘.', back: paths.finance, label: '정산' },
+  schedule: { title: '일정에서 시작한 새 대화', prompt: '다가오는 할 일과 기한 지난 할 일을 정리하고, 이번 주에 먼저 할 일을 추천해줘.', back: paths.schedule, label: '일정' },
+  finance: { title: '정산에서 시작한 새 대화', prompt: '지금까지의 수입·지출 기록을 정리하고, 확인이 필요한 부분을 알려줘.', back: paths.finance, label: '정산' },
 }
 
 export function ContextChat({ from = 'schedule' }) {

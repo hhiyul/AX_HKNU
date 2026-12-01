@@ -26,9 +26,34 @@ const ago = (iso) => {
   return days <= 0 ? '오늘' : days === 1 ? '어제' : `${days}일 전`
 }
 
+// ── 목록 불러오기 (탭 개수에도 사용) ─────────────────────
+async function loadDocs(projectId) {
+  const [docs, tasks, posts] = await Promise.all([listDocs(projectId), listTasks(projectId), listPosts(projectId)])
+  const sns = posts.map((p) => ({
+    ...p, template_id: 'sns', sns: true, tasks: tasks.filter((t) => t.id === p.task_id && !t.done),
+  }))
+  return [...docs.map((d) => ({ ...d, tasks: tasks.filter((t) => t.source?.doc_id === d.id && !t.done) })), ...sns]
+}
+
+async function loadRefs(projectId) {
+  const [files, records, contacts, outputs] = await Promise.all([
+    listFiles(projectId), listRecords(projectId), listContacts(projectId), listItems(projectId, 'document').catch(() => []),
+  ])
+  return [
+    ...files.filter((f) => f.asset_type === 'document').map((f) => ({ key: `f-${f.id}`, type: '파일', title: f.file_name, kind: f.mime_type.split('/').pop(), raw: f })),
+    ...outputs.map((o) => ({ key: `o-${o.key}`, type: '산출물', title: o.title || '제목 없는 산출물', kind: 'AI 산출물', raw: o })),
+    ...records.map((r) => ({ key: `r-${r.key}`, type: '기록', title: r.title || '제목 없는 기록', kind: '참고 기록', raw: r })),
+    ...contacts.map((c) => ({ key: `c-${c.id}`, type: '거래처', title: c.name, kind: c.category || '거래처', scope: c.scope, raw: c })),
+  ]
+}
+
 // ── 공통 상단 도구 ──────────────────────────────────────
 function DocTools({ tab, docs, refs, scope }) {
-  const { brand } = useWorkspace()
+  const { brand, project } = useWorkspace()
+  // 지금 보지 않는 탭의 개수도 HF처럼 보여준다
+  const other = useLoad(() => (tab === 'docs' ? loadRefs(project.id) : loadDocs(project.id)).then((l) => l.length), [project.id, tab])
+  if (tab === 'docs') refs = other.data
+  else docs = other.data
   return (
     <div className="stack-16">
       <div className="choice-row">
@@ -85,13 +110,7 @@ function StatusFilterDialog({ value, onClose, onApply }) {
 // HF-LIB-01 · LIB-02
 export function DocsHome({ dialog, scope }) {
   const { project } = useWorkspace()
-  const res = useLoad(async () => {
-    const [docs, tasks, posts] = await Promise.all([listDocs(project.id), listTasks(project.id), listPosts(project.id)])
-    const sns = posts.map((p) => ({
-      ...p, template_id: 'sns', sns: true, tasks: tasks.filter((t) => t.id === p.task_id && !t.done),
-    }))
-    return [...docs.map((d) => ({ ...d, tasks: tasks.filter((t) => t.source?.doc_id === d.id && !t.done) })), ...sns]
-  }, [project.id])
+  const res = useLoad(() => loadDocs(project.id), [project.id])
   const docs = [...(res.data || [])].sort((a, b) => b.updated_at.localeCompare(a.updated_at))
   const [kind, setKind] = useState('all')
   const [status, setStatus] = useState('전체')
@@ -107,7 +126,7 @@ export function DocsHome({ dialog, scope }) {
   return (
     <Shell section="docs">
       <Page title={empty ? '첫 문서를 만들어보세요' : '문서를 한곳에서 관리하세요'}
-        subtitle={empty ? '등록한 제품을 활용해 펀딩 문서·사업계획서를 작성할 수 있어요.' : '작성·검토·미리보기·내려받기를 문서에서 이어갑니다.'}>
+        subtitle={empty ? '등록한 제품을 활용해 펀딩 문서·사업계획서를 작성할 수 있어요.' : undefined}>
         <div className="stack-16">
           <DocTools tab="docs" docs={docs.length} scope={scope} />
           <div className="search-row">
@@ -279,17 +298,7 @@ function AddRecordDialog({ busy, onClose, onSave }) {
 // HF-LIB-03 참고 자료 + LIB-08~11
 export function Library({ dialog }) {
   const { project, brand } = useWorkspace()
-  const res = useLoad(async () => {
-    const [files, records, contacts, outputs] = await Promise.all([
-      listFiles(project.id), listRecords(project.id), listContacts(project.id), listItems(project.id, 'document').catch(() => []),
-    ])
-    return [
-      ...files.filter((f) => f.asset_type === 'document').map((f) => ({ key: `f-${f.id}`, type: '파일', title: f.file_name, kind: f.mime_type.split('/').pop(), raw: f })),
-      ...outputs.map((o) => ({ key: `o-${o.key}`, type: '산출물', title: o.title || '제목 없는 산출물', kind: 'AI 산출물', raw: o })),
-      ...records.map((r) => ({ key: `r-${r.key}`, type: '기록', title: r.title || '제목 없는 기록', kind: '참고 기록', raw: r })),
-      ...contacts.map((c) => ({ key: `c-${c.id}`, type: '거래처', title: c.name, kind: c.category || '거래처', scope: c.scope, raw: c })),
-    ]
-  }, [project.id])
+  const res = useLoad(() => loadRefs(project.id), [project.id])
   const items = res.data || []
   const [open, setOpen] = useState(dialog === 'add' || dialog === 'contact' ? { type: dialog === 'add' ? 'add-record' : 'add-contact' } : null)
   const [type, setType] = useState('전체')
@@ -319,12 +328,10 @@ export function Library({ dialog }) {
         <div className="stack-16">
           <DocTools tab="library" refs={items.length} />
           <div className="search-row">
-            <Field id="lib-search" label="참고 자료 검색" placeholder="파일명·기록 제목·거래처명을 입력하세요." value={q} onChange={(e) => setQ(e.target.value)} />
+            <Field id="lib-search" label="참고 자료 검색" placeholder="파일명·거래처명·내용을 입력하세요." value={q} onChange={(e) => setQ(e.target.value)} />
             <div className="btn-row btn-row--tight">
               <input ref={input} type="file" hidden accept=".txt,.md,.docx,.pdf,.png,.jpg,.jpeg,.webp" onChange={upload} />
-              <Button disabled={busy} onClick={() => input.current.click()}>파일 올리기</Button>
-              <Button onClick={() => setOpen({ type: 'add-record' })}>기록 추가</Button>
-              <Button tone="ink" onClick={() => setOpen({ type: 'add-contact' })}>거래처 추가</Button>
+              <Button tone="ink" disabled={busy} onClick={() => setOpen({ type: 'add' })}>자료 추가</Button>
             </div>
           </div>
         </div>
@@ -368,6 +375,17 @@ export function Library({ dialog }) {
           onConfirm={() => run(() => (open.entry.type === '파일'
             ? deleteFile(open.entry.raw.id)
             : deleteItem(project.id, open.entry.type === '산출물' ? 'document' : 'record', open.entry.raw.key, open.entry.raw.revision)), `${open.entry.type}을 삭제했어요.`)} />
+      )}
+      {open?.type === 'add' && (
+        <Dialog title="참고 자료 추가" onClose={() => setOpen(null)}>
+          <p className="t-control c-body">어떤 자료를 추가할지 골라주세요.</p>
+          <div className="choice-row">
+            <Choice onClick={() => { setOpen(null); input.current.click() }}>파일</Choice>
+            <Choice onClick={() => setOpen({ type: 'add-record' })}>기록</Choice>
+            <Choice onClick={() => setOpen({ type: 'add-contact' })}>거래처</Choice>
+          </div>
+          <p className="t-ui c-body">파일은 TXT·MD·DOCX·PDF·이미지를 올릴 수 있어요.</p>
+        </Dialog>
       )}
       {open?.type === 'output' && <OutputDialog item={open.item} onClose={() => setOpen(null)} />}
       {open?.type === 'record' && <RecordDialog item={open.item} onClose={() => setOpen(null)} />}
@@ -449,7 +467,10 @@ export function DocManage({ id }) {
                         <Button onClick={() => { window.location.href = exportUrl(project.id, doc.id, 'docx') }}>Word</Button>
                         <Button onClick={() => { window.location.href = exportUrl(project.id, doc.id, 'pdf') }}>PDF</Button>
                       </div>
-                      : <p className="t-ui">필수 항목의 작성·검토를 완료하면 내려받기를 권장해요. 미리보기에서 지금 저장본을 확인할 수 있어요.</p>}
+                      : <>
+                        <div className="btn-row"><Button disabled>Word·PDF 내려받기</Button></div>
+                        <p className="t-ui">모든 항목의 작성·검토를 완료하면 내려받을 수 있어요.</p>
+                      </>}
                   </div>
                 </>
               }>
@@ -471,7 +492,7 @@ export function DocManage({ id }) {
                     ) : <p className="t-ui c-body">아직 저장한 항목이 없어요. 내용 편집에서 시작해보세요.</p>}
                   </div>
                 </Section>
-                <Section title="참고한 제품">
+                <Section title="참고한 제품·자료">
                   <div className="btn-row btn-row--tight">
                     {(doc.product_snapshots || []).map((s) => <Button key={s._id || s.id} href={paths.product(s._id || s.id)}>{s.name} · 제품 정보</Button>)}
                     <Button href={paths.library}>참고 자료 보기</Button>

@@ -12,17 +12,19 @@ import { useSession } from '../session.jsx'
 import { useWorkspace } from '../workspace.jsx'
 
 // 알림은 따로 저장하지 않고, 지금 프로젝트의 할 일·제품·문서에서 확인할 것을 모은다.
-async function collectNotices(projectId) {
+const md = (iso) => `${Number(iso.slice(5, 7))}월 ${Number(iso.slice(8, 10))}일`
+
+async function collectNotices(projectId, projectName) {
   const [tasks, products, docs] = await Promise.all([listTasks(projectId), listProducts(projectId), listDocs(projectId)])
   const now = today()
   const soon = new Date(Date.now() + 9 * 3600 * 1000 + 3 * 86400000).toISOString().slice(0, 10)
   const out = []
   for (const t of tasks.filter((x) => !x.done && x.date <= soon)) {
     const label = t.date < now ? '기한 지난 할 일' : t.date === now ? '오늘 할 일' : '다가오는 할 일'
-    out.push({ key: `t${t.id}`, title: `${label} · ${t.title}`, meta: t.date.replaceAll('-', '.'), to: paths.schedule })
+    out.push({ key: `t${t.id}`, title: `${label} · ${t.title}`, meta: `${projectName} · ${md(t.date)}`, to: paths.schedule })
   }
   for (const p of products.map(summarize).filter((x) => x.status === 'low')) {
-    out.push({ key: `p${p.id}`, title: `재고 보충 필요 · ${p.name}`, meta: `현재 재고 ${p.stock}개`, to: paths.product(p.id) })
+    out.push({ key: `p${p.id}`, title: `재고 보충 필요 · ${p.name}`, meta: `남은 수량 ${p.stock}개 · 보충 기준 ${p.restock}개`, to: paths.product(p.id) })
   }
   for (const d of docs) {
     const days = Math.floor((Date.now() - new Date(d.updated_at)) / 86400000)
@@ -35,11 +37,11 @@ async function collectNotices(projectId) {
 
 export function Notifications() {
   const { project } = useWorkspace()
-  const res = useLoad(() => collectNotices(project.id), [project.id])
+  const res = useLoad(() => collectNotices(project.id, project.name), [project.id, project.name])
   const notices = res.data || []
   return (
     <Shell section="notifications">
-      <Page title="알림함" subtitle={`${project.name}에서 확인이 필요한 소식을 모았어요.`}>
+      <Page title="알림함">
         <LoadState res={res}>
           {notices.length === 0 ? (
             <div className="card card--muted">
@@ -123,7 +125,7 @@ export function Account() {
 
   return (
     <Shell section="account">
-      <Page title="내 계정" subtitle="계정 정보를 확인하고 로그인 설정을 관리하세요.">
+      <Page title="내 계정">
         <div className="account-form stack-16">
           <Field id="account-name" label="이름" value={name} maxLength={50} onChange={(e) => setName(e.target.value)} />
           <Field id="account-email" label="이메일" type="email" value={session.user?.email || ''} readOnly

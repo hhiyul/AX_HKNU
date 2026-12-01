@@ -39,6 +39,7 @@ export const toProject = (p) => ({
   brandId: p.brand_id,
   name: p.name || '이름 없는 프로젝트',
   description: p.description || '',
+  goal: p.goal || '',
   note: p.note || '',
   stage: p.stage,
   purposes: p.purposes || [],

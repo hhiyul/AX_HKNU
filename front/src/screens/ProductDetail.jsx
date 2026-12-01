@@ -315,8 +315,8 @@ function Detail({ product, dialog, onSaved }) {
         }}>
         <div className="stack-16">
           <div className="cols-3">
-            <MetricCard label="오늘 판매량" value={records.data ? `${soldToday(records.data)}개` : '—'} note="오늘 남긴 판매 기록 합계" />
-            <MetricCard label="누적 판매량" value={`${s.sold}개`} note="옵션별 누적 판매량 합계" />
+            <MetricCard label="오늘 판매량" value={records.data ? `${soldToday(records.data)}개` : '—'} note="오늘 날짜의 판매 기록" />
+            <MetricCard label="누적 판매량" value={`${s.sold}개`} note="기존 판매 + 이후 판매 기록" />
             <MetricCard label="현재 재고" value={`${s.stock}개`} note={`제작 ${s.made} − 판매 ${s.sold} ± 조정`} />
           </div>
           {s.low.length > 0 && (
@@ -333,6 +333,7 @@ function Detail({ product, dialog, onSaved }) {
               <Button href={paths.productHistory(product.id)}>변동 이력 보기</Button>
             </div>
           )}
+          {!draft && <p className="t-ui c-body">제품별 수량은 옵션별 기록을 합산합니다. 반품·불량·증정은 재고 조정에 사유를 남겨주세요.</p>}
         </div>
         {product.options.length > 0 && <Section title="옵션별 수량"><OptionTable options={product.options} /></Section>}
         <FormLayout aside={
@@ -437,7 +438,7 @@ function History({ product }) {
                 <span style={{ width: 78 }}>{h.delta}</span><span style={{ width: 84 }}>{h.after}</span><span className="table__grow">{h.note}</span>
               </div>
             ))}
-            {!shown.length && <p className="t-ui table__empty">이 조건의 기록이 없어요.</p>}
+            {!shown.length && <p className="t-ui table__empty">{rows.length ? '이 조건의 기록이 없어요.' : '등록 후 남긴 제작·판매·조정 기록이 아직 없어요.'}</p>}
           </div>
           <p className="t-ui">기초 수량 기준: {product.quantity_date || '—'} · 제작 {s.made}개 / 누적 판매 {s.sold}개 / 재고 {s.stock}개<br />기존 누적 판매는 오늘 판매량과 신규 정산에 다시 반영하지 않습니다.</p>
         </div>
@@ -450,6 +451,16 @@ function History({ product }) {
       <p className="t-ui">기록을 잘못 남겼나요? 수량을 직접 덮어쓰지 않고 원기록을 남긴 채 재고 조정으로 정정해야 합니다.<br />판매 취소와 환불은 재고 조정만으로 처리되지 않습니다.</p>
     </Page>
   )
+}
+
+// 옵션 판매가가 비어 있으면 기본 판매가를 따른다(백엔드 규칙)
+function priceSplit(product) {
+  const base = product.options.filter((o) => o.sale_price == null).map((o) => o.name)
+  const own = product.options.filter((o) => o.sale_price != null)
+  return [
+    base.length ? `기본 금액 적용: ${base.join(' · ')}` : '기본 금액 적용 옵션 없음',
+    own.length ? `개별 금액: ${own.map((o) => `${o.name} ${won(o.sale_price)}`).join(' · ')}` : '',
+  ].filter(Boolean).join(' / ')
 }
 
 // ── HF-PRD-10E 제품 정보 수정 ─────────────
@@ -531,12 +542,15 @@ function Edit({ product, onSaved }) {
             <Button disabled={busy} onClick={() => input.current.click()}>사진 추가</Button>
           </div>
         </Section>
-        <Section title="기본 가격">
+        <Section title="기본 가격과 옵션별 적용">
           <div className="field-row">
             <Field id="edit-cost" label="기본 제작원가 (원)" inputMode="numeric" value={comma(f.cost)} onChange={(e) => setF({ ...f, cost: digits(e.target.value) })} />
             <Field id="edit-price" label="기본 판매가 (원)" inputMode="numeric" value={comma(f.sale_price)} onChange={(e) => setF({ ...f, sale_price: digits(e.target.value) })} />
           </div>
-          <p className="t-ui">기본 판매가를 바꾸면 기본 금액 적용 옵션의 판매가가 함께 바뀌어요.</p>
+          <p className="t-ui">
+            {priceSplit(product)}
+            <br />기본 가격을 바꾸면 기본 금액 적용 옵션만 변경됩니다. 기존 판매 금액은 유지됩니다.
+          </p>
           <div className="choice-row">
             {['실제 기록', '예상 가격'].map((b) => (
               <Choice key={b} selected={(b === '예상 가격') === f.price_estimated} onClick={() => setF({ ...f, price_estimated: b === '예상 가격' })}>{b}</Choice>

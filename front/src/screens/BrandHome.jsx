@@ -6,6 +6,8 @@ import { useLoad } from '../api/client.js'
 import { deleteBrand, deleteProjectForever, listProjects, updateProject } from '../api/workspace.js'
 import { go, paths } from '../router.js'
 import { toProject, useWorkspace } from '../workspace.jsx'
+import { listProducts } from '../api/products.js'
+import { listDocs } from '../api/docs.js'
 
 const STAGE = { planning: '기획 중', prototype: '시제품', ready: '판매 준비', selling: '판매 중' }
 const TABS = [['active', '진행 중'], ['archived', '보관함'], ['trash', '휴지통']]
@@ -19,6 +21,14 @@ function formatDate(iso) {
   if (!iso) return ''
   const d = new Date(iso)
   return `${d.getFullYear()}.${d.getMonth() + 1}.${d.getDate()} 수정`
+}
+
+// HF-WS-01 카드: 목적 | 제품 n개 · 문서 n개
+function ProjectMeta({ project }) {
+  const res = useLoad(() => Promise.all([listProducts(project.id), listDocs(project.id)]), [project.id])
+  const counts = res.data ? `제품 ${res.data[0].length}개 · 문서 ${res.data[1].length}개` : ''
+  const purposes = (project.purposes || []).join(' · ')
+  return <p className="t-ui c-body">{[purposes || STAGE[project.stage], counts || formatDate(project.updatedAt)].filter(Boolean).join('   |   ')}</p>
 }
 
 const errorText = (err) => {
@@ -99,7 +109,7 @@ export default function BrandHome() {
             <div key={p.id} className="project-card">
               <div className="project-card__body">
                 <p className="t-heading">{p.name}</p>
-                <p className="t-ui c-body">{[STAGE[p.stage], formatDate(p.updatedAt)].filter(Boolean).join('   |   ')}</p>
+                <ProjectMeta project={p} />
               </div>
               <div className="btn-row btn-row--tight">
                 {tab === 'active' && <>

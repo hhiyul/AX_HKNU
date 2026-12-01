@@ -53,7 +53,7 @@ export function SnsSetup({ conversation }) {
 
   return (
     <Shell section="chat">
-      <Page title="SNS 글 작성 조건" subtitle="참고할 제품과 글의 목적·말투·길이를 정하세요."
+      <Page title="SNS 글 작성 조건" subtitle="AI 채팅에서 선택한 제품을 참고해 글의 목적·말투·길이를 정하세요."
         actions={<Button href={back}>대화로 돌아가기</Button>}
         footer={{
           note: busy ? 'AI가 초안을 만들고 있어요…' : '참고 제품·목적·말투·길이를 확인한 뒤 초안을 만들어요.',

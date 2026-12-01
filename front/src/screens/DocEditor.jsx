@@ -77,7 +77,7 @@ function SectionCard({ s, value, onChange, onBlur, onSave, onReview, onAi, onDis
   const dirty = value !== s.text
   return (
     <section className="doc-section" id={s.section_id} ref={refEl}>
-      <h2 className="t-section">{s.title}{s.required ? '' : ' · 선택'}</h2>
+      <h2 className="t-section">{s.section_id} · {s.title}{s.required && <span className="req-badge">필수</span>}</h2>
       <p className="t-control">{s.question}</p>
       <div className="field">
         <label className="visually-hidden" htmlFor={`sec-${s.section_id}`}>{s.title}</label>
@@ -279,7 +279,7 @@ function Editor({ doc: initial, section, dialog: initialPanel }) {
           <div className="choice-row choice-row--tight choice-row--scroll">
             {sections.map((s) => (
               <Choice key={s.section_id} selected={active === s.section_id} onClick={() => jump(s.section_id)}>
-                {s.section_id} {s.state === 'REVIEWED' ? '✓' : ''}
+                {s.section_id} {s.title.split(' ').pop()}{s.state === 'REVIEWED' ? ' ✓' : ''}
               </Choice>
             ))}
           </div>

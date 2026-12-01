@@ -66,7 +66,7 @@ export default function AllConversations({ open: initial }) {
   return (
     <Shell section="chat" activeConversation="all">
       <Page title="전체 대화" subtitle={`${project.name} · ${tab === 'trash' ? '휴지통' : '전체'} ${all.length}개 · 최근 업데이트순`}
-        actions={<Button tone="ink" href={paths.chatNew}>＋ 새 채팅</Button>}>
+        actions={<Button href={paths.chatNew}>＋ 새 대화</Button>}>
         <div className="choice-row choice-row--tight">
           <Choice selected={tab === 'active'} onClick={() => setTab('active')}>대화</Choice>
           <Choice selected={tab === 'trash'} onClick={() => setTab('trash')}>휴지통</Choice>
@@ -106,7 +106,7 @@ export default function AllConversations({ open: initial }) {
             ))}
             {!rows.length && (
               <p className="t-control table__empty">
-                {all.length ? '검색 결과가 없어요.' : tab === 'trash' ? '휴지통이 비어 있어요.' : '아직 나눈 대화가 없어요. 새 채팅을 시작해보세요.'}
+                {all.length ? '검색 결과가 없어요.' : tab === 'trash' ? '휴지통이 비어 있어요.' : '아직 나눈 대화가 없어요. 새 대화을 시작해보세요.'}
               </p>
             )}
           </div>

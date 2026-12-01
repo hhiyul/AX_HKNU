@@ -69,11 +69,17 @@ export function Photo({ src, alt = '', label, meta = '대표 이미지', width =
   )
 }
 
+// "이름 · 필수" 라벨은 HF처럼 옅은 파랑 '필수' 표시로 보여준다.
+export function LabelText({ children }) {
+  if (typeof children !== 'string' || !/\s·\s필수$/.test(children)) return children
+  return <>{children.replace(/\s·\s필수$/, '')}<span className="req-badge">필수</span></>
+}
+
 // HF / Workspace / textarea
 export function TextField({ label, placeholder, help, id, ...rest }) {
   return (
     <div className="field">
-      <label className="t-control" htmlFor={id}>{label}</label>
+      <label className="t-control" htmlFor={id}><LabelText>{label}</LabelText></label>
       <textarea id={id} className="field__input" placeholder={placeholder} {...rest} />
       {help && <p className="t-ui">{help}</p>}
     </div>
@@ -93,9 +99,10 @@ export function SuggestedAction({ title, body, action = '시작하기', href, on
   )
 }
 
-export function PageHeading({ title, subtitle, actions }) {
+export function PageHeading({ eyebrow, title, subtitle, actions }) {
   return (
     <header className="page-heading container">
+      {eyebrow && <p className="t-ui c-body page-heading__eyebrow">{eyebrow}</p>}
       <div className="page-heading__row">
         <h1 className="t-page">{title}</h1>
         {actions && <div className="btn-row btn-row--tight">{actions}</div>}
@@ -145,7 +152,7 @@ export function Field({ label, help, id, multiline, className, ...rest }) {
   const Tag = multiline ? 'textarea' : 'input'
   return (
     <div className={['field', className].filter(Boolean).join(' ')}>
-      <label className="t-control" htmlFor={id}>{label}</label>
+      <label className="t-control" htmlFor={id}><LabelText>{label}</LabelText></label>
       <Tag id={id} className={multiline ? 'field__input' : 'field__input field__input--line'} {...rest} />
       {help && <p className="t-ui">{help}</p>}
     </div>
@@ -157,7 +164,7 @@ export function Choice({ selected, onClick, children }) {
   return (
     <button type="button" className="choice" aria-pressed={!!selected} onClick={onClick}>
       <span>{children}</span>
-      {selected && <img src={checkIcon} width="16" height="16" alt="" />}
+      {selected && <img src={checkIcon} width="20" height="20" alt="" />}
     </button>
   )
 }
@@ -170,7 +177,7 @@ export function ChoiceGroup({ label, help, options, value, onChange, multiple = 
   }
   return (
     <div className="field" role="group" aria-label={label}>
-      <p className="t-control">{label}</p>
+      {label && <p className="t-control"><LabelText>{label}</LabelText></p>}
       <div className="choice-row">
         {options.map((o) => <Choice key={o} selected={value.includes(o)} onClick={() => toggle(o)}>{o}</Choice>)}
       </div>

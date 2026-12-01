@@ -25,7 +25,11 @@
   --blue-hover: #3a4eb8;
   --soft-hover: #e4e8ff;
   --rail: #22252d;
+  --rail-top: #6f7893;
   --on-rail: #ffffff;
+  /* HF 레일·로그인 패널: 아래(레일)·위(로그인)에서 밝아지는 그러데이션 */
+  --rail-gradient: linear-gradient(180deg, #22252d 0%, #6f7993 100%);
+  --auth-gradient: linear-gradient(180deg, #6f7893 0%, #22252d 100%);
   color-scheme: light;
 
   /* 기존 이름 호환 */
@@ -85,5 +89,7 @@
   --soft-hover: #2e3660;
   --rail: #0c0e11;
   --on-rail: #e8eaf0;
+  --rail-gradient: linear-gradient(180deg, #0c0e11 0%, #3a4150 100%);
+  --auth-gradient: linear-gradient(180deg, #3a4150 0%, #0c0e11 100%);
   color-scheme: dark;
 }
