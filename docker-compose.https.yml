@@ -1,0 +1,12 @@
+# HTTPS(443)를 여는 덧붙임 설정. 인증서를 넣어 둔 서버에서만 켠다(로컬 실행에는 필요 없음).
+# 켜는 법: 서버 ~/AX_HKNU/.env 에 아래 줄을 넣으면 deploy.yml의 `docker compose up`이 두 파일을 함께 읽는다.
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.https.yml
+# 인증서: Cloudflare SSL/TLS > 원본 서버 에서 만든 Origin 인증서를
+#   ${CERT_DIR:-./certs}/origin.pem, origin.key 로 둔다(*.pem, *.key는 git에서 빠진다).
+services:
+  react-front:
+    ports:
+      - "${HTTPS_PORT:-443}:443"
+    volumes:
+      - ./front/nginx-https.conf:/etc/nginx/conf.d/https.conf:ro
+      - ${CERT_DIR:-./certs}:/etc/nginx/certs:ro
