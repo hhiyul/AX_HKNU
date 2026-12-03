@@ -8,6 +8,8 @@ class Settings(BaseSettings):
     mongo_details: str = ""
     jwt_secret: str = ""
     cookie_secure: bool = False
+    # 구글 로그인 OAuth 클라이언트 ID. 비우면 구글 로그인 버튼이 숨는다.
+    google_client_id: str = ""
     upload_dir: str = "/data/uploads"
     # AI 채팅. demo는 실제 호출 없는 모의 응답이고, openai로 바꾸면 비용이 든다.
     ai_provider: Literal["demo", "openai"] = "demo"

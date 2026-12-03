@@ -7,9 +7,9 @@ from pymongo.errors import DuplicateKeyError
 from app.db import get_db
 from app.deps import current_user
 from app.errors import AppError
-from app.schemas.auth import LoginRequest, SignupRequest, UserOut
+from app.schemas.auth import GoogleConfigOut, GoogleLoginRequest, LoginRequest, SignupRequest, UserOut
 from app.schemas.common import to_api
-from app.services import rate_limit
+from app.services import google_auth, rate_limit
 from app.services.auth import (
     clear_auth_cookie,
     hash_password,
@@ -47,10 +47,35 @@ async def login(body: LoginRequest, request: Request, response: Response, db: As
     address = rate_limit.client_address(request)
     rate_limit.check_login(body.email, address)
     user = await db.users.find_one({"email": body.email})
-    if not await verify_password(body.password, user["password_hash"] if user else None):
+    # 구글로만 가입한 계정은 비밀번호가 없다.
+    if not await verify_password(body.password, user.get("password_hash") if user else None):
         rate_limit.login_failed(body.email, address)
         raise AppError(401, "INVALID_CREDENTIALS", "이메일 또는 비밀번호가 올바르지 않습니다.")
     rate_limit.login_succeeded(body.email)
+    set_auth_cookie(response, user["_id"])
+    return to_api(user)
+
+
+@router.get("/google/config", response_model=GoogleConfigOut)
+async def google_config():
+    # 화면이 구글 버튼을 그릴지 정한다. 클라이언트 ID는 공개 값이다.
+    return {"client_id": google_auth.client_id()}
+
+
+@router.post("/google", response_model=UserOut)
+async def google_login(
+    body: GoogleLoginRequest, request: Request, response: Response, db: AsyncDatabase = Depends(get_db)
+):
+    require_auth_configured()
+    address = rate_limit.client_address(request)
+    rate_limit.check_address(address)
+    try:
+        account = await google_auth.verify_credential(body.credential)
+    except AppError as err:
+        if err.status == 401:
+            rate_limit.addresses.fail(address)
+        raise
+    user = await google_auth.find_or_create_user(db, account)
     set_auth_cookie(response, user["_id"])
     return to_api(user)
 

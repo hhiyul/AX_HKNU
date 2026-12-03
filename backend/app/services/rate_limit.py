@@ -59,11 +59,19 @@ def client_address(request: Request) -> str:
     return request.client.host if request.client else "unknown"
 
 
-def check_login(email: str, address: str) -> None:
-    wait = max(emails.retry_after(email.lower()), addresses.retry_after(address))
+def _raise_if_waiting(wait: int) -> None:
     if wait:
         minutes = math.ceil(wait / 60)
         raise AppError(429, "LOGIN_RATE_LIMITED", f"로그인 시도가 많아 잠시 막았습니다. {minutes}분 뒤에 다시 시도해 주세요.")
+
+
+def check_login(email: str, address: str) -> None:
+    _raise_if_waiting(max(emails.retry_after(email.lower()), addresses.retry_after(address)))
+
+
+def check_address(address: str) -> None:
+    """이메일을 모르는 로그인(구글)은 주소(IP)로만 센다."""
+    _raise_if_waiting(addresses.retry_after(address))
 
 
 def login_failed(email: str, address: str) -> None:
