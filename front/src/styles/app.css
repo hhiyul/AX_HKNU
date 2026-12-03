@@ -2298,6 +2298,24 @@ span.auth-link { cursor: default; }
 }
 
 .auth-btn:disabled { cursor: default; }
+
+/* 구글 로그인: '또는' 구분선과 구글 공식 버튼(구글이 iframe으로 그림) */
+.auth-divider {
+  display: flex;
+  align-items: center;
+  gap: var(--space-16);
+}
+.auth-divider::before,
+.auth-divider::after {
+  content: '';
+  flex: 1;
+  border-top: 1px solid var(--outline-border);
+}
+.auth-google {
+  display: flex;
+  justify-content: center;
+  min-height: 44px;
+}
 .auth-btn--primary:disabled:not([aria-busy='true']) { opacity: 0.4; }
 
 .auth-spinner {

@@ -45,11 +45,11 @@ COLLECTIONS = {
     "users": build_schema(
         required={
             "email": "string",
-            "password_hash": "string",
             "creator_name": "string",
             **TIMESTAMPS,
         },
-        optional={},
+        # 구글로만 가입한 계정은 password_hash가 없다. google_sub는 구글 계정 고유 번호.
+        optional={"password_hash": ["string"], "google_sub": ["string"]},
     ),
     "brands": build_schema(
         required={
@@ -332,7 +332,10 @@ INDEXES = {
     "stock_records": [([("project_id", ASCENDING), ("product_id", ASCENDING), ("date", DESCENDING)], {}),
                       ([("project_id", ASCENDING), ("type", ASCENDING), ("date", DESCENDING)], {})],
     "sns_posts": [([("project_id", ASCENDING), ("updated_at", DESCENDING)], {})],
-    "users": [([("email", ASCENDING)], UNIQUE)],
+    "users": [
+        ([("email", ASCENDING)], UNIQUE),
+        ([("google_sub", ASCENDING)], {"unique": True, "partialFilterExpression": {"google_sub": {"$type": "string"}}}),
+    ],
     "brands": [([("user_id", ASCENDING), ("created_at", DESCENDING)], {})],
     "projects": [
         ([("user_id", ASCENDING), ("updated_at", DESCENDING)], {}),

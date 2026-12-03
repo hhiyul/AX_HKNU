@@ -1,7 +1,51 @@
 {
   "version": "0.0.1",
   "configurations": [
-    { "name": "front-dev", "runtimeExecutable": "C:/Program Files/nodejs/node.exe", "runtimeArgs": ["front/node_modules/vite/bin/vite.js", "front", "--port", "5173", "--strictPort"], "port": 5173 },
-    { "name": "front-docker", "runtimeExecutable": "docker", "runtimeArgs": ["run", "--rm", "--name", "ax-front-dev", "-p", "5173:5173", "-v", "C:/Users/USER-PC/IdeaProjects/AX_HKNU/front:/app", "-v", "/app/node_modules", "-w", "/app", "-e", "CHOKIDAR_USEPOLLING=true", "node:22-alpine", "sh", "-c", "npm ci && npx vite --host 0.0.0.0 --port 5173 --strictPort"], "port": 5173 }
+    {
+      "name": "front-dev",
+      "runtimeExecutable": "C:/Program Files/nodejs/node.exe",
+      "runtimeArgs": [
+        "front/node_modules/vite/bin/vite.js",
+        "front",
+        "--port",
+        "5173",
+        "--strictPort"
+      ],
+      "port": 5173
+    },
+    {
+      "name": "front-docker",
+      "runtimeExecutable": "docker",
+      "runtimeArgs": [
+        "run",
+        "--rm",
+        "--name",
+        "ax-front-dev",
+        "-p",
+        "5173:5173",
+        "-v",
+        "C:/Users/USER-PC/IdeaProjects/AX_HKNU/front:/app",
+        "-v",
+        "/app/node_modules",
+        "-w",
+        "/app",
+        "-e",
+        "CHOKIDAR_USEPOLLING=true",
+        "node:22-alpine",
+        "sh",
+        "-c",
+        "npm ci && npx vite --host 0.0.0.0 --port 5173 --strictPort"
+      ],
+      "port": 5173
+    },
+    {
+      "name": "front-dev-google",
+      "runtimeExecutable": "cmd",
+      "runtimeArgs": [
+        "/c",
+        "set AX_API_PROXY_TARGET=http://localhost:8001&& node front/node_modules/vite/bin/vite.js front --port 5173 --strictPort"
+      ],
+      "port": 5173
+    }
   ]
 }

@@ -19,6 +19,15 @@ class LoginRequest(RequestModel):
     password: str = Field(max_length=128)
 
 
+class GoogleLoginRequest(RequestModel):
+    # 구글이 화면에 준 ID 토큰(JWT)
+    credential: str = Field(min_length=1, max_length=4096)
+
+
+class GoogleConfigOut(BaseModel):
+    client_id: str | None
+
+
 Theme = Literal["light", "dark", "system"]
 
 

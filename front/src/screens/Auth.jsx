@@ -2,6 +2,7 @@
 // 백엔드가 없어 입력값은 화면 안에서만 쓰고, 상태는 ?state= 로도 바로 열 수 있다.
 import { useEffect, useState } from 'react'
 import { Toast } from '../components/ui.jsx'
+import { GoogleSignIn } from '../components/GoogleSignIn.jsx'
 import { go, paths } from '../router.js'
 import * as authApi from '../api/auth.js'
 import { SAMPLE_MODE } from '../api/client.js'
@@ -169,6 +170,8 @@ export function Login({ state }) {
           <AuthLink href={paths.authReset}>비밀번호를 잊으셨나요?</AuthLink>
           <AuthLink href={paths.authSignup}>회원가입</AuthLink>
         </div>
+        <GoogleSignIn onError={setFailed}
+          onSignedIn={(user) => { session.signedIn(user); go(paths.loginBrand) }} />
       </form>
       <footer className="auth__footer">
         <div className="auth__links">
@@ -269,6 +272,8 @@ export function Signup() {
         <AuthButton onClick={submit} disabled={busy} aria-busy={busy}>
           {busy ? <><span className="auth-spinner" aria-hidden="true" />가입하는 중</> : '인증 메일 보내기'}
         </AuthButton>
+        <GoogleSignIn text="signup_with" onError={setServerError}
+          onSignedIn={(user) => { session.signedIn(user); go(paths.loginBrand) }} />
         <AuthButton tone="outline" href={paths.login}>로그인으로 돌아가기</AuthButton>
       </div>
     </AuthLayout>
