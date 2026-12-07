@@ -1082,12 +1082,150 @@
   }
 }
 @media (max-width: 900px) {
+  /* 대화창은 위쪽 메뉴 줄(56)을 뺀 화면 높이 안에서 대화만 스크롤하고 입력창은 아래에 둔다 */
   .ai-chat {
-    height: auto;
-    min-height: 100vh;
+    height: calc(100dvh - 56px);
   }
   .ai-chat__head {
     flex-wrap: wrap;
+    gap: 12px;
+    padding: 16px 0 12px;
+  }
+  .ai-chat__title {
+    flex-basis: 100%;
+    font-size: 22px;
+    line-height: 28px;
+  }
+  .ai-chat__actions .hf-btn,
+  .ai-chat__actions .hf-btn:first-child {
+    height: 40px;
+    padding: 0 10px;
+  }
+  .ai-welcome {
+    padding: 0;
+  }
+  .ai-welcome__presets .ai-preset {
+    max-width: 100%;
+    height: auto;
+    min-height: 40px;
+    white-space: normal;
+  }
+  .ai-dock {
+    padding: 24px 0 12px;
+  }
+  .ai-composer {
+    padding: 10px 12px;
+  }
+  .ai-composer__input {
+    max-height: 160px;
+  }
+  .ai-composer__bar {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .ai-composer__scope {
+    order: -1;
+    flex-basis: 100%;
+    font-size: 13px;
+  }
+  .ai-composer__bar .hf-btn {
+    height: 40px;
+    padding: 0 10px;
+  }
+  .ai-composer__bar .ai-send {
+    margin-left: auto;
+  }
+  .ai-latest {
+    bottom: 180px;
+  }
+  .ai-all__search {
+    flex-wrap: wrap;
+    gap: 8px;
+    padding-bottom: 16px;
+  }
+  .ai-all__search .hf-field {
+    flex-basis: 100%;
+  }
+  .ai-all__search > .hf-btn {
+    margin-left: 0;
+  }
+  .ai-all__row {
+    flex-wrap: wrap;
+    gap: 8px 12px;
+    min-height: 0;
+    padding: 16px 4px;
+  }
+  .ai-all__info {
+    flex-basis: 100%;
+  }
+  .ai-all__date {
+    width: auto;
+    flex: 1;
+    text-align: left;
+  }
+  .ai-task-row {
+    grid-template-columns: 44px minmax(0, 1fr);
+  }
+  .ai-task-row > :last-child {
+    grid-column: 2;
+  }
+  .ai-next {
+    padding: 16px;
+  }
+  .ai-pos__preview {
+    width: min(300px, calc(100vw - 64px));
+  }
+  /* SNS 글 */
+  .ai-sns {
+    height: auto;
+  }
+  .ai-sns__head {
+    padding: 16px 0 12px;
+  }
+  .ai-sns__title {
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .ai-sns__title h1 {
+    flex-basis: 100%;
+    font-size: 22px;
+    line-height: 28px;
+  }
+  .ai-sns__scroll {
+    overflow: visible;
+  }
+  .ai-sns__label-row {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .ai-sns__preview {
+    max-width: none;
+  }
+  .ai-sns__foot {
+    position: sticky;
+    bottom: 0;
+    z-index: 6;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 12px 0;
+    background: var(--ax-bg-canvas);
+    border-top: 1px solid var(--ax-border-subtle);
+  }
+  .ai-sns__foot > * {
+    flex: 1 1 auto;
+  }
+  .ai-sns__foot > p {
+    flex: 1 1 100% !important;
+  }
+  .ai-sns__images {
+    gap: 8px;
+  }
+  .ai-sns__img img {
+    height: auto;
+    aspect-ratio: 1;
+  }
+  .ai-sns__task {
+    padding: 16px;
   }
   .ai-chat__actions {
     flex-wrap: wrap;

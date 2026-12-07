@@ -1087,3 +1087,144 @@ button.prd-hrow--rec:hover {
   background: var(--ax-bg-subtle);
   margin: 0;
 }
+
+/* ── 좁은 화면(모바일) ── */
+@media (max-width: 900px) {
+  .prd-page {
+    gap: 24px;
+  }
+  .prd-head-actions,
+  .prd-row-actions,
+  .prd-choice,
+  .prd-search,
+  .prd-dlg__actions,
+  .prd-wide-head {
+    flex-wrap: wrap;
+  }
+  .prd-metrics,
+  .prd-two,
+  .prd-dims,
+  .prd-fields3,
+  .prd-pay {
+    grid-template-columns: 1fr;
+  }
+  .prd-metrics {
+    gap: 12px;
+  }
+  .prd-sum,
+  .prd-metric,
+  .prd-box {
+    padding: 16px;
+  }
+  .prd-metric__label {
+    font-size: 14px;
+  }
+  .prd-next,
+  .prd-state {
+    flex-wrap: wrap;
+    gap: 6px 12px;
+    padding: 14px 16px;
+  }
+  .prd-next__title {
+    flex-basis: 100%;
+  }
+  .prd-next__col,
+  .prd-next__col--sm,
+  .prd-next__end,
+  .prd-state > :last-child {
+    width: auto;
+    text-align: left;
+  }
+  .prd-task {
+    min-height: 0;
+  }
+  .prd-work {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .prd-work__img {
+    width: 100%;
+  }
+  .prd-steps {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+  }
+  .prd-step {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 2px;
+    height: auto;
+    min-height: 56px;
+    padding: 8px 10px;
+  }
+  .prd-step__label {
+    font-size: 13px;
+  }
+  .prd-step__label small {
+    display: none;
+  }
+  /* 가로로 긴 표는 표 안에서만 옆으로 밀어 본다 */
+  .prd-table,
+  .prd-otable,
+  .prd-rtable,
+  .prd-hist {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .prd-footer {
+    left: 0;
+    padding: 0;
+  }
+  .prd-tr {
+    min-width: 600px;
+  }
+  .prd-orow,
+  .prd-rrow {
+    min-width: 720px;
+  }
+  .prd-hrow,
+  .prd-hist .prd-linked,
+  .prd-hist__foot {
+    min-width: 760px;
+  }
+  .prd-hist__bar {
+    flex-wrap: wrap;
+    gap: 12px;
+    padding: 12px 16px;
+    min-width: 0;
+    position: sticky;
+    left: 0;
+  }
+  .prd-hist__select {
+    width: 100%;
+  }
+  .prd-filters {
+    flex-wrap: wrap;
+    gap: 4px 8px;
+  }
+  .prd-filters__sort {
+    margin-left: 0;
+  }
+  .prd-filter {
+    padding: 0 10px;
+  }
+  .prd-footer__in {
+    flex-wrap: wrap;
+    min-height: 0;
+    padding: 12px 16px;
+    gap: 8px 12px;
+  }
+  .prd-footer__text {
+    flex-basis: 100%;
+  }
+  .prd-footer__in .hf-btn {
+    flex: 1 1 auto;
+  }
+  .prd-thumbs {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .prd-linked__vals {
+    flex-wrap: wrap;
+  }
+}

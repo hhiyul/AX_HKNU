@@ -803,3 +803,91 @@ textarea.sc-box {
 .sc-actions-end .hf-btn {
   font-weight: 400;
 }
+
+/* ── 좁은 화면(모바일): 달력 칸을 작게, 오른쪽 패널은 달력 아래로 ── */
+@media (max-width: 900px) {
+  .sc-page {
+    gap: 16px;
+    padding: 20px 0 40px;
+  }
+  .sc-head h1 {
+    font-size: 24px;
+    line-height: 30px;
+  }
+  .sc-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
+  .sc-view {
+    flex: 1;
+    min-width: 0;
+    font-size: 14px;
+    padding: 0 8px;
+  }
+  .sc-scopes {
+    width: 100%;
+  }
+  .sc-scope {
+    padding: 0 6px;
+    font-size: 13px;
+  }
+  .sc-body {
+    flex-direction: column;
+    gap: 16px;
+  }
+  .sc-nav__center .sc-today {
+    position: static;
+    margin-left: 8px;
+  }
+  .sc-day {
+    height: 64px;
+    gap: 3px;
+    padding: 4px 3px;
+    align-items: center;
+  }
+  .sc-day__num {
+    font-size: 13px;
+    width: 22px;
+    height: 22px;
+  }
+  .sc-chip {
+    padding: 1px 3px;
+    border-left-width: 2px;
+    font-size: 10px;
+    line-height: 13px;
+  }
+  .sc-more {
+    font-size: 10px;
+    padding-left: 0;
+  }
+  .sc-month--compact .sc-day {
+    height: 52px;
+  }
+  .sc-month--compact .sc-chip {
+    width: 100%;
+  }
+  .sc-agenda {
+    height: auto;
+    max-height: 70dvh;
+    padding: 16px;
+  }
+  .sc-panel-slot {
+    width: 100%;
+    min-height: 0;
+  }
+  .sc-panel-slot > .sc-panel {
+    position: static;
+  }
+  .sc-panel {
+    padding: 16px;
+    gap: 16px;
+  }
+  .sc-notice {
+    padding: 14px 16px;
+  }
+  .sc-inline,
+  .sc-actions-end {
+    flex-wrap: wrap;
+  }
+}

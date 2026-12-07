@@ -518,3 +518,146 @@
 }
 .dc-modal-sheet .dc-sheet { width: 374px; }
 .dc-modal-formats { flex: 1; min-width: 0; }
+
+/* ── 좁은 화면(모바일) ── */
+@media (max-width: 900px) {
+  .dc-page {
+    gap: 24px;
+  }
+  .dc-page--footer {
+    padding-bottom: 160px;
+  }
+  .dc-row {
+    flex-wrap: wrap;
+  }
+  .dc-tabs {
+    flex-wrap: wrap;
+    gap: 8px 12px;
+  }
+  .dc-tabs > :first-child {
+    max-width: 100%;
+    overflow-x: auto;
+  }
+  .dc-tabs__scope {
+    flex-basis: 100%;
+    justify-content: flex-start;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .dc-tabs__brand {
+    text-align: left;
+  }
+  .dc-search,
+  .dc-filters {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .dc-search__input {
+    flex-basis: 100%;
+    height: 48px;
+  }
+  .dc-choice,
+  .dc-pick {
+    padding: 0 12px;
+  }
+  .dc-doc,
+  .dc-ref,
+  .dc-review {
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 12px 16px;
+    min-height: 0;
+    padding: 16px;
+  }
+  .dc-doc__id,
+  .dc-ref__id {
+    flex-basis: 100%;
+  }
+  .dc-doc__state,
+  .dc-doc__tasks,
+  .dc-ref__type,
+  .dc-review__state {
+    width: auto;
+    flex: 1 1 140px;
+  }
+  .dc-review__acts {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .dc-box,
+  .dc-task,
+  .dc-template,
+  .dc-issue,
+  .dc-cand,
+  .dc-side__box,
+  .dc-empty-box {
+    padding: 16px;
+  }
+  .dc-summary,
+  .dc-templates,
+  .dc-products,
+  .dc-approach,
+  .dc-2col {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  .dc-footer {
+    left: 0;
+    padding: 0;
+  }
+  .dc-footer__bar {
+    border-left: 0;
+    border-right: 0;
+  }
+  .dc-footer__inner {
+    flex-wrap: wrap;
+    min-height: 0;
+    padding: 12px 16px;
+    gap: 8px;
+  }
+  .dc-footer__text {
+    flex-basis: 100%;
+  }
+  .dc-footer__inner .hf-btn {
+    flex: 1 1 auto;
+  }
+  .dc-preview {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 24px;
+  }
+  .dc-side {
+    position: static;
+    width: 100%;
+    gap: 16px;
+  }
+  .dc-sheet {
+    min-height: 0;
+    padding: 20px 16px;
+    gap: 16px;
+  }
+  .dc-sheet p,
+  .dc-sheet ul {
+    font-size: 15px;
+  }
+  .dc-sheet table,
+  .dc-table {
+    display: block;
+    overflow-x: auto;
+  }
+  .dc-imgs {
+    grid-template-columns: 1fr;
+  }
+  .dc-modal-wrap {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .dc-modal-sheet {
+    width: 100%;
+    max-height: 50dvh;
+    padding: 12px;
+  }
+  .dc-modal-sheet .dc-sheet {
+    width: 100%;
+  }
+}

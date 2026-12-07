@@ -478,7 +478,7 @@ function StepQuantity({ p, set, errText }) {
       <div className="prd-two prd-two--16" style={{ alignItems: 'center' }}>
         <Field label="기초 수량 기준일" required error={errText('baseDate')}>
           {({ id, invalid }) => (
-            <Input id={id} type="date" className="prd-input" style={{ width: 400 }} invalid={invalid} max={today()} value={p.baseDate || ''} onChange={(e) => set({ baseDate: e.target.value })} />
+            <Input id={id} type="date" className="prd-input" style={{ width: 400, maxWidth: '100%' }} invalid={invalid} max={today()} value={p.baseDate || ''} onChange={(e) => set({ baseDate: e.target.value })} />
           )}
         </Field>
         <p className="prd-text prd-pre">{'이미 보유한 수량과 기존 누적 판매량을 등록합니다.\n일자가 없는 기존 판매량은 오늘 판매량과 새 정산에 다시 반영하지 않습니다.'}</p>

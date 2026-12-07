@@ -6,6 +6,7 @@ import { go } from '../../lib/router.js'
 import { useStore } from '../../data/store.js'
 import { Button } from '../../ui/kit.jsx'
 import ProfileMenu from '../../ui/ProfileMenu.jsx'
+import { SideNav } from '../../ui/Shell.jsx'
 import Avatar from '../../ui/Avatar.jsx'
 import './start.css'
 
@@ -15,44 +16,46 @@ export function MiniShell({ title, sub, children }) {
   const user = useStore((s) => s.user)
   return (
     <div className="hf-app">
-      <nav className="hf-rail" aria-label="워크스페이스">
-        <span className="hf-rail__logo" aria-label="AX STUDIO">
-          AX
-        </span>
-        <div className="hf-rail__group">
-          <button type="button" className="hf-rail__btn" aria-label="워크스페이스 홈" title="워크스페이스 홈" onClick={() => go('/workspace')}>
-            <House size={24} aria-hidden />
-          </button>
-        </div>
-        <div className="hf-rail__bottom">
-          <button type="button" className="hf-rail__btn" aria-label="내 계정" aria-expanded={menu} onClick={() => setMenu((v) => !v)}>
-            <Avatar user={user} size={24} />
-          </button>
-          {menu && <ProfileMenu onClose={() => setMenu(false)} />}
-        </div>
-      </nav>
-      <nav className="hf-nav" aria-label="메뉴">
-        <div className="hf-nav__context">
-          <span className="hf-nav__eyebrow">WORKSPACE</span>
-          <strong className="t-18s">{title}</strong>
-          <span className="t-14r">{sub}</span>
-        </div>
-        <div className="hf-nav__menus">
-          <button type="button" className="hf-nav__item" onClick={() => go('/workspace')}>
-            <House size={24} aria-hidden />홈
-          </button>
-        </div>
-        <div className="hf-nav__common">
-          <button type="button" className="hf-nav__item" onClick={() => go('/notifications')}>
-            <Bell size={24} aria-hidden />
-            알림함
-          </button>
-          <button type="button" className="hf-nav__item" onClick={() => go('/settings')}>
-            <Settings size={24} aria-hidden />
-            설정
-          </button>
-        </div>
-      </nav>
+      <SideNav title={title}>
+        <nav className="hf-rail" aria-label="워크스페이스">
+          <span className="hf-rail__logo" aria-label="AX STUDIO">
+            AX
+          </span>
+          <div className="hf-rail__group">
+            <button type="button" className="hf-rail__btn" aria-label="워크스페이스 홈" title="워크스페이스 홈" onClick={() => go('/workspace')}>
+              <House size={24} aria-hidden />
+            </button>
+          </div>
+          <div className="hf-rail__bottom">
+            <button type="button" className="hf-rail__btn" aria-label="내 계정" aria-expanded={menu} onClick={() => setMenu((v) => !v)}>
+              <Avatar user={user} size={24} />
+            </button>
+            {menu && <ProfileMenu onClose={() => setMenu(false)} />}
+          </div>
+        </nav>
+        <nav className="hf-nav" aria-label="메뉴">
+          <div className="hf-nav__context">
+            <span className="hf-nav__eyebrow">WORKSPACE</span>
+            <strong className="t-18s">{title}</strong>
+            <span className="t-14r">{sub}</span>
+          </div>
+          <div className="hf-nav__menus">
+            <button type="button" className="hf-nav__item" onClick={() => go('/workspace')}>
+              <House size={24} aria-hidden />홈
+            </button>
+          </div>
+          <div className="hf-nav__common">
+            <button type="button" className="hf-nav__item" onClick={() => go('/notifications')}>
+              <Bell size={24} aria-hidden />
+              알림함
+            </button>
+            <button type="button" className="hf-nav__item" onClick={() => go('/settings')}>
+              <Settings size={24} aria-hidden />
+              설정
+            </button>
+          </div>
+        </nav>
+      </SideNav>
       <main className="hf-main hf-main--full">
         <div className="hf-main__inner">{children}</div>
       </main>
@@ -193,7 +196,14 @@ export function Dialog({ title, onClose, width = 640, r16, children, label }) {
   }, [onClose])
   return createPortal(
     <div className="hf-dim" onMouseDown={(e) => e.target === e.currentTarget && onClose?.()}>
-      <div ref={ref} className={`st-dialog ${r16 ? 'st-dialog--r16' : ''}`} style={{ width: `min(${width}px, 100%)` }} role="dialog" aria-modal="true" aria-label={label || title}>
+      <div
+        ref={ref}
+        className={`st-dialog ${r16 ? 'st-dialog--r16' : ''}`}
+        style={{ width: `min(${width}px, 100%)` }}
+        role="dialog"
+        aria-modal="true"
+        aria-label={label || title}
+      >
         {title && (
           <div className="st-dialog__head">
             <h2>{title}</h2>
