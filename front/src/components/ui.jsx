@@ -124,10 +124,10 @@ export function FormField({ label, hint, multiline, value, onChange, placeholder
   )
 }
 
-export function Modal({ children, onClose, width = 640, radius = 16, style }) {
+export function Modal({ children, onClose, width = 640, radius = 16, style, className = '' }) {
   return (
     <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose?.()}>
-      <div className="modal" role="dialog" aria-modal="true" style={{ width, borderRadius: radius, ...style }}>
+      <div className={`modal ${className}`} role="dialog" aria-modal="true" style={{ width, borderRadius: radius, ...style }}>
         {children}
       </div>
     </div>

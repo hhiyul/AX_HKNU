@@ -89,19 +89,48 @@ export function Navigation({ scope = 'project', active }) {
 }
 
 /* 기본 앱 화면: 레일 + 내비게이션 + 작업 영역 */
+/* 좁은 화면(1024px 이하) 위쪽 줄: 메뉴 열기 + 현재 메뉴 이름. 데스크톱에서는 CSS로 숨긴다 */
+function MobileTopBar({ scope, active, onMenu }) {
+  const { brand, project } = useSession()
+  const current = WORK_MENUS.find((m) => m.key === active)
+  const title = current?.label || (scope === 'workspace' || !project ? brand?.name || 'AX STUDIO' : project.name)
+  return (
+    <header className="mtop">
+      <button type="button" className="mtop__btn" aria-label="메뉴 열기" onClick={onMenu}>
+        <Icon name="menu" />
+      </button>
+      <p className="t-16sb grow mtop__title">{title}</p>
+      <button type="button" className="mtop__btn" aria-label="알림함" onClick={() => openPanel('notifications')}>
+        <Icon name="bell" />
+      </button>
+    </header>
+  )
+}
+
 export function AppShell({ scope, active, children, workClass = '', overlay, railBadge }) {
   const [panel, setPanel] = useState(null)
+  const [navOpen, setNavOpen] = useState(false)
   useEffect(() => {
-    const on = (e) => setPanel(e.detail)
+    const on = (e) => {
+      setPanel(e.detail)
+      setNavOpen(false)
+    }
+    const shut = () => setNavOpen(false)
     window.addEventListener('ax:panel', on)
-    return () => window.removeEventListener('ax:panel', on)
+    window.addEventListener('hashchange', shut)
+    return () => {
+      window.removeEventListener('ax:panel', on)
+      window.removeEventListener('hashchange', shut)
+    }
   }, [])
   const close = () => setPanel(null)
   return (
-    <div className="app">
+    <div className={`app ${navOpen ? 'app--nav-open' : ''}`}>
       {panel === 'settings' && <SettingsModal onClose={close} />}
       {panel === 'notifications' && <NotificationsDrawer onClose={close} />}
       {panel === 'logout' && <LogoutDialog onClose={close} />}
+      <MobileTopBar scope={scope} active={active} onMenu={() => setNavOpen(true)} />
+      <div className="app__scrim" aria-hidden="true" onClick={() => setNavOpen(false)} />
       <BrandRail badge={railBadge} />
       <Navigation scope={scope} active={active} />
       <main className={`work ${workClass}`}>{children}</main>

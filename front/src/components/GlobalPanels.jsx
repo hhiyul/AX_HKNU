@@ -142,7 +142,7 @@ export function SettingsModal({ onClose, initial = '일반' }) {
   const [tab, setTab] = useState(initial)
   const s = settingsFor(session)[tab]
   return (
-    <Modal width={700} radius={12} onClose={onClose} style={{ padding: 0, flexDirection: 'row', gap: 0, height: 466, overflow: 'hidden' }}>
+    <Modal width={700} radius={12} className="settings-modal" onClose={onClose} style={{ padding: 0, flexDirection: 'row', gap: 0, height: 466, overflow: 'hidden' }}>
       <aside className="settings-nav">
         <p className="t-18sb" style={{ padding: '8px 10px 16px' }}>
           설정
