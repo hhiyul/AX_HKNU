@@ -1,193 +1,300 @@
-// 11 SNS 글 · 이미지 · 게시할 일
-// 백엔드에 SNS 글 양식이 아직 없어, HF 화면 그대로 겉값만 보여준다(저장되지 않음).
-// HF-AI-16 작성 조건 · AI-17 글 편집 · 이미지 순서 변경 · 이미지 누락 · AI-18 저장 완료
-// HF-AI-19 게시할 일 연결 · AI-20 연결 완료 · AI-22 게시 이미지 선택
+// AI-16 SNS 글 작성 조건 · AI-17 SNS 글 편집 · AI-18 저장 완료 · AI-19 게시할 날짜 · AI-20 일정 추가 완료 · AI-22 게시 사진 선택
 import { useState } from 'react'
-import productPhoto from '../assets/product-bracelet.png'
-import Shell from '../components/Shell.jsx'
-import { Button, Choice, Dialog, Field, FormLayout, Page, Photo, Section, Toast } from '../components/ui.jsx'
-import { go, paths } from '../router.js'
+import { go } from '../lib/router.js'
+import { AppShell } from '../components/Shell.jsx'
+import { Button, ChipGroup, FormField, Modal, ModalHead, Toast } from '../components/ui.jsx'
+import { brand } from '../data/sample.js'
+import productPhoto from '../assets/img/product-bracelet.jpg'
 
-const BACK = paths.chat
-
-function Pick({ title, options, value, onChange, help }) {
+function SnsLayout({ title, sub, children, footer, side }) {
   return (
-    <Section title={title}>
-      <div className="choice-row">
-        {options.map((o) => <Choice key={o} selected={value === o} onClick={() => onChange(o)}>{o}</Choice>)}
-      </div>
-      {help && <p className="t-ui">{help}</p>}
-    </Section>
-  )
-}
-
-// HF-AI-16 SNS 글 작성 조건
-export function SnsSetup() {
-  const [purpose, setPurpose] = useState('제품 소개')
-  const [tone, setTone] = useState('브랜드 말투 사용')
-  const [length, setLength] = useState('보통')
-  return (
-    <Shell section="chat">
-      <Page title="SNS 글 작성 조건" subtitle="AI 채팅에서 선택한 제품을 참고해 글의 목적·말투·길이를 정하세요."
-        actions={<Button href={BACK}>대화로 돌아가기</Button>}
-        footer={{ note: '참고 제품·목적·말투·길이를 확인한 뒤 초안을 만들어요.', children: <Button tone="ink" href={paths.snsEdit}>초안 만들기</Button> }}>
-        <FormLayout aside={
-          <>
-            <div className="card">
-              <p className="t-row-title" style={{ fontSize: 16 }}>참고 제품 1개</p>
-              <Photo src={productPhoto} meta="제품에 등록된 사진" />
-              <p className="t-control">칠보 장식·은 체인 / 레드·블루 / S·M</p>
-              <div className="btn-row"><Button href={paths.products}>제품 정보 보기</Button></div>
-            </div>
-            <div className="card">
-              <p className="t-row-title" style={{ fontSize: 16 }}>원본 대화 연결</p>
-              <p className="t-control">칠보 팔찌 활용 시작하기<br />글을 저장해도 원본 제품과 대화로 돌아갈 수 있어요.</p>
-            </div>
-          </>
-        }>
-          <Pick title="글의 목적" options={['제품 소개', '펀딩 안내', '제작 과정']} value={purpose} onChange={setPurpose} />
-          <Pick title="말투" options={['브랜드 말투 사용', '담백하게', '친근하게']} value={tone} onChange={setTone} help="브랜드에 기록한 표현과 피할 표현을 참고해요." />
-          <Pick title="길이" options={['짧게', '보통', '길게']} value={length} onChange={setLength} />
-          <Field id="sns-extra" multiline label="추가 요청 · 선택" defaultValue="제품의 색과 소재를 소개하고, 일상의 착용 장면을 담아주세요." />
-        </FormLayout>
-      </Page>
-    </Shell>
-  )
-}
-
-const IMAGES = [
-  { id: 'main', label: '대표 컷' },
-  { id: 'detail', label: '디테일 컷' },
-]
-
-// HF-AI-17 SNS 글 편집 (+ 이미지 순서 변경 · 이미지 누락 · AI-22 · AI-18~20)
-export function SnsEdit({ state, dialog }) {
-  const [images, setImages] = useState(state === 'missing' ? [] : IMAGES)
-  const [selected, setSelected] = useState(0)
-  const [open, setOpen] = useState(dialog || null)
-  const [toast, setToast] = useState('')
-  const [memo, setMemo] = useState({ main: '대표 컷', detail: '디테일 컷' })
-  const move = (dir) => {
-    const to = selected + dir
-    if (to < 0 || to >= images.length) return
-    const next = [...images]
-    ;[next[selected], next[to]] = [next[to], next[selected]]
-    setImages(next)
-    setSelected(to)
-  }
-  const ready = images.length > 0
-
-  return (
-    <Shell section="chat">
-      <Page title="SNS 글 편집" subtitle="직접 수정한 본문과 게시 이미지를 문서에 저장하세요."
-        actions={<Button href={BACK}>대화로 돌아가기</Button>}
-        footer={{
-          note: ready ? '본문과 게시 이미지가 준비되면 문서에 저장할 수 있어요.' : '게시 이미지를 1개 이상 선택하면 저장할 수 있어요.',
-          children: <Button tone="blue" disabled={!ready} onClick={() => setOpen('saved')}>문서에 저장</Button>,
-        }}>
-        <FormLayout aside={
-          <>
-            <div className="card">
-              <p className="t-row-title" style={{ fontSize: 16 }}>작성 조건</p>
-              <p className="t-control">제품 소개 / 브랜드 말투 / 보통 길이<br />참고 제품 · 칠보 컬러 팔찌</p>
-            </div>
-            <div className="card">
-              <p className="t-row-title" style={{ fontSize: 16 }}>SNS에 직접 게시해요.</p>
-              <p className="t-control">본문·이미지를 준비하고 복사·내려받아 사용하세요.<br />플랫폼에서는 게시할 일과 완료 여부를 관리해요.</p>
-              <div className="btn-row"><Button onClick={() => setToast('복사했어요.')}>본문·해시태그 복사</Button></div>
-            </div>
-          </>
-        }>
-          <Field id="sns-body" multiline label="본문 · 필수" defaultValue={'오늘의 옷차림에 작은 색 하나를 더해보세요.\n직접 색을 입힌 칠보 장식과 은 체인으로 만든 컬러 팔찌를 소개합니다.'} />
-          <Field id="sns-tags" label="해시태그 · 선택" defaultValue="#온결공방 #칠보팔찌 #핸드메이드" />
-          <Section title="게시 이미지 · 필수">
-            {ready ? (
-              <>
-                <div className="row row--top">
-                  {images.map((img, i) => (
-                    <button key={img.id} type="button" className="photo-pick" aria-pressed={selected === i} onClick={() => setSelected(i)}>
-                      <span className="photo__image"><img src={productPhoto} alt={img.label} /></span>
-                      <span className="t-ui">{img.label}</span>
-                    </button>
-                  ))}
-                </div>
-                <div className="btn-row">
-                  <Button onClick={() => setOpen('images')}>이미지 선택</Button>
-                  <Button onClick={() => move(-1)} disabled={selected === 0}>앞으로</Button>
-                  <Button onClick={() => move(1)} disabled={selected === images.length - 1}>뒤로</Button>
-                  <Button onClick={() => { setImages(images.filter((_, i) => i !== selected)); setSelected(0) }}>제외</Button>
-                </div>
-                <div className="field-row">
-                  {images.map((img, i) => (
-                    <Field key={img.id} id={`memo-${img.id}`} label={`이미지 0${i + 1} 내부 메모 · 선택`} value={memo[img.id]}
-                      onChange={(e) => setMemo({ ...memo, [img.id]: e.target.value })} />
-                  ))}
-                </div>
-                <p className="t-ui">이미지 내부 메모는 공개 본문·복사·이미지 내려받기에 포함하지 않아요.</p>
-              </>
-            ) : (
-              <div className="notice notice--roomy">
-                <p className="t-control">게시할 이미지를 1개 이상 선택해 주세요.</p>
-                <div className="btn-row"><Button tone="ink" onClick={() => setOpen('images')}>이미지 선택</Button></div>
-              </div>
-            )}
-          </Section>
-        </FormLayout>
-      </Page>
-
-      {open === 'images' && (
-        <ImageSelectDialog value={images.map((i) => i.id)} onClose={() => setOpen(null)}
-          onApply={(ids) => { setImages(IMAGES.filter((i) => ids.includes(i.id))); setSelected(0); setOpen(null) }} />
-      )}
-      {open === 'saved' && (
-        <Dialog title="SNS 글을 문서에 저장했어요." size="sns" onClose={() => setOpen(null)}
-          actions={<><Button size={44} href={BACK}>대화로 돌아가기</Button><Button size={44} href={paths.docs}>저장된 글 보기</Button><Button size={44} tone="ink" onClick={() => setOpen('posting')}>게시할 일 연결</Button></>}>
-          <p className="t-row-title" style={{ fontSize: 16 }}>칠보 컬러 팔찌 첫 소개글 · SNS 글</p>
-          <p className="t-control">본문과 게시 이미지가 준비됐어요. 게시할 일을 연결하고, 저장한 글에서 복사·이미지 내려받기를 이어갈 수 있어요.</p>
-          <p className="t-ui">글 작성 완료와 SNS 게시 완료는 별도로 관리해요. 자동으로 게시하지 않아요.</p>
-        </Dialog>
-      )}
-      {open === 'posting' && (
-        <Dialog title="게시할 내용을 확인하고 날짜를 정하세요." size="post" onClose={() => setOpen(null)}
-          actions={<><Button onClick={() => setOpen(null)}>취소</Button><Button size={44} tone="ink" onClick={() => setOpen('posted')}>게시할 일 연결</Button></>}>
-          <p className="t-control">연결 문서 · 칠보 컬러 팔찌 첫 소개글</p>
-          <Field id="post-task" label="할 일 내용" defaultValue="SNS 소개글 직접 게시" />
-          <Field id="post-date" label="게시할 날짜" defaultValue="2026.11.28" />
-          <p className="t-ui">SNS에는 직접 게시한 뒤 할 일을 완료로 표시해요. 같은 문서에 이미 연결된 일이 있으면 기존 기록을 사용해요.</p>
-        </Dialog>
-      )}
-      {open === 'posted' && (
-        <Dialog title="게시할 일을 연결했어요." size="post" onClose={() => setOpen(null)}
-          actions={<><Button size={44} href={BACK}>대화로 돌아가기</Button><Button size={44} tone="ink" href={paths.docs}>저장된 글 보기</Button></>}>
-          <div className="card">
-            <p className="t-row-title" style={{ fontSize: 16 }}>SNS 소개글 직접 게시</p>
-            <p className="t-control">2026.11.28 · 미완료 · SNS 홍보</p>
+    <div className="sns">
+      <header className="row g16" style={{ padding: '32px 0 0' }}>
+        <h1 className="t-30b grow">{title}</h1>
+        <Button variant="secondary" onClick={() => go('/chat')}>
+          대화로 돌아가기
+        </Button>
+      </header>
+      {sub && <p className="t-14r" style={{ marginTop: 12 }}>{sub}</p>}
+      <div className="sns__body scroll-y">
+        <div className="row-top g24">
+          <div className="col g24" style={{ width: 1080, flexShrink: 0 }}>
+            {children}
           </div>
-          <p className="t-control">글 작성은 완료됐고, 직접 게시할 일은 남아 있어요.</p>
-        </Dialog>
-      )}
-      {toast && <Toast message={toast} onDone={() => setToast('')} />}
-    </Shell>
+          {side}
+        </div>
+      </div>
+      <footer className="row g16" style={{ height: 88, flexShrink: 0 }}>
+        {footer}
+      </footer>
+    </div>
   )
 }
 
-// HF-AI-22 SNS 게시 이미지 선택
-function ImageSelectDialog({ value, onClose, onApply }) {
-  const [ids, setIds] = useState(value.length ? value : IMAGES.map((i) => i.id))
-  const toggle = (id) => setIds(ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id])
+/* AI-16 */
+export function SnsSetup() {
+  const [purpose, setPurpose] = useState(['제품 소개'])
+  const [tone, setTone] = useState(['브랜드 말투 사용'])
+  const [length, setLength] = useState(['보통'])
+  const [extra, setExtra] = useState('제품의 색과 소재를 소개하고, 일상의 착용 장면을 담아주세요.')
   return (
-    <Dialog title="게시할 이미지를 선택하세요." size="sns" onClose={onClose}
-      actions={<><Button onClick={onClose}>취소</Button><Button size={44} tone="ink" disabled={!ids.length} onClick={() => onApply(ids)}>선택한 이미지 적용</Button></>}>
-      <p className="t-control">칠보 컬러 팔찌 · 제품에 등록된 이미지</p>
-      <div className="cols-2">
-        {IMAGES.map((img) => (
-          <div key={img.id} className="stack-16">
-            <Photo src={productPhoto} meta={img.label} width={240} />
-            <div><Choice selected={ids.includes(img.id)} onClick={() => toggle(img.id)}>게시 이미지로 사용</Choice></div>
+    <AppShell scope="project" active="chat">
+      <SnsLayout
+        title="SNS 게시물 준비"
+        sub="이미지 게시물에 전할 내용과 브랜드 말투를 정해요. 게시할 채널은 활용할 때 선택할 수 있어요."
+        footer={
+          <>
+            <p className="t-14r grow">선택한 제품과 작성 조건으로 초안을 만들어요. 날짜는 저장한 뒤 정할 수 있어요.</p>
+            <Button onClick={() => go('/chat/sns/edit')}>초안 만들기</Button>
+          </>
+        }
+      >
+        <div className="col g24">
+          <p className="t-16sb">글의 목적</p>
+          <ChipGroup options={['제품 소개', '펀딩 안내', '제작 과정']} value={purpose} onChange={setPurpose} multiple={false} />
+        </div>
+        <div className="col g24">
+          <p className="t-16sb">말투</p>
+          <ChipGroup options={['브랜드 말투 사용', '담백하게', '친근하게']} value={tone} onChange={setTone} multiple={false} />
+          <p className="t-14r">브랜드에 기록한 표현과 피할 표현을 참고해요.</p>
+        </div>
+        <div className="col g24">
+          <p className="t-16sb">길이</p>
+          <ChipGroup options={['짧게', '보통', '길게']} value={length} onChange={setLength} multiple={false} />
+        </div>
+        <FormField multiline label="추가 요청" value={extra} onChange={setExtra} />
+        <div className="card">
+          <p className="t-16sb">참고 제품 1개</p>
+          <div className="col g8">
+            <img src={productPhoto} alt="" style={{ width: 240, height: 112, objectFit: 'cover', borderRadius: 12 }} />
+            <p className="t-14r">제품에 등록된 사진</p>
+          </div>
+          <p className="t-16r">칠보 장식·은 체인 / 레드·블루 / S·M</p>
+          <div>
+            <Button variant="secondary" onClick={() => go('/products/bracelet')}>
+              제품 정보 보기
+            </Button>
+          </div>
+        </div>
+        <div className="card">
+          <p className="t-16sb">원본 대화 연결</p>
+          <p className="t-14r">
+            칠보 팔찌 활용 시작하기
+            <br />
+            글을 저장해도 원본 제품과 대화로 돌아갈 수 있어요.
+          </p>
+        </div>
+      </SnsLayout>
+    </AppShell>
+  )
+}
+
+const CAPTION = '오늘의 옷차림에 작은 색 하나를 더해보세요.\n직접 색을 입힌 칠보 장식과 은 체인으로 만든 컬러 팔찌를 소개합니다.'
+const TAGS = '#온결공방 #칠보팔찌 #핸드메이드'
+
+function PhotoSelectDialog({ selected, onApply, onClose }) {
+  const [sel, setSel] = useState(selected)
+  const toggle = (c) => setSel((a) => (a.includes(c) ? a.filter((x) => x !== c) : [...a, c]))
+  return (
+    <Modal width={720} radius={8} onClose={onClose}>
+      <ModalHead title="게시할 사진 선택" onClose={onClose}>
+        칠보 컬러 팔찌 · 제품에 등록된 이미지
+      </ModalHead>
+      <div className="row-top g16" style={{ gap: 96 }}>
+        {['대표 컷', '디테일 컷'].map((c) => (
+          <div key={c} className="col g16">
+            <div className="col g8">
+              <img src={productPhoto} alt={c} style={{ width: 240, height: 112, objectFit: 'cover', borderRadius: 12 }} />
+              <p className="t-14r">{c}</p>
+            </div>
+            <div>
+              <button type="button" className="chip" aria-pressed={sel.includes(c)} onClick={() => toggle(c)}>
+                {sel.includes(c) ? '게시 이미지로 사용' : '선택'}
+              </button>
+            </div>
           </div>
         ))}
       </div>
-      <p className="t-ui">게시 이미지 선택과 순서는 이 SNS 글에만 반영해요. 원본 제품 사진은 유지해요.</p>
-    </Dialog>
+      <p className="t-13r">선택과 순서는 이 게시물에만 반영해요. 제품의 원본 사진은 유지해요.</p>
+      <div className="row g16" style={{ justifyContent: 'flex-end' }}>
+        <Button variant="secondary">사진 추가</Button>
+        <Button variant="text" onClick={onClose}>
+          취소
+        </Button>
+        <Button onClick={() => onApply(sel)}>선택한 이미지 적용</Button>
+      </div>
+    </Modal>
+  )
+}
+
+function SavedDialog({ onClose, onSchedule }) {
+  return (
+    <Modal width={480} radius={8} onClose={onClose}>
+      <ModalHead title="게시 준비를 마쳤어요" onClose={onClose}>
+        칠보 컬러 팔찌 첫 소개글 · SNS 글
+      </ModalHead>
+      <p className="t-16r">고른 사진과 공개 캡션을 저장했어요. 복사·다운로드하거나 게시할 날짜를 정해보세요.</p>
+      <p className="t-13r">게시 준비 완료 · SNS에 직접 게시한 뒤 실행 상태를 기록해요.</p>
+      <div className="row g12" style={{ justifyContent: 'flex-end' }}>
+        <Button variant="secondary" onClick={() => go('/chat')}>
+          대화로 돌아가기
+        </Button>
+        <Button variant="secondary" onClick={() => go('/docs/manage/sns')}>
+          저장된 글 보기
+        </Button>
+        <Button onClick={onSchedule}>게시할 날짜 정하기</Button>
+      </div>
+    </Modal>
+  )
+}
+
+function PostDateDialog({ onClose, onDone }) {
+  const [task, setTask] = useState('SNS 소개글 직접 게시')
+  const [date, setDate] = useState('2026.11.28')
+  return (
+    <Modal width={720} radius={8} onClose={onClose}>
+      <ModalHead title="게시할 날짜 정하기" onClose={onClose}>
+        연결 문서 · 칠보 컬러 팔찌 첫 소개글
+      </ModalHead>
+      <FormField label="할 일 내용" value={task} onChange={setTask} />
+      <FormField label="게시할 날짜" value={date} onChange={setDate} />
+      <p className="t-16r">작업 일정에 날짜를 추가해요. SNS에 자동 게시되지 않으며, 날짜는 나중에 바꿀 수 있어요.</p>
+      <div className="row g16" style={{ justifyContent: 'flex-end' }}>
+        <Button variant="text" onClick={onClose}>
+          취소
+        </Button>
+        <Button icon="calendar-plus" onClick={() => onDone({ task, date })}>
+          일정에 추가
+        </Button>
+      </div>
+    </Modal>
+  )
+}
+
+function PostDoneDialog({ task, onClose }) {
+  return (
+    <Modal width={480} radius={8} onClose={onClose}>
+      <ModalHead title="작업 일정에 추가했어요" onClose={onClose} />
+      <div className="card card--r8">
+        <p className="t-18sb">{task.task}</p>
+        <p className="t-16r">{`${task.date} · 미완료 · SNS 홍보`}</p>
+      </div>
+      <p className="t-13r">게시 자료는 준비됐어요. SNS에 직접 게시한 뒤 할 일을 완료로 표시해주세요.</p>
+      <div className="row g12" style={{ justifyContent: 'flex-end' }}>
+        <Button variant="secondary" onClick={() => go('/chat')}>
+          대화로 돌아가기
+        </Button>
+        <Button onClick={() => go('/docs/manage/sns')}>저장된 글 보기</Button>
+      </div>
+    </Modal>
+  )
+}
+
+/* AI-17 ~ AI-22 */
+export function SnsEdit() {
+  const [cuts, setCuts] = useState(['대표 컷', '디테일 컷'])
+  const [memo, setMemo] = useState({ '대표 컷': '대표 컷', '디테일 컷': '디테일 컷' })
+  const [caption, setCaption] = useState(CAPTION)
+  const [tags, setTags] = useState(TAGS)
+  const [dialog, setDialog] = useState(null)
+  const [task, setTask] = useState(null)
+  const [toast, setToast] = useState(false)
+  const copy = () => {
+    navigator.clipboard?.writeText(`${caption}\n\n${tags}`).catch(() => {})
+    setToast(true)
+  }
+  const overlay =
+    dialog === 'photos' ? (
+      <PhotoSelectDialog
+        selected={cuts}
+        onClose={() => setDialog(null)}
+        onApply={(sel) => {
+          setCuts(sel)
+          setDialog(null)
+        }}
+      />
+    ) : dialog === 'saved' ? (
+      <SavedDialog onClose={() => setDialog(null)} onSchedule={() => setDialog('date')} />
+    ) : dialog === 'date' ? (
+      <PostDateDialog
+        onClose={() => setDialog(null)}
+        onDone={(t) => {
+          setTask(t)
+          setDialog('done')
+        }}
+      />
+    ) : dialog === 'done' ? (
+      <PostDoneDialog task={task} onClose={() => setDialog(null)} />
+    ) : null
+  return (
+    <AppShell scope="project" active="chat" overlay={overlay}>
+      <SnsLayout
+        title="칠보 팔찌 소개"
+        footer={
+          <>
+            <p className="t-14r grow">사진·문구·가격·날짜를 확인한 뒤 저장해주세요.</p>
+            <Button variant="secondary" icon="copy" onClick={copy}>
+              본문·해시태그 복사
+            </Button>
+            <Button onClick={() => setDialog('saved')}>확인하고 저장</Button>
+          </>
+        }
+        side={
+          <aside className="sns-preview">
+            <div className="col g4" style={{ padding: 16 }}>
+              <p className="t-16sb">게시물 미리보기</p>
+              <p className="t-14r c-secondary">이미지 게시물 · 게시 전 확인</p>
+            </div>
+            {cuts[0] && <img src={productPhoto} alt="" style={{ width: '100%', height: 312, objectFit: 'cover' }} />}
+            <div className="col g12" style={{ padding: 16 }}>
+              <p className="t-16sb">{brand.name}</p>
+              <p className="t-16r pre">{caption}</p>
+              <p className="t-14r c-secondary">{tags}</p>
+              <p className="t-13r c-secondary">실제 채널에서는 이미지와 글이 다르게 표시될 수 있어요.</p>
+              <div className="col g8" style={{ padding: 12, background: 'var(--ax-bg-subtle)', borderRadius: 8 }}>
+                <p className="t-14r c-secondary">작성 조건</p>
+                <p className="t-16r">
+                  제품 소개 · 브랜드 말투
+                  <br />
+                  보통 길이
+                </p>
+                <p className="t-14r c-secondary">저장한 뒤 게시할 날짜를 정할 수 있어요.</p>
+              </div>
+              <p className="t-14r c-secondary">작성 중 → 확인하고 저장 → 게시 준비</p>
+            </div>
+          </aside>
+        }
+      >
+        <div className="row between">
+          <p className="t-14r">게시 이미지(필수)</p>
+          <Button variant="secondary" onClick={() => setDialog('photos')}>
+            사진 추가·선택
+          </Button>
+        </div>
+        <div className="row-top g16">
+          {cuts.map((c, i) => (
+            <div key={c} className="col g8 grow">
+              <img src={productPhoto} alt={c} style={{ width: '100%', height: 248, objectFit: 'cover', borderRadius: 12, ...(i === 1 ? { transform: 'scale(1)', objectPosition: '45% 60%' } : null) }} />
+              <p className="t-14r">{c}</p>
+            </div>
+          ))}
+          {cuts.length === 0 && <p className="t-14r c-secondary">게시할 사진을 선택해주세요.</p>}
+        </div>
+        <div>
+          <Button variant="secondary" onClick={() => setCuts((a) => a.slice(0, -1))}>
+            제외
+          </Button>
+        </div>
+        <div className="row-top g16">
+          {cuts.map((c) => (
+            <FormField key={c} label={`${c} 작업 메모 · 비공개`} value={memo[c]} onChange={(v) => setMemo((m) => ({ ...m, [c]: v }))} style={{ flex: 1 }} />
+          ))}
+        </div>
+        <p className="t-14r">작업 메모는 비공개예요. 캡션 복사와 이미지 다운로드에 포함되지 않아요.</p>
+        <FormField multiline label="게시 캡션 · 공개" value={caption} onChange={setCaption} />
+        <FormField label="해시태그" value={tags} onChange={setTags} />
+      </SnsLayout>
+      {toast && <Toast onDone={() => setToast(false)}>복사했어요.</Toast>}
+    </AppShell>
   )
 }

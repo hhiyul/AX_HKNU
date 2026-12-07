@@ -1,152 +1,445 @@
-// HF-PRD-01 · HF-PRD-02 · HF-PRD-03 · HF-PRD-03A 프로젝트 홈
-// 제품(/products)·할 일(/tasks)·메모(프로젝트 note)를 실제 데이터로 보여준다.
+// PRD-01 첫 제품 등록 전 · PRD-02 작성 중인 제품 · PRD-03 첫 제품 등록 후 · PRD-03A 운영·재고 보충 · 프로토타입 홈
 import { useState } from 'react'
-import Shell from '../components/Shell.jsx'
-import { Button, Card, LoadState, MetricCard, PageHeading, Section, StatusCard, TextField, Toast } from '../components/ui.jsx'
-import { listTasks, today } from '../api/tasks.js'
-import { updateProject } from '../api/workspace.js'
-import { useLoad } from '../api/client.js'
-import { ProductTable, useProducts } from './ProductList.jsx'
-import { paths } from '../router.js'
-import { useWorkspace } from '../workspace.jsx'
+import { go } from '../lib/router.js'
+import { AppShell, Page } from '../components/Shell.jsx'
+import { Button, Modal, ModalHead } from '../components/ui.jsx'
+import { brand, project } from '../data/sample.js'
+import productPhoto from '../assets/img/product-bracelet.jpg'
 
-function Tasks() {
-  const { project } = useWorkspace()
-  const res = useLoad(() => listTasks(project.id), [project.id])
-  const now = today()
-  const due = (res.data || []).filter((t) => !t.done && t.date <= now)
+function Brief({ label, value }) {
   return (
-    <Section title="오늘과 기한 지난 할 일">
-      <LoadState res={res}>
-        <Card>
-          {due.length === 0 ? (
-            <>
-              <p className="t-row-title">오늘 할 일이 없어요.</p>
-              <p className="t-control">AI와 정리한 할 일을 확인하고 등록할 수 있어요.</p>
-              <div className="btn-row"><Button tone="soft" href={paths.chat}>AI에서 할 일 정리</Button></div>
-            </>
-          ) : (
-            <>
-              {due.map((t) => (
-                <p key={t.id} className="t-control">{t.date < now ? '기한 지남 · ' : '오늘 · '}{t.title}<span className="t-ui c-body"> · {t.date}</span></p>
-              ))}
-              <div className="btn-row"><Button href={paths.schedule}>일정에서 보기</Button></div>
-            </>
-          )}
-        </Card>
-      </LoadState>
-    </Section>
+    <div className="col g8 grow">
+      <p className="t-14r c-secondary">{label}</p>
+      <p className="t-16r">{value}</p>
+    </div>
   )
 }
 
-function Memo() {
-  const ws = useWorkspace()
-  const [memo, setMemo] = useState(ws.project.note)
-  const [busy, setBusy] = useState(false)
-  const [toast, setToast] = useState('')
-  const save = async () => {
-    setBusy(true)
-    try {
-      ws.putProject(await updateProject(ws.project.id, { revision: ws.project.revision, note: memo.trim() || null }))
-      setToast('메모를 저장했어요.')
-    } catch (err) {
-      setToast(err.code === 'REVISION_CONFLICT' ? '다른 곳에서 먼저 수정했어요. 새로고침 후 다시 저장해주세요.' : err.message)
-    } finally { setBusy(false) }
+function RegistrationSummary({ product }) {
+  return (
+    <div className="card">
+      <p className="t-16sb">프로젝트 등록 정보</p>
+      <div className="row-top g24">
+        <Brief label="브랜드" value={brand.name} />
+        <Brief label="목표일" value="날짜 미정" />
+      </div>
+      <div className="row-top g24">
+        <Brief label="연결 제품" value={product} />
+        <Brief label="필요한 결과물" value="상세페이지 · SNS 글" />
+      </div>
+      <div className="row-top g24">
+        <Brief label="시작 방법" value="프로젝트 홈에서 선택" />
+        <Brief label="목표" value="첫 펀딩 공개와 SNS 홍보 콘텐츠 준비" />
+      </div>
+    </div>
+  )
+}
+
+/* AX / HF / Summary · 제목 한 줄 형태 */
+function SummaryMetrics({ values = [0, 0, 0] }) {
+  const items = [
+    [`오늘 판매량 ${values[0]}개`, '오늘 날짜로 기록한 판매량'],
+    [`누적 판매량 ${values[1]}개`, '현재까지 판매한 수량'],
+    [`현재 재고 ${values[2]}개`, '현재 보유한 수량'],
+  ]
+  return (
+    <div className="row g16">
+      {items.map(([t, b]) => (
+        <div key={t} className="metric">
+          <p className="t-18sb">{t}</p>
+          <p className="t-14r">{b}</p>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+/* 숫자를 크게 보여주는 지표 */
+function NumberMetrics({ items }) {
+  return (
+    <div className="row g16">
+      {items.map(([t, n, b]) => (
+        <div key={t} className="metric">
+          <p className="t-16-title">{t}</p>
+          <p className="t-24sb">{n}</p>
+          <p className="t-13r">{b}</p>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function Section({ title, children, style }) {
+  return (
+    <section className="col g24 grow" style={style}>
+      <p className="t-16sb">{title}</p>
+      {children}
+    </section>
+  )
+}
+
+function TaskEmpty({ withAction }) {
+  return (
+    <div className="card card--r8" style={{ height: 232, justifyContent: 'center' }}>
+      {withAction ? (
+        <>
+          <p className="t-14r">아직 등록한 할 일이 없어요.</p>
+          <p className="t-16r">등록한 제품을 참고해 필요한 일을 정리해보세요.</p>
+          <div>
+            <Button variant="secondary" onClick={() => go('/chat/new')}>
+              AI에서 할 일 정리
+            </Button>
+          </div>
+        </>
+      ) : (
+        <>
+          <p className="t-16sb">아직 등록한 할 일이 없어요.</p>
+          <p className="t-14r">AI와 정리한 할 일을 확인하고 등록할 수 있어요.</p>
+        </>
+      )}
+    </div>
+  )
+}
+
+function Purposes({ big, empty = '연결된 문서·할 일이 없어요.' }) {
+  return (
+    <>
+      {['펀딩', 'SNS 홍보'].map((p) => (
+        <div key={p} className="card card--r8">
+          <div className="row g16">
+            <p className={`grow ${big ? 't-18sb' : 't-16sb'}`}>{p}</p>
+            <p className="t-14r" style={{ width: 80 }}>
+              시작 전
+            </p>
+          </div>
+          <p className="t-14r">{empty}</p>
+        </div>
+      ))}
+    </>
+  )
+}
+
+function TasksAndPurposes({ withAction, big, empty }) {
+  return (
+    <div className="row-top g32" style={{ height: 280 }}>
+      <Section title="오늘과 기한 지난 할 일">
+        <TaskEmpty withAction={withAction} />
+      </Section>
+      <Section title="목적별 준비 상태">
+        <Purposes big={big} empty={empty} />
+      </Section>
+    </div>
+  )
+}
+
+function MemoBoard() {
+  const [memos, setMemos] = useState([])
+  const [open, setOpen] = useState(false)
+  const [draft, setDraft] = useState('')
+  const save = () => {
+    if (draft.trim()) setMemos((m) => [draft.trim(), ...m])
+    setDraft('')
+    setOpen(false)
   }
   return (
     <Section title="메모 보드">
-      <TextField id="home-memo" label="메모" placeholder="메모를 남겨보세요." help="프로젝트 메모로 보관해요."
-        value={memo} onChange={(e) => setMemo(e.target.value)} />
-      <div className="btn-row"><Button disabled={busy || memo === ws.project.note} onClick={save}>메모 저장</Button></div>
-      {toast && <Toast message={toast} onDone={() => setToast('')} />}
+      <div className="col g8">
+        <p className="t-14m">메모</p>
+        {memos.length === 0 ? (
+          <div className="memo-input">메모를 남겨보세요.</div>
+        ) : (
+          memos.map((m, i) => (
+            <div key={i} className="memo-input">
+              {m}
+            </div>
+          ))
+        )}
+      </div>
+      <div>
+        <Button variant="secondary" onClick={() => setOpen(true)}>
+          메모 추가
+        </Button>
+      </div>
+      {open && (
+        <Modal radius={12} onClose={() => setOpen(false)}>
+          <ModalHead title="메모 추가" onClose={() => setOpen(false)}>
+            이 프로젝트에서 다시 확인할 내용을 남겨주세요.
+          </ModalHead>
+          <div className="col g8">
+            <p className="t-14m">메모</p>
+            <input className="memo-input" autoFocus placeholder="메모를 남겨보세요." value={draft} onChange={(e) => setDraft(e.target.value)} />
+          </div>
+          <div className="row g16" style={{ justifyContent: 'flex-end' }}>
+            <Button variant="secondary" onClick={() => setOpen(false)}>
+              취소
+            </Button>
+            <Button onClick={save}>메모 저장</Button>
+          </div>
+        </Modal>
+      )}
     </Section>
   )
 }
 
-export default function ProjectHome() {
-  const { project } = useWorkspace()
-  const res = useProducts()
-  const items = res.items
-  const done = items.filter((p) => p.status !== 'draft')
-  const drafts = items.filter((p) => p.status === 'draft')
-  const low = items.filter((p) => p.status === 'low')
-  const sold = done.reduce((s, p) => s + p.sold, 0)
-  const stock = done.reduce((s, p) => s + p.stock, 0)
-
+function RecentAndMemo({ recent }) {
   return (
-    <Shell section="home">
-      <PageHeading title={project.name} subtitle={project.description || '프로젝트 목표를 정리해보세요.'} />
-      <div className="viewport">
-        <div className="container stack-32">
-          <LoadState res={res}>
-            <div className="cols-3">
-              <MetricCard label="오늘 판매량" value="—" note="날짜별 판매 기록이 생기면 집계" />
-              <MetricCard label="누적 판매량" value={`${sold}개`} note="등록 완료 제품 합계" />
-              <MetricCard label="현재 재고" value={`${stock}개`} note="옵션별 재고 합계" />
+    <div className="row-top g32">
+      <Section title="최근 작업">{recent}</Section>
+      <MemoBoard />
+    </div>
+  )
+}
+
+function InventoryEmpty({ children }) {
+  return (
+    <Section title="제품별 판매·재고 현황">
+      <div className="card card--r8">
+        <p className="t-14r">{children}</p>
+      </div>
+    </Section>
+  )
+}
+
+function ProductStockTable() {
+  const rows = [
+    ['칠보 컬러 팔찌', '컬러·크기별 옵션 · 기본 판매가 30,000원', '0개', '20개', '80개', '등록 완료', 'bracelet'],
+    ['칠보 미니 참', '단일 옵션 · 보충 기준 5개', '0개', '7개', '3개', '보충 필요', 'charm'],
+  ]
+  return (
+    <Section title="제품별 판매·재고 현황">
+      <div className="col">
+        <div className="table-row t-14r">
+          <p className="grow">제품</p>
+          <p style={{ width: 104 }}>오늘 판매량</p>
+          <p style={{ width: 120 }}>누적 판매량</p>
+          <p style={{ width: 104 }}>현재 재고</p>
+          <p style={{ width: 120 }}>상태</p>
+          <p style={{ width: 104 }} />
+        </div>
+        {rows.map(([name, desc, today, total, stock, status, id]) => (
+          <div key={name} className="table-row table-row--line" style={{ height: 88 }}>
+            <div className="col g8 grow">
+              <p className="t-18sb">{name}</p>
+              <p className="t-14r">{desc}</p>
             </div>
-            {low.length > 0 && (
-              <div className="notice">
-                <p className="t-row-title">재고 보충이 필요한 제품 {low.length}개</p>
-                <p className="t-control">{low.map((p) => `${p.name} · 현재 재고 ${p.stock}개`).join(' / ')}</p>
-              </div>
-            )}
-            {items.length === 0 && (
-              <Card muted>
-                <h2 className="t-section">첫 제품을 등록해보세요</h2>
-                <p className="t-control">제품의 사진과 정보를 기록하면, AI와 함께 펀딩 문서나 SNS 글로 활용할 수 있어요.</p>
-                <div className="btn-row"><Button tone="ink" href={paths.productNew}>첫 제품 등록</Button></div>
-              </Card>
-            )}
-            {drafts.length > 0 && (
-              <Card muted>
-                <h2 className="t-section">작성 중인 제품을 이어서 등록하세요</h2>
-                <p className="t-control">{drafts.map((p) => p.name).join(' · ')}</p>
-                <div className="btn-row">
-                  <Button tone="ink" href={`${paths.productNew}?id=${drafts[0].id}`}>이어서 입력</Button>
-                  <p className="t-ui">작성 중 · 저장됨</p>
-                </div>
-              </Card>
-            )}
-          </LoadState>
-
-          <div className="cols-2">
-            <Tasks />
-            {/* 목적은 아직 저장할 곳이 없어 HF 겉값으로 보여준다 */}
-            <Section title="목적별 준비 상태">
-              {['펀딩', 'SNS 홍보'].map((p) => (
-                <StatusCard key={p} title={p} state="시작 전" body={done.length ? '연결된 문서·할 일 없음' : '연결된 문서·할 일이 없어요.'} />
-              ))}
-            </Section>
+            <p className="t-16r" style={{ width: 104 }}>
+              {today}
+            </p>
+            <p className="t-16r" style={{ width: 120 }}>
+              {total}
+            </p>
+            <p className="t-16r" style={{ width: 104 }}>
+              {stock}
+            </p>
+            <div className="row jcenter" style={{ width: 120 }}>
+              <span className="badge">{status}</span>
+            </div>
+            <Button variant="secondary" size="sm" style={{ width: 96 }} onClick={() => go(`/products/${id}`)}>
+              제품 정보
+            </Button>
           </div>
+        ))}
+      </div>
+    </Section>
+  )
+}
 
-          <Section title="제품별 판매·재고 현황">
-            {done.length ? <ProductTable items={done} /> : (
-              <Card>
-                <p className="t-control">제품 등록을 완료하면 누적 판매량·재고를 확인할 수 있어요.</p>
-              </Card>
-            )}
-          </Section>
+const HEAD_SUB = `목표 · ${project.goal}  /  목표일 · ${project.dueDate}`
 
-          <div className="cols-2">
-            <Section title="최근 작업">
-              <Card>
-                {items.length === 0 ? <p className="t-control">아직 작업 기록이 없어요.</p> : (
-                  <>
-                    <p className="t-row-title">{items[0].name}</p>
-                    <p className="t-ui">{items[0].status === 'draft' ? '작성 중' : '제품 등록 완료'}</p>
-                    <div className="btn-row">
-                      {items[0].status === 'draft'
-                        ? <Button href={`${paths.productNew}?id=${items[0].id}`}>이어서 입력</Button>
-                        : <Button href={paths.chat}>AI 제안 이어보기</Button>}
-                    </div>
-                  </>
-                )}
-              </Card>
-            </Section>
-            <Memo key={project.id} />
-          </div>
+/* PRD-01 */
+function HomeEmpty() {
+  return (
+    <Page title={project.name} sub={HEAD_SUB}>
+      <RegistrationSummary product="아직 연결한 제품 없음" />
+      <div className="card card--r8">
+        <p className="t-16sb">첫 제품의 사진과 정보부터 준비해요</p>
+        <p className="t-14r">브랜드 정보는 이미 연결되어 있어요. 제품을 등록하면 선택한 상세페이지와 SNS 글을 준비할 수 있어요.</p>
+        <div>
+          <Button onClick={() => go('/products/new/1')}>첫 제품 등록하기</Button>
         </div>
       </div>
-    </Shell>
+      <SummaryMetrics />
+      <TasksAndPurposes />
+      <InventoryEmpty>제품을 등록하면 오늘 판매량·누적 판매량·재고가 여기에 보여요.</InventoryEmpty>
+      <RecentAndMemo
+        recent={
+          <div className="card card--r8" style={{ height: 141, justifyContent: 'center' }}>
+            <p className="t-14r">아직 작업 기록이 없어요.</p>
+          </div>
+        }
+      />
+    </Page>
+  )
+}
+
+/* PRD-02 */
+function HomeDraft() {
+  return (
+    <Page title={project.name} sub={HEAD_SUB}>
+      <RegistrationSummary product="칠보 컬러 팔찌 · 작성 중" />
+      <div className="card card--r8">
+        <p className="t-16sb">작성 중인 제품을 이어서 완성해요</p>
+        <p className="t-14r">
+          칠보 컬러 팔찌 · 기본 정보 입력 완료
+          <br />
+          옵션·가격부터 이어서 입력할 수 있어요.
+        </p>
+        <div className="row g16">
+          <Button onClick={() => go('/products/new/2')}>이어서 입력</Button>
+          <p className="t-14r grow">작성 중 · 저장됨</p>
+        </div>
+      </div>
+      <SummaryMetrics />
+      <TasksAndPurposes />
+      <InventoryEmpty>제품 등록을 완료하면 오늘 판매량·누적 판매량·재고를 확인할 수 있어요.</InventoryEmpty>
+      <RecentAndMemo
+        recent={
+          <div className="card card--r8" style={{ height: 141, justifyContent: 'center' }}>
+            <p className="t-14r">칠보 컬러 팔찌 · 작성 중</p>
+            <div>
+              <Button variant="secondary" onClick={() => go('/products/new/2')}>
+                이어서 입력
+              </Button>
+            </div>
+          </div>
+        }
+      />
+    </Page>
+  )
+}
+
+function RecentProduct() {
+  return (
+    <div className="card card--r8">
+      <p className="t-16sb">칠보 컬러 팔찌</p>
+      <p className="t-14r">제품 등록 완료</p>
+      <div>
+        <Button variant="secondary" onClick={() => go('/chat')}>
+          AI 제안 이어보기
+        </Button>
+      </div>
+    </div>
+  )
+}
+
+/* PRD-03 */
+function HomeRegistered() {
+  return (
+    <Page title={project.name} sub={HEAD_SUB}>
+      <RegistrationSummary product="칠보 컬러 팔찌 · 등록 완료" />
+      <button type="button" className="record-row record-row--flat" onClick={() => go('/docs/new/funding')}>
+        <span className="grow t-14m">상세페이지 초안 작성</span>
+        <span className="t-14r" style={{ width: 200 }}>
+          연결한 제품의 사진·소개를 활용해요.
+        </span>
+        <span className="t-14r" style={{ width: 160 }}>
+          첫 문서 준비
+        </span>
+        <span className="t-14r right" style={{ width: 80 }}>
+          시작하기
+        </span>
+      </button>
+      <NumberMetrics
+        items={[
+          ['오늘 판매량', '0개', '오늘 날짜의 판매 기록'],
+          ['누적 판매량', '20개', '등록 완료 제품 합계'],
+          ['현재 재고', '80개', '옵션별 재고 합계'],
+        ]}
+      />
+      <TasksAndPurposes withAction big empty="연결된 문서·할 일 없음" />
+      <Section title="제품별 판매·재고 현황">
+        <div className="card card--r8">
+          <div className="row g16">
+            <div className="col g8 grow">
+              <img className="photo-tile" src={productPhoto} alt="칠보 컬러 팔찌" />
+              <p className="t-14r">칠보 컬러 팔찌</p>
+            </div>
+            <div className="col g8 grow t-14r">
+              <p className="t-14m">칠보 컬러 팔찌</p>
+              <p>레드·블루 / S·M · 옵션 4개</p>
+              <p>오늘 판매량 0개 · 누적 판매량 20개 · 현재 재고 80개 · 제작 수량 100개</p>
+            </div>
+            <Button variant="secondary" onClick={() => go('/products/bracelet')}>
+              제품 정보
+            </Button>
+          </div>
+        </div>
+      </Section>
+      <RecentAndMemo recent={<RecentProduct />} />
+    </Page>
+  )
+}
+
+/* PRD-03A */
+function HomeOperating() {
+  return (
+    <Page title="첫 펀딩 공개와 SNS 홍보 준비" sub="목적 · 펀딩 · SNS 홍보">
+      <NumberMetrics
+        items={[
+          ['오늘 판매량', '0개', '등록 완료 제품 합계'],
+          ['누적 판매량', '27개', '팔찌 20 + 미니 참 7'],
+          ['현재 재고', '83개', '팔찌 80 + 미니 참 3'],
+        ]}
+      />
+      <div className="card card--r8" style={{ padding: '16px 24px', gap: 8 }}>
+        <p className="t-18sb">재고 보충이 필요한 제품 1개</p>
+        <p className="t-16r">칠보 미니 참 · 현재 재고 3개 / 보충 기준 5개</p>
+      </div>
+      <TasksAndPurposes withAction big empty="연결된 문서·할 일 없음" />
+      <ProductStockTable />
+      <RecentAndMemo recent={<RecentProduct />} />
+      <div className="card card--r8">
+        <p className="t-18sb">작성 중인 제품을 이어서 입력하세요</p>
+        <p className="t-14r">새 컬러 팔찌 · 옵션·가격 작성 중 · 등록 완료 전에는 문서에서 선택할 수 없습니다.</p>
+        <div>
+          <Button variant="secondary" onClick={() => go('/products/new/2')}>
+            이어서 입력
+          </Button>
+        </div>
+      </div>
+    </Page>
+  )
+}
+
+/* 프로토타입 / 프로젝트 홈 */
+function HomePrototype() {
+  return (
+    <Page title="첫 펀딩 공개와 SNS 홍보 준비" sub="목적 · 펀딩 · SNS 홍보">
+      <SummaryMetrics />
+      <div className="card card--r8">
+        <p className="t-16sb">첫 제품을 등록해보세요</p>
+        <p className="t-14r">제품의 사진과 정보를 기록하면, AI와 함께 펀딩 문서나 SNS 글로 활용할 수 있어요.</p>
+        <div>
+          <Button onClick={() => go('/products/new/1')}>첫 제품 등록</Button>
+        </div>
+      </div>
+      <TasksAndPurposes />
+      <InventoryEmpty>제품을 등록하면 오늘 판매량·누적 판매량·재고가 여기에 보여요.</InventoryEmpty>
+      <RecentAndMemo
+        recent={
+          <div className="card card--r8" style={{ height: 141, justifyContent: 'center' }}>
+            <p className="t-14r">아직 작업 기록이 없어요.</p>
+          </div>
+        }
+      />
+    </Page>
+  )
+}
+
+const STATES = {
+  empty: HomeEmpty,
+  draft: HomeDraft,
+  registered: HomeRegistered,
+  operating: HomeOperating,
+  prototype: HomePrototype,
+}
+
+/* /home?state=empty|draft|registered|operating|prototype */
+export default function ProjectHome({ query }) {
+  const View = STATES[query.state] || HomeRegistered
+  return (
+    <AppShell scope="project" active="home">
+      <View />
+    </AppShell>
   )
 }

@@ -1,89 +1,117 @@
-/* Figma "AX_UX_Guidline" · 06 DESIGN SYSTEM / 10 HF / 11~16 UX 디자인 가이드 값 */
+/* Figma "2김도경_AX" · FOUNDATION / Color · Typography · Grid · Layout 변수 */
 :root {
-  /* 12 색 · 글과 구분선 */
-  --ink: #22252d;
-  --body: #4a5362;
-  --muted: #7b808c;
-  --line: #e7e9ee;
-  /* 12 색 · 선택과 바탕 */
-  --blue: #445ad2;
-  --pale: #f1f3ff;
-  --bg: #f7f8fa;
-  --paper: #ffffff;
-  --cover-blue: #6eb3eb;
-  /* 12 색 · 완료와 주의 */
-  --success: #3d755a;
-  --warning: #86632d;
-  /* HF / Auth 오류 */
-  --error: #b42318;
-  --error-surface: #fff4f2;
-  /* HF 입력칸·테두리 버튼 */
-  --input-border: #8b93a1;
-  --outline-border: #7b808c;
-  /* 눌렀을 때 · 어두운 레일 */
-  --ink-hover: #383c47;
-  --blue-hover: #3a4eb8;
-  --soft-hover: #e4e8ff;
-  --rail: #22252d;
-  --on-rail: #ffffff;
+  /* bw · warm */
+  --ax-color-bw-white: #ffffff;
+  --ax-color-bw-black: #000000;
+  --ax-color-warm-canvas: #f7f6f4;
+  --ax-color-warm-line: #e4e1de;
+  --ax-color-warm-selected: #f7ecec;
+
+  /* gray */
+  --ax-color-gray-50: #fafafa;
+  --ax-color-gray-100: #f5f5f5;
+  --ax-color-gray-150: #ebebeb;
+  --ax-color-gray-200: #dddddd;
+  --ax-color-gray-300: #c5c5c5;
+  --ax-color-gray-400: #a3a3a3;
+  --ax-color-gray-500: #848484;
+  --ax-color-gray-600: #666666;
+  --ax-color-gray-700: #484848;
+  --ax-color-gray-800: #303030;
+  --ax-color-gray-900: #222222;
+  --ax-color-gray-950: #141414;
+
+  /* brand */
+  --ax-color-brand-50: #fff6f6;
+  --ax-color-brand-100: #fae8e8;
+  --ax-color-brand-200: #eccaca;
+  --ax-color-brand-300: #cf8686;
+  --ax-color-brand-400: #b94b4b;
+  --ax-color-brand-500: #990000;
+  --ax-color-brand-600: #820000;
+  --ax-color-brand-700: #6e0000;
+  --ax-color-brand-800: #480000;
+  --ax-color-brand-900: #260000;
+
+  /* semantic · bg */
+  --ax-bg-canvas: #f7f6f4;
+  --ax-bg-sidebar: #f7f6f4;
+  --ax-bg-surface: #ffffff;
+  --ax-bg-inverse: #000000;
+  --ax-bg-subtle: #fafafa;
+  --ax-bg-muted: #f5f5f5;
+  --ax-bg-hover: #ebebeb;
+  --ax-bg-pressed: #dddddd;
+  --ax-bg-brand-subtle: #f7ecec;
+  --ax-bg-brand-muted: #fae8e8;
+  --ax-bg-selected: #f7ecec;
+
+  /* semantic · text */
+  --ax-text-strong: #000000;
+  --ax-text-primary: #222222;
+  --ax-text-secondary: #484848;
+  --ax-text-tertiary: #666666;
+  --ax-text-placeholder: #848484;
+  --ax-text-disabled: #a3a3a3;
+  --ax-text-inverse: #ffffff;
+  --ax-text-brand: #990000;
+  --ax-text-selected: #990000;
+
+  /* semantic · border */
+  --ax-border-subtle: #e4e1de;
+  --ax-border-default: #e4e1de;
+  --ax-border-strong: #848484;
+  --ax-border-focus: #990000;
+
+  /* semantic · icon */
+  --ax-icon-strong: #000000;
+  --ax-icon-primary: #484848;
+  --ax-icon-secondary: #666666;
+  --ax-icon-disabled: #a3a3a3;
+  --ax-icon-inverse: #ffffff;
+  --ax-icon-brand: #461c18;
+  --ax-icon-selected: #461c18;
+
+  /* button · avatar (HF 컴포넌트 변수) */
+  --ax-button-bg-default: #461c18;
+  --ax-button-bg-selected: #f3f3f3;
+  --ax-button-fg-accent: #461c18;
+  --ax-button-neutral: #222222;
+  --ax-button-secondary: #f5f5f5;
+  --ax-button-primary: #990000;
+  --ax-button-height-medium: 44px;
+  --ax-avatar-bg-default: #f3f3f3;
+  --ax-avatar-border-default: #461c18;
+  --ax-brand-soft: #cf8686;
+  --ax-brand-deep: #260000;
+
+  /* space */
+  --ax-space-0: 0px;
+  --ax-space-4: 4px;
+  --ax-space-8: 8px;
+  --ax-space-12: 12px;
+  --ax-space-16: 16px;
+  --ax-space-24: 24px;
+  --ax-space-32: 32px;
+  --ax-space-40: 40px;
+  --ax-space-48: 48px;
+
+  /* radius */
+  --ax-radius-0: 0px;
+  --ax-radius-4: 4px;
+  --ax-radius-6: 6px;
+  --ax-radius-8: 8px;
+  --ax-radius-12: 12px;
+  --ax-radius-full: 9999px;
+
+  /* layout: 1920 = rail 64 + navigation 240 + workspace 1616 */
+  --ax-layout-rail-width: 64px;
+  --ax-layout-navigation-width: 240px;
+  --ax-layout-ai-panel-width: 400px;
+  --ax-layout-doc-header-height: 199px;
+
+  --ax-font-kr: 'Pretendard', 'Pretendard Variable', -apple-system, 'Apple SD Gothic Neo', sans-serif;
+  --ax-font-en: 'Raleway', 'Pretendard', sans-serif;
+
   color-scheme: light;
-
-  /* 기존 이름 호환 */
-  --ax-ux-paper: var(--paper);
-  --ax-ux-body: var(--body);
-
-  /* 13 여백 */
-  --space-4: 4px;
-  --space-8: 8px;
-  --space-12: 12px;
-  --space-16: 16px;
-  --space-24: 24px;
-  --space-32: 32px;
-  --space-48: 48px;
-  --space-64: 64px;
-
-  /* 13 모서리 · 14 버튼 */
-  --radius-6: 6px;
-  --radius-8: 8px;
-  --radius-16: 16px;
-
-  /* 13 화면 배치 */
-  --rail-width: 64px;
-  --sidebar-width: 240px;
-  --content-width: 1280px;
-  --ai-panel-width: 400px;
-  --nav-item-height: 44px;
-
-  /* 14 버튼 높이: 표 안 32 · 데스크톱 기본 36 · 터치 44 */
-  --button-32: 32px;
-  --button-36: 36px;
-  --button-44: 44px;
-
-  --font-heading: 'Pretendard', 'Noto Sans KR', sans-serif;
-  --font-body: 'Noto Sans KR', 'Pretendard', sans-serif;
-}
-
-/* 다크 모드: <html data-theme="dark"> (설정 창에서 고른다) */
-:root[data-theme='dark'] {
-  --ink: #e8eaf0;
-  --body: #b8bdc9;
-  --muted: #8d93a3;
-  --line: #2f333d;
-  --blue: #8193f2;
-  --pale: #252c4d;
-  --bg: #121418;
-  --paper: #1b1e24;
-  --cover-blue: #4b86b8;
-  --success: #74c39b;
-  --warning: #d9ad62;
-  --error: #f97066;
-  --error-surface: #3a1f1d;
-  --input-border: #5d6474;
-  --outline-border: #6d7484;
-  --ink-hover: #c9ccd6;
-  --blue-hover: #95a4f5;
-  --soft-hover: #2e3660;
-  --rail: #0c0e11;
-  --on-rail: #e8eaf0;
-  color-scheme: dark;
 }

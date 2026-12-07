@@ -1,287 +1,296 @@
-// 10 검토 · 완료 · 미리보기·다운로드 — 백엔드 /docs/{id} · /review · /preview · /export
-// HF-DOC-22~25 항목별 직접 확인 · DOC-18~20 검토 결과 · DOC-27/28 작성 완료 · DOC-29~31 미리보기·다운로드
+// DOC-15 수정안 비교 · DOC-17 이미지 편집 · DOC-18~26 검토 · DOC-29~31 미리보기·내려받기
 import { useState } from 'react'
-import Shell from '../components/Shell.jsx'
-import { Button, Choice, Dialog, Field, InfoCard, LoadState, Page, Toast } from '../components/ui.jsx'
-import { createTask, listTasks, today } from '../api/tasks.js'
-import { docState, exportUrl, getDoc, previewDoc, reviewSection, TEMPLATE } from '../api/docs.js'
-import { useLoad } from '../api/client.js'
-import { go, paths } from '../router.js'
-import { useWorkspace } from '../workspace.jsx'
+import { go } from '../lib/router.js'
+import { AppShell, Page } from '../components/Shell.jsx'
+import { Button, Modal, ModalHead, Toast } from '../components/ui.jsx'
+import { DOCS } from './Docs.jsx'
+import productPhoto from '../assets/img/product-bracelet.jpg'
 
-function useDoc(id) {
-  const { project } = useWorkspace()
-  return useLoad(() => getDoc(project.id, id), [project.id, id])
-}
-
-const FORMATS = [['docx', 'Word'], ['pdf', 'PDF'], ['md', 'Markdown'], ['txt', '텍스트']]
-function download(projectId, docId, fmt) {
-  window.location.href = exportUrl(projectId, docId, fmt)
-}
-
-// HF-DOC-22~25 검토
-export function Review({ id, dialog }) {
-  const { project } = useWorkspace()
-  const res = useDoc(id)
-  const [open, setOpen] = useState(['result', 'task', 'batch'].includes(dialog) ? dialog : null)
-  const [chip, setChip] = useState('필수 항목 누락')
-  const [busy, setBusy] = useState(false)
-  const [toast, setToast] = useState('')
-  const doc = res.data
-
-  const confirm = async (s) => {
-    setBusy(true)
-    try {
-      await reviewSection(project.id, doc.id, s.section_id, s.revision)
-      res.setData(await getDoc(project.id, doc.id))
-    } catch (err) {
-      setToast(err.code === 'REVISION_CONFLICT' ? '다른 곳에서 먼저 수정했어요. 새로고침 후 다시 시도해주세요.' : err.message)
-    } finally { setBusy(false) }
-  }
-
+/* DOC-15 기존 글과 수정안 비교 */
+export function CompareDialog({ onClose, onApply }) {
   return (
-    <Shell section="docs">
-      <LoadState res={res}>
-        {doc && (() => {
-          const st = docState(doc)
-          const p = doc.progress
-          const total = p.required_total + p.optional_total
-          const reviewed = p.required_reviewed + p.optional_reviewed
-          const unwritten = doc.sections.filter((s) => s.required && !s.text)
-          const drafts = doc.sections.filter((s) => s.has_draft)
-          return (
-            <Page title={st.done ? '작성한 내용을 직접 확인했어요.' : '검토할 항목을 직접 확인하세요.'}
-              subtitle={`${doc.title} · 작성한 내용과 근거를 항목별로 확인해주세요.`}
-              footer={{
-                note: st.done ? '필수 항목을 모두 확인했어요. 미리보기에서 내려받을 수 있어요.' : '필수 항목을 모두 확인하면 문서를 완료할 수 있어요.',
-                children: (
-                  <div className="btn-row btn-row--tight">
-                    <Button href={paths.docEdit(doc.id, doc.sections[0].section_id)}>작성 화면으로</Button>
-                    <Button onClick={() => setOpen('result')}>검토 결과 보기</Button>
-                    <Button tone="ink" disabled={!st.done} onClick={() => setOpen('batch')}>{st.done ? '검토 완료 후 할 일 정리' : '모든 필수 항목을 확인해주세요'}</Button>
-                  </div>
-                ),
-              }}>
-              <div className="cols-3">
-                <InfoCard title={`직접 확인 ${reviewed}/${total}`} body={`필수 ${p.required_reviewed}/${p.required_total} · 선택 ${p.optional_reviewed}/${p.optional_total}`} />
-                <InfoCard title={`작성 전 필수 항목 ${unwritten.length}개`} body={unwritten.length ? '먼저 작성하고 저장해주세요.' : '모두 작성했어요.'} />
-                <InfoCard title={`저장 전 임시 입력 ${drafts.length}개`} body={drafts.length ? '항목 저장 후 확인할 수 있어요.' : '저장하지 않은 입력 없음'} />
-              </div>
-              <div className="choice-row choice-row--tight">
-                {[['필수 항목 누락', unwritten.length], ['원본 정보 차이', 0], ['일정·금액 불일치', 0], ['미확정 정보', drafts.length]].map(([l, n]) => (
-                  <Choice key={l} selected={chip === l} onClick={() => setChip(l)}>{l} {n}</Choice>
-                ))}
-              </div>
-              <div>
-                {doc.sections.map((s) => {
-                  const done = s.state === 'REVIEWED'
-                  const canCheck = s.text && !s.has_draft && !done
-                  const status = done ? '확인 완료' : s.has_draft ? '임시 입력 저장 전' : !s.text ? (s.required ? '작성 필요' : '선택 · 미작성') : '확인 필요'
-                  return (
-                    <div key={s.section_id} className="review-row">
-                      <div className="table__identity" style={{ flex: 1 }}>
-                        <p className="t-row-title" style={{ fontSize: 16 }}>{s.section_id} · {s.title}{s.required ? '' : ' (선택)'}</p>
-                        <p className="t-ui">{s.text ? s.text.slice(0, 80) + (s.text.length > 80 ? '…' : '') : s.question}</p>
-                      </div>
-                      <span className="t-ui" style={{ width: 152 }}>{status}</span>
-                      <Button href={paths.docEdit(doc.id, s.section_id)}>항목 보기</Button>
-                      <Button tone={done ? 'soft' : undefined} style={{ width: 118 }} disabled={!canCheck || busy} onClick={() => confirm(s)}>
-                        {done ? '확인 완료' : '확인했어요'}
-                      </Button>
-                    </div>
-                  )
-                })}
-              </div>
-              <p className="t-ui">글을 다시 저장하면 그 항목은 다시 확인해야 해요.</p>
-              <div className="btn-row"><Button onClick={() => setOpen('task')}>연결된 할 일 보기</Button></div>
-            </Page>
-          )
-        })()}
-      </LoadState>
-      {open === 'result' && doc && <ReviewResult doc={doc} onClose={() => setOpen(null)} />}
-      {open === 'task' && doc && <LinkedTask doc={doc} onClose={() => setOpen(null)} />}
-      {open === 'batch' && doc && <BatchTasks doc={doc} onClose={() => setOpen(null)} />}
-      {toast && <Toast message={toast} onDone={() => setToast('')} />}
-    </Shell>
+    <Modal width={750} radius={8} onClose={onClose}>
+      <ModalHead title="기존 글과 수정안을 비교하세요." onClose={onClose}>
+        F01 프로젝트 소개
+      </ModalHead>
+      <div className="row-top g24">
+        <div className="card card--r8 grow" style={{ minHeight: 140, gap: 12, padding: 18 }}>
+          <p className="t-16sb">현재 작성 상태</p>
+          <p className="t-13r">
+            아직 작성한 소개글이 없어요.
+            <br />
+            AI 제안을 확인하고 첫 소개글로 반영할 수 있어요.
+          </p>
+        </div>
+        <div className="card card--r8 grow" style={{ minHeight: 140, gap: 12, padding: 18 }}>
+          <p className="t-16sb">AI 수정안</p>
+          <p className="t-13r">칠보의 색을 일상의 장신구로 전하는 팔찌와 목걸이를 소개합니다. 이번 펀딩에서는 제품 구성과 제작·판매 과정을 확인하고 고객 반응을 다음 작업에 활용하려 합니다.</p>
+        </div>
+      </div>
+      <div className="row g16">
+        <p className="t-13r grow">반영 후 직접 수정·저장·검토할 수 있어요.</p>
+        <Button variant="text" size="sm" onClick={onClose}>
+          취소
+        </Button>
+        <Button size="sm" onClick={onApply}>
+          확인하고 반영
+        </Button>
+      </div>
+    </Modal>
   )
 }
 
-// HF-DOC-18~20 검토 결과
-export function ReviewResult({ doc, onClose }) {
-  const st = docState(doc)
-  const left = doc.sections.filter((s) => s.required && s.state !== 'REVIEWED')
-  return (
-    <Dialog title="검토 결과" onClose={onClose} actions={<Button size={44} tone="ink" onClick={onClose}>확인</Button>}>
-      <p className="t-control">{doc.title} · {st.review} 항목 확인 완료</p>
-      <p className="t-control">{st.done ? '필수 항목을 모두 작성하고 확인했어요. 남은 실행할 일은 일정에서 관리해요.' : `확인이 필요한 필수 항목: ${left.map((s) => s.title).join(' · ')}`}</p>
-    </Dialog>
-  )
-}
+/* DOC-17 이미지 편집 */
+const ADJUST = ['노출', '대비', '채도', '온도', '색조', '하이라이트', '그림자', '명도']
 
-// HF-DOC-21 연결된 할 일 — 이 문서에서 등록한 일정(반복은 겉값)
-function LinkedTask({ doc, onClose }) {
-  const { project } = useWorkspace()
-  const res = useLoad(() => listTasks(project.id).then((l) => l.filter((t) => t.source?.doc_id === doc.id)), [project.id, doc.id])
-  const [repeat, setRepeat] = useState('없음')
-  const first = res.data?.[0]
+export function ImageEditDialog({ onClose, onApply }) {
+  const [tab, setTab] = useState('보정')
+  const [ratio, setRatio] = useState('원본 비율')
+  const [rot, setRot] = useState(0)
+  const [vals, setVals] = useState(Object.fromEntries(ADJUST.map((k) => [k, 0])))
+  const [filter, setFilter] = useState('원본')
+  const css = `brightness(${1 + vals['노출'] / 100 + vals['명도'] / 200}) contrast(${1 + vals['대비'] / 100}) saturate(${1 + vals['채도'] / 100}) hue-rotate(${vals['색조']}deg) ${filter === '흑백' ? 'grayscale(1)' : ''} ${filter === '따뜻한' ? 'sepia(.25)' : ''}`
   return (
-    <Dialog title="연결된 할 일" onClose={onClose}
-      actions={<><Button size={44} onClick={onClose}>문서로 돌아가기</Button><Button size={44} tone="ink" href={paths.schedule}>일정에서 보기</Button></>}>
-      <LoadState res={res}>
-        {first ? (
-          <>
-            <p className="t-ui">출처 · {doc.title}{first.source?.section_title ? ` / ${first.source.section_title}` : ''}</p>
-            <Field id="lt-task" label="할 일" value={first.title} readOnly />
-            <Field id="lt-date" label="날짜" value={first.date.replaceAll('-', '.')} readOnly />
-            <div className="row">
-              <p className="t-control" style={{ width: 120 }}>반복</p>
-              {['없음', '매주', '매월'].map((r) => <Choice key={r} selected={repeat === r} onClick={() => setRepeat(r)}>{r}</Choice>)}
-            </div>
-            {res.data.length > 1 && <p className="t-ui">이 문서에 연결된 할 일 {res.data.length}개 중 첫 번째예요.</p>}
-          </>
-        ) : <p className="t-control">이 문서에 연결된 할 일이 없어요.</p>}
-      </LoadState>
-    </Dialog>
-  )
-}
-
-// HF-DOC-26 남은 할 일 · 일괄 확인 — 고른 할 일을 이 문서에 연결해 일정에 등록한다.
-function BatchTasks({ doc, onClose }) {
-  const { project } = useWorkspace()
-  const [rows, setRows] = useState([
-    { on: true, text: `${doc.title} 공개 준비`, date: '' },
-    { on: true, text: '최종 내용 확인', date: '' },
-  ])
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-  const set = (i, patch) => setRows(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)))
-  const picked = rows.filter((r) => r.on && r.text.trim())
-  const finish = async (register) => {
-    setBusy(true)
-    try {
-      if (register) {
-        for (const r of picked) {
-          await createTask(project.id, { title: r.text.trim(), date: r.date || today(), source_doc_id: doc.id })
-        }
-      }
-      go(paths.done(doc.id))
-    } catch (err) { setBusy(false); setError(err.message) }
-  }
-  return (
-    <Dialog title="남은 실행할 일을 정리하세요." size="batch" onClose={onClose}>
-      <p className="t-ui c-body">추가할 일을 골라 주세요. 날짜를 비우면 오늘로 등록해요.</p>
-      <p className="t-control">{doc.title}</p>
-      {rows.map((r, i) => (
-        <div key={i} className="card">
-          <div><Choice selected={r.on} onClick={() => set(i, { on: !r.on })}>추가할 일</Choice></div>
-          <div className="field-row">
-            <Field id={`bt-${i}`} label="할 일 내용" value={r.text} onChange={(e) => set(i, { text: e.target.value })} />
-            <Field id={`bd-${i}`} type="date" label="날짜 · 선택" value={r.date} onChange={(e) => set(i, { date: e.target.value })} />
+    <Modal width={650} radius={8} onClose={onClose}>
+      <ModalHead title="이미지 편집" onClose={onClose} />
+      <div className="row-top g16">
+        <div className="col g12" style={{ width: 352 }}>
+          <div className="img-edit__stage" style={{ aspectRatio: ratio === '1:1' ? '1 / 1' : ratio === '4:3' ? '4 / 3' : '352 / 243' }}>
+            <img src={productPhoto} alt="선택한 제품 사진" style={{ filter: css, transform: `rotate(${rot}deg)` }} />
+          </div>
+          <div className="row g8">
+            <Button variant="secondary" size="sm">
+              자르기
+            </Button>
+            <Button variant="secondary" size="sm" onClick={() => setRot((r) => r - 90)}>
+              왼쪽 90°
+            </Button>
+            <Button variant="secondary" size="sm" onClick={() => setRot((r) => r + 90)}>
+              오른쪽 90°
+            </Button>
+          </div>
+          <div className="row g8">
+            {['원본 비율', '1:1', '4:3'].map((r) => (
+              <button key={r} type="button" className="chip chip--sm" aria-pressed={ratio === r} onClick={() => setRatio(r)}>
+                {r}
+              </button>
+            ))}
           </div>
         </div>
-      ))}
-      {error && <p className="t-ui auth-field__error">{error}</p>}
-      <div className="dialog__actions dialog__actions--split">
-        <p className="t-ui">{picked.length}개 선택됨 · 확인 후 등록</p>
-        <span className="btn-row btn-row--tight">
-          <Button size={44} disabled={busy} onClick={() => finish(false)}>추가 없이 완료</Button>
-          <Button size={44} tone="ink" disabled={!picked.length || busy} onClick={() => finish(true)}>선택한 할 일 등록·완료</Button>
-        </span>
-      </div>
-    </Dialog>
-  )
-}
-
-// HF-DOC-27/28 작성 완료
-export function Done({ id }) {
-  const { project } = useWorkspace()
-  const res = useDoc(id)
-  const doc = res.data
-  return (
-    <Shell section="docs">
-      <LoadState res={res}>
-        {doc && (
-          <Page title="문서 작성을 완료했어요." subtitle={`${doc.title} · ${TEMPLATE[doc.template_id]?.label}`}
-            footer={{
-              note: '완료한 문서는 문서 목록에서 언제든 다시 열 수 있어요.',
-              children: (
-                <div className="btn-row btn-row--tight">
-                  <Button href={paths.docs}>문서 목록</Button>
-                  <Button tone="ink" href={paths.preview(doc.id)}>미리보기·다운로드</Button>
-                </div>
-              ),
-            }}>
-            <div className="cols-3">
-              <InfoCard title={`검토 ${docState(doc).review}`} body="직접 확인한 항목" />
-              <InfoCard title="Word · PDF" body="미리보기에서 내려받을 수 있어요" />
-              <InfoCard title={project.name} body="연결된 프로젝트" />
-            </div>
-            <div className="notice notice--roomy">
-              <p className="t-row-title">남은 실행할 일은 일정에서 관리해요.</p>
-              <p className="t-ui">문서에서 정리한 할 일은 일정에 등록되고, 문서 작성 상태와는 따로 관리돼요.</p>
-              <div className="btn-row"><Button href={paths.schedule}>일정 보기</Button></div>
-            </div>
-          </Page>
-        )}
-      </LoadState>
-    </Shell>
-  )
-}
-
-// HF-DOC-29~31 미리보기·다운로드
-export function Preview({ id, dialog }) {
-  const { project } = useWorkspace()
-  const res = useLoad(async () => {
-    const [doc, preview] = await Promise.all([getDoc(project.id, id), previewDoc(project.id, id)])
-    return { doc, preview }
-  }, [project.id, id])
-  const [open, setOpen] = useState(dialog === 'download')
-  const [toast, setToast] = useState('')
-  const doc = res.data?.doc
-  const preview = res.data?.preview
-  const get = (fmt) => { download(project.id, id, fmt); setToast('파일을 준비하고 있어요.'); setOpen(false) }
-
-  return (
-    <Shell section="docs">
-      <LoadState res={res}>
-        {doc && (
-          <Page title="완성한 문서를 확인하고 내려받으세요." subtitle={`${doc.title} · 지금 저장된 본문으로 미리보기·내려받기를 해요.`}
-            footer={{
-              note: preview.has_unsaved_drafts ? '저장하지 않은 임시 입력은 포함되지 않아요.' : '저장된 본문 기준',
-              children: (
-                <div className="btn-row btn-row--tight">
-                  <Button href={paths.docManage(doc.id)}>문서 관리</Button>
-                  <Button tone="ink" onClick={() => setOpen(true)}>내려받기</Button>
-                </div>
-              ),
-            }}>
-            {preview.has_unsaved_drafts && (
-              <div className="notice">
-                <p className="t-row-title">저장하지 않은 임시 입력이 있어요.</p>
-                <p className="t-ui">미리보기와 내려받기에는 저장된 본문만 들어가요. 작성 화면에서 항목을 저장해주세요.</p>
-              </div>
-            )}
-            <div className="preview">
-              <div className="preview__sheet paper">
-                <p className="t-control pre">{preview.text || '아직 저장된 본문이 없어요.'}</p>
-              </div>
-              <div className="preview__side stack-16">
-                <p className="t-row-title">내려받기</p>
-                {FORMATS.map(([fmt, label]) => <Button key={fmt} tone={fmt === 'docx' ? 'ink' : undefined} onClick={() => get(fmt)}>{label} 내려받기</Button>)}
-              </div>
-            </div>
-          </Page>
-        )}
-      </LoadState>
-      {open && (
-        <Dialog title="어떤 형식으로 내려받을까요?" onClose={() => setOpen(false)}>
-          <p className="t-control">수정 가능한 Word 또는 PDF로 내려받을 수 있어요.</p>
-          <div className="btn-row btn-row--tight">
-            {FORMATS.map(([fmt, label]) => <Button key={fmt} size={44} tone={fmt === 'docx' ? 'ink' : undefined} onClick={() => get(fmt)}>{label}</Button>)}
+        <div className="col g8 grow">
+          <div className="row g8">
+            {['보정', '필터'].map((t) => (
+              <button key={t} type="button" className="btn btn--text btn--xs" style={{ color: tab === t ? 'var(--ax-button-fg-accent)' : undefined }} onClick={() => setTab(t)}>
+                {t}
+              </button>
+            ))}
           </div>
-        </Dialog>
-      )}
-      {toast && <Toast message={toast} onDone={() => setToast('')} />}
-    </Shell>
+          {ADJUST.map((k) => (
+            <label key={k} className="row g12 t-13r" style={{ height: 32 }}>
+              <span style={{ width: 64 }}>{k}</span>
+              <input type="range" min={-50} max={50} value={vals[k]} onChange={(e) => setVals((v) => ({ ...v, [k]: Number(e.target.value) }))} className="grow range" />
+              <span style={{ width: 24 }}>{vals[k]}</span>
+            </label>
+          ))}
+          <div className="row g8">
+            {['원본', '따뜻한', '흑백'].map((f) => (
+              <button key={f} type="button" className="btn btn--text btn--xs" style={{ color: filter === f ? 'var(--ax-button-fg-accent)' : undefined }} onClick={() => setFilter(f)}>
+                {f}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+      <div className="row g12">
+        <p className="t-13r grow">원본은 보관하고 문서에 사용할 편집본을 적용해요.</p>
+        <Button variant="secondary" size="sm" onClick={() => setVals(Object.fromEntries(ADJUST.map((k) => [k, 0])))}>
+          초기화
+        </Button>
+        <Button variant="text" size="sm" onClick={onClose}>
+          취소
+        </Button>
+        <Button size="sm" onClick={onApply}>
+          편집본 적용
+        </Button>
+      </div>
+    </Modal>
+  )
+}
+
+/* DOC-18 · 22~26 검토 */
+const REVIEW_ITEMS = [
+  ['F01 · 프로젝트 소개', '제품 소개글을 확인해주세요.', '', true],
+  ['F02 · 제품 특징', '원본 제품 정보가 변경됐어요.', '원본 변경', false],
+  ['F03 · 제작 배경', '제작 의도를 확인해주세요.', '', false],
+  ['F04 · 리워드 구성', '리워드 구성에 입력할 내용이 남아 있어요.', '필수 항목 누락', true],
+  ['F05 · 프로젝트 예산', '산출 근거를 확인해주세요.', '', true],
+  ['F06 · 제작·배송 계획', '포장·발송 일정을 확인해주세요.', '미확정 정보', null],
+  ['F07 · 이미지·참고 자료', '이미지 설명을 확인해주세요.', '', true],
+  ['F08 · 위험·후원자 안내', '대응 방법을 확인해주세요.', '', true],
+]
+
+export function DocReview({ id, query }) {
+  const d = DOCS[id] || DOCS.funding
+  const [done, setDone] = useState(REVIEW_ITEMS.map((r) => r[3] === false))
+  const [summary, setSummary] = useState(query.summary !== '0')
+  const count = done.filter(Boolean).length
+  const ready = count >= REVIEW_ITEMS.length - 1
+  const overlay = summary && (
+    <Modal width={562} radius={8} onClose={() => setSummary(false)}>
+      <ModalHead title="검토할 내용을 확인하세요" onClose={() => setSummary(false)}>
+        {`${d.title} · ${count}/8 항목 확인 완료`}
+      </ModalHead>
+      {[
+        ['필수 항목 누락', '리워드 구성과 제작·배송 계획에 입력할 내용이 남아 있어요.'],
+        ['원본 제품 정보 변경', '제품의 판매가가 변경됐어요. 기존 문서와 비교하고 직접 반영해주세요.'],
+        ['미확정 정보', '제작 일정을 확인한 뒤 확정된 내용으로 작성해주세요.'],
+      ].map(([t, b]) => (
+        <div key={t} className="card card--r8" style={{ padding: 18, gap: 12 }}>
+          <p className="t-16sb">{t}</p>
+          <p className="t-13r">{b}</p>
+        </div>
+      ))}
+      <p className="t-13r">모든 작성 항목과 검토 결과를 직접 확인해야 문서를 완료할 수 있어요.</p>
+      <div className="row" style={{ justifyContent: 'flex-end' }}>
+        <Button size="sm" onClick={() => setSummary(false)}>
+          문서로 돌아가기
+        </Button>
+      </div>
+    </Modal>
+  )
+  return (
+    <AppShell scope="project" active="docs" overlay={overlay}>
+      <Page
+        title="검토할 항목을 직접 확인하세요."
+        sub={`${d.title} · 작성한 내용과 근거를 확인해주세요.`}
+        footerSurface
+        footer={
+          <>
+            <p className="t-14r grow">{ready ? '모든 항목을 확인했어요. 문서를 완료할 수 있어요.' : '확인할 정보가 남아 있어 완료할 수 없어요.'}</p>
+            <Button variant="secondary" onClick={() => go(`/docs/edit/${id}`)}>
+              작성 화면으로
+            </Button>
+            {ready ? <Button onClick={() => go(`/docs/preview/${id}`)}>작성 완료</Button> : <Button onClick={() => go('/schedule')}>검토 완료 후 할 일 정리</Button>}
+          </>
+        }
+      >
+        <div className="row g16">
+          {[
+            [`직접 확인 ${count}/8`, '남은 항목을 확인해주세요.'],
+            ['미확정 정보 1개', '확정된 내용으로 작성해야 해요.'],
+            ['문서 상태', ready ? '작성 완료 가능' : '아직 작성 중'],
+          ].map(([t, b]) => (
+            <div key={t} className="metric">
+              <p className="t-18sb">{t}</p>
+              <p className="t-14r">{b}</p>
+            </div>
+          ))}
+        </div>
+        <div className="col">
+          {REVIEW_ITEMS.map(([t, b, tag, initial], i) => (
+            <div key={t} className="review-row">
+              <div className="col g8 grow">
+                <p className="t-18sb">{t}</p>
+                <p className="t-14r">{b}</p>
+              </div>
+              <p className="t-14r" style={{ width: 120 }}>
+                {tag}
+              </p>
+              <Button variant="secondary" size="sm" onClick={() => go(`/docs/edit/${id}`)}>
+                항목 보기
+              </Button>
+              {initial === null ? (
+                <Button variant="secondary" size="sm" disabled>
+                  정보 확인 필요
+                </Button>
+              ) : (
+                <Button variant="secondary" size="sm" style={{ width: 96 }} onClick={() => setDone((a) => a.map((x, j) => (j === i ? !x : x)))}>
+                  {done[i] ? '확인 해제' : '확인했어요'}
+                </Button>
+              )}
+            </div>
+          ))}
+        </div>
+      </Page>
+    </AppShell>
+  )
+}
+
+/* DOC-29 · 30 · 31 미리보기·내려받기 */
+export function DocPreview({ id }) {
+  const d = DOCS[id] || DOCS.funding
+  const [fmt, setFmt] = useState('Word')
+  const [toast, setToast] = useState(null)
+  const plan = id === 'project-plan' || id === 'brand-plan'
+  return (
+    <AppShell scope="project" active="docs">
+      <div className="work-scroll" style={{ alignItems: 'flex-start', padding: '32px 0 32px 270px' }}>
+        <div className="col g12" style={{ width: 1080 }}>
+          <h1 className="t-30b">완성한 문서를 확인하고 내려받으세요.</h1>
+          <p className="t-14r">제공 양식의 표·항목 순서·페이지 구성을 유지한 Word·PDF로 활용하세요.</p>
+        </div>
+        <div className="row-top g32" style={{ marginTop: 24 }}>
+          <article className="preview-paper">
+            <p className="t-18sb">{plan ? '사업계획서' : '펀딩 상세페이지'}</p>
+            <p className="t-20sb">{d.title}</p>
+            <p className="t-13r">작성·검토 완료본</p>
+            <span className="hr" />
+            <p className="t-18sb">{plan ? '사업 개요' : '프로젝트 소개'}</p>
+            <p className="t-14r">칠보 컬러 팔찌와 미니 목걸이의 특징, 리워드와 제작·배송 계획을 정리합니다.</p>
+            <div className="row-top g16">
+              {[0, 1].map((i) => (
+                <div key={i} className="col g8 grow">
+                  <img src={productPhoto} alt="" style={{ width: '100%', height: 252, objectFit: 'cover', borderRadius: 12 }} />
+                  <p className="t-13r">본문 이미지</p>
+                </div>
+              ))}
+            </div>
+            <p className="t-18sb">{plan ? '수익·비용 가정' : '리워드 구성'}</p>
+            <div className="row between t-13r" style={{ padding: '12px 16px', background: 'var(--ax-bg-subtle)' }}>
+              <span>항목</span>
+              <span style={{ width: 160 }}>금액</span>
+            </div>
+            <div className="row between t-14r" style={{ padding: '12px 0', borderBottom: '1px solid var(--ax-border-subtle)' }}>
+              <span>{plan ? '예상 매출 · 100개' : '팔찌 2개 + 목걸이 1개'}</span>
+              <span>{plan ? '3,000,000원' : '99,000원'}</span>
+            </div>
+            <p className="t-14r">제작 → 검수 → 포장·발송 / 확인한 일정과 후원자 안내를 함께 정리합니다.</p>
+          </article>
+          <aside className="col g16" style={{ width: 272 }}>
+            <div className="card" style={{ padding: 24, gap: 12 }}>
+              <p className="t-16sb">파일 형식</p>
+              {['Word', 'PDF'].map((f) => (
+                <div key={f}>
+                  <button type="button" className="chip chip--sm" aria-pressed={fmt === f} onClick={() => setFmt(f)}>
+                    {f === 'Word' ? 'Word · 수정 가능' : 'PDF'}
+                  </button>
+                </div>
+              ))}
+              <div>
+                <Button variant="secondary" size="sm" onClick={() => setToast('Word 파일을 준비했어요.')}>
+                  Word 내려받기
+                </Button>
+              </div>
+              <div>
+                <Button variant="secondary" size="sm" onClick={() => setToast('PDF 파일을 준비했어요.')}>
+                  PDF 내려받기
+                </Button>
+              </div>
+              <p className="t-13r">모든 항목 작성·검토 완료</p>
+            </div>
+            <div className="card" style={{ padding: 24, gap: 12 }}>
+              <p className="t-16sb">문서와 실행 상태</p>
+              <p className="t-13r">남은 할 일은 일정에서 계속 관리해요.</p>
+              <div>
+                <Button variant="secondary" size="sm" onClick={() => go('/docs')}>
+                  문서 목록
+                </Button>
+              </div>
+            </div>
+          </aside>
+        </div>
+      </div>
+      {toast && <Toast onDone={() => setToast(null)}>{toast}</Toast>}
+    </AppShell>
   )
 }
