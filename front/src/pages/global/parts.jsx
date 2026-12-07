@@ -1,7 +1,8 @@
 // 설정 창 안에서 쓰는 줄 부품 (Figma 'Setting / *', 'Section / *', 'Notification / *').
 import { Button } from '../../ui/kit.jsx'
 import { replace } from '../../lib/router.js'
-import { update } from '../../data/store.js'
+import { MODE, update } from '../../data/store.js'
+import { signOut } from '../../data/sync.js'
 
 export function Sec({ children }) {
   return <h3 className="gl-sec">{children}</h3>
@@ -49,8 +50,10 @@ export function SwitchRow({ title, desc, on, onChange }) {
 // 로그아웃 (프로필 메뉴 · 보안)
 // 앱이 먼저 '/login?next=보던 화면'으로 보내므로, 직접 로그아웃한 경우에는 그 뒤에 next 없는 /login으로 바꾼다.
 export function logout() {
-  update((d) => {
-    d.session = { ...d.session, signedIn: false }
-  })
+  if (MODE === 'demo') {
+    update((d) => {
+      d.session = { ...d.session, signedIn: false }
+    })
+  } else signOut()
   setTimeout(() => replace('/login'), 50)
 }

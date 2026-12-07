@@ -2,6 +2,7 @@
 import { go } from '../../lib/router.js'
 import { update, useStore } from '../../data/store.js'
 import { Button, Notice } from '../../ui/kit.jsx'
+import { logout } from '../global/parts.jsx'
 import './start.css'
 
 const FIELDS = ['공예·핸드메이드', '일러스트·디자인', '문구·굿즈', '기타']
@@ -63,8 +64,7 @@ export function Onboarding1() {
           </Button>
           <Button
             onClick={() => {
-              update((d) => void (d.session.signedIn = false))
-              go('/login')
+              logout()
             }}
           >
             로그인으로

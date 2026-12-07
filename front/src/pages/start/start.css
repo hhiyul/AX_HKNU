@@ -82,6 +82,19 @@
   font-weight: 500;
   line-height: 17px;
 }
+.st-google-wrap {
+  position: relative;
+}
+/* Google 공식 버튼: 같은 자리에 겹쳐 두고 누르는 것만 받는다 */
+.st-google-gsi {
+  position: absolute;
+  inset: 0;
+  opacity: 0.01;
+  overflow: hidden;
+}
+.st-google-wrap:has(.st-google-gsi:hover) .st-google {
+  background: #f8f9fa;
+}
 .st-google:hover {
   background: #f8f9fa;
 }

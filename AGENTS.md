@@ -31,7 +31,10 @@ AX STUDIO: 1인 창작자가 브랜드·프로젝트·제품·문서·일정·�
 
 ### HF 재구축 (브랜치 feature/figma-hf-front, 2026-12-07)
 - Figma `2김도경_AX`의 HF Prototype 기준으로 프론트를 처음부터 다시 만듦. Figma는 읽기만 함. 사용자 요청: PR 없이 브랜치만 GitHub에 올림.
-- 이 브랜치는 백엔드에 연결하지 않음. 데이터는 브라우저 저장(front/src/data/store.js, 예시 '온결 공방 · 칠보 팔찌 컬렉션'), AI는 Figma 예시 답변. 기존 api/·session.jsx는 남겨 두었지만 쓰지 않음.
+- (2026-12-07 이후) 이 브랜치도 기존 백엔드에 연결함. 화면은 store만 바꾸고 front/src/data/sync.js가 바뀐 것을 백엔드에 보냄, 모음별 대응은 data/backend.js. 백엔드에 자리가 없는 값(일정 색, 날짜 미정 할 일, 문서 단계 입력값, 대화 내용, 메모 등)은 새 백엔드 '/ui-meta' 보조 저장소에 계정별로 둠.
+- 브라우저 저장·예시 데이터는 VITE_DATA_MODE=demo 일 때만. 기본은 로그인(이메일·Google) 후 계정 데이터.
+- AI는 여전히 Figma 예시 답변(실제 모델 호출 없음). 제품 삭제는 백엔드에 없어 보조 저장소에만 휴지통 표시.
+- 새로 만든 항목은 화면 id(tmp_…)로 시작하고, 새로고침하면 주소의 tmp_ id를 백엔드 id로 바꿔 같은 화면을 연다.
 - 구조: 공통 틀·부품은 front/src/ui, 화면은 front/src/pages/<섹션>(start·products·ai·docs·editor·schedule·accounting·global), 경로는 각 섹션 routes.jsx를 front/src/routes.jsx가 모음. 데이터 모양은 front/src/data/README.md.
 - 설정 > 데이터 관리에 '예시 데이터로 되돌리기', '다음 저장 한 번 실패시키기'(실패 화면 시연용)가 있음.
 - 전체 정렬은 바꾸지 않음(가운데 정렬할 곳은 사용자가 따로 지정 예정).

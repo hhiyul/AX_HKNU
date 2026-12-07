@@ -1,7 +1,10 @@
 // 로그인 전 화면: 로그인(AU-01·02), 회원가입(AU-03), 이메일 인증(AU-04·04R), 비밀번호 재설정(AU-05~08)
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { go } from '../../lib/router.js'
-import { resetDemo, resetEmpty, update } from '../../data/store.js'
+import { MODE, resetDemo, resetEmpty, update } from '../../data/store.js'
+import { signIn, signInGoogle, signUp } from '../../data/sync.js'
+import { fetchGoogleConfig } from '../../api/auth.js'
+import { toast } from '../../ui/overlay.jsx'
 import { Button, Notice } from '../../ui/kit.jsx'
 import { TextField, temp } from './parts.jsx'
 import './start.css'
@@ -44,7 +47,80 @@ function GoogleMark() {
   )
 }
 
-// 예시 계정(온결 공방)으로 들어간다
+const GSI_SRC = 'https://accounts.google.com/gsi/client'
+let gsiScript = null
+function loadGsi() {
+  if (window.google?.accounts?.id) return Promise.resolve()
+  if (!gsiScript) {
+    gsiScript = new Promise((resolve, reject) => {
+      const script = document.createElement('script')
+      script.src = GSI_SRC
+      script.async = true
+      script.onload = () => resolve()
+      script.onerror = () => {
+        gsiScript = null
+        reject(new Error('GSI_LOAD_FAILED'))
+      }
+      document.head.appendChild(script)
+    })
+  }
+  return gsiScript
+}
+
+const afterSignIn = (next) => go(next && next.startsWith('/') && !next.startsWith('/login') ? next : '/workspace')
+
+// Google 로그인. 서버에 Google 설정(GOOGLE_CLIENT_ID)이 있으면 Google 공식 버튼을 이 버튼 위에 겹쳐 둔다.
+function GoogleLogin({ next }) {
+  const [clientId, setClientId] = useState(null)
+  const box = useRef(null)
+  useEffect(() => {
+    if (MODE === 'demo') return
+    fetchGoogleConfig()
+      .then((c) => setClientId(c?.client_id || ''))
+      .catch(() => setClientId(''))
+  }, [])
+  useEffect(() => {
+    if (!clientId || !box.current) return
+    let alive = true
+    loadGsi()
+      .then(() => {
+        if (!alive || !box.current) return
+        window.google.accounts.id.initialize({
+          client_id: clientId,
+          ux_mode: 'popup',
+          callback: async ({ credential }) => {
+            try {
+              await signInGoogle(credential)
+              afterSignIn(next)
+            } catch (err) {
+              toast(err.message || 'Google 로그인에 실패했어요.', { tone: 'error' })
+            }
+          },
+        })
+        window.google.accounts.id.renderButton(box.current, { type: 'standard', size: 'large', text: 'signin_with', locale: 'ko', width: box.current.offsetWidth || 400 })
+      })
+      .catch(() => alive && toast('Google 로그인을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.', { tone: 'error' }))
+    return () => {
+      alive = false
+    }
+  }, [clientId, next])
+  const click = () => {
+    if (MODE === 'demo') return enterDemo('maker@example.com', next)
+    if (clientId === '') toast('Google 로그인은 아직 설정되지 않았어요. 이메일로 로그인해 주세요.', { tone: 'error' })
+  }
+  return (
+    <div className="st-google-wrap">
+      <button type="button" className="st-google" onClick={click}>
+        <GoogleMark />
+        <span>Google로 로그인</span>
+        <i style={{ width: 20 }} aria-hidden />
+      </button>
+      {clientId ? <div ref={box} className="st-google-gsi" aria-label="Google로 로그인" /> : null}
+    </div>
+  )
+}
+
+// 예시 계정(온결 공방)으로 들어간다 (demo 방식)
 function enterDemo(email, next) {
   resetDemo()
   update((d) => {
@@ -59,20 +135,26 @@ export function Login({ query }) {
   const [email, setEmail] = useState('')
   const [pw, setPw] = useState('')
   const [failed, setFailed] = useState(false)
+  const [busy, setBusy] = useState(false)
 
-  const submit = (e) => {
+  const submit = async (e) => {
     e.preventDefault()
     if (!email.trim() || !pw) return setFailed(true)
-    enterDemo(email.trim(), query?.next)
+    if (MODE === 'demo') return enterDemo(email.trim(), query?.next)
+    setBusy(true)
+    try {
+      await signIn(email.trim(), pw)
+      afterSignIn(query?.next)
+    } catch (err) {
+      setBusy(false)
+      if (err.status === 401 || err.status === 422) setFailed(true)
+      else toast(err.message, { tone: 'error' })
+    }
   }
 
   return (
     <AuthLayout title={failed ? '로그인 정보를 확인해주세요.' : '작업을 이어가세요.'}>
-      <button type="button" className="st-google" onClick={() => enterDemo('maker@example.com', query?.next)}>
-        <GoogleMark />
-        <span>Google로 로그인</span>
-        <i style={{ width: 20 }} aria-hidden />
-      </button>
+      <GoogleLogin next={query?.next} />
       <p className="st-or">또는 이메일로 로그인</p>
       {failed && (
         <Notice tone="error" title="이메일 또는 비밀번호를 확인해주세요." className="st-notice-error">
@@ -99,8 +181,8 @@ export function Login({ query }) {
           onChange={(e) => setPw(e.target.value)}
         />
         <div className="st-actions st-actions--top">
-          <Button variant="primary" type="submit" block>
-            {failed ? '다시 로그인' : '로그인'}
+          <Button variant="primary" type="submit" block disabled={busy}>
+            {busy ? '로그인 중…' : failed ? '다시 로그인' : '로그인'}
           </Button>
           {failed ? (
             <Button variant="ghost" block onClick={() => go('/reset')}>
@@ -135,15 +217,29 @@ export function Signup() {
     agree: !v.agree && '약관에 동의해야 가입할 수 있어요.',
   }
   const ok = !Object.values(err).some(Boolean)
+  const [busy, setBusy] = useState(false)
+  const [serverErr, setServerErr] = useState(null)
 
-  const submit = (e) => {
+  const submit = async (e) => {
     e.preventDefault()
     setTried(true)
     if (!ok) return
     temp.set('signup', { name: v.name.trim(), email: v.email.trim() })
-    go('/verify')
+    if (MODE === 'demo') return go('/verify')
+    setBusy(true)
+    setServerErr(null)
+    try {
+      await signUp({ name: v.name.trim(), email: v.email.trim(), password: v.pw })
+      go('/verify')
+    } catch (err) {
+      setBusy(false)
+      if (err.code === 'EMAIL_TAKEN' || err.status === 409) setServerErr({ email: '이미 가입한 이메일이에요. 로그인해 주세요.' })
+      else if (err.status === 422 && v.pw.length < 8) setServerErr({ pw: '비밀번호는 8자 이상으로 입력해 주세요.' })
+      else if (err.status === 422) setServerErr({ email: '이메일 형식을 확인해 주세요.' })
+      else toast(err.message, { tone: 'error' })
+    }
   }
-  const show = (k) => (tried ? err[k] || undefined : undefined)
+  const show = (k) => (tried ? err[k] || serverErr?.[k] || undefined : undefined)
 
   return (
     <AuthLayout title="작가님의 작업 공간을 만들어요.">
@@ -164,8 +260,8 @@ export function Signup() {
           )}
         </div>
         <div className="st-actions st-actions--top">
-          <Button variant="primary" type="submit" block>
-            가입하고 이메일 인증
+          <Button variant="primary" type="submit" block disabled={busy}>
+            {busy ? '가입 중…' : '가입하고 이메일 인증'}
           </Button>
           <Button variant="ghost" block onClick={() => go('/login')}>
             로그인으로
@@ -180,7 +276,7 @@ export function Verify() {
   const [resent, setResent] = useState(false)
   const info = temp.get('signup', { name: '', email: 'maker@example.com' })
   const start = () => {
-    resetEmpty({ name: info.name, email: info.email })
+    if (MODE === 'demo') resetEmpty({ name: info.name, email: info.email })
     temp.clear('signup')
     go('/onboarding/1')
   }

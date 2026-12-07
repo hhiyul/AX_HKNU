@@ -754,3 +754,21 @@ a.hf-row:hover {
   display: flex;
   background: var(--ax-bg-canvas);
 }
+
+/* 계정 데이터를 불러오는 동안 */
+.app-loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 100vh;
+  color: var(--text-secondary, #666);
+  font-size: 15px;
+}
+.app-loading__mark {
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--text-primary, #111);
+}

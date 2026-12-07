@@ -1,12 +1,14 @@
 // 설정 · 데이터 관리 (Figma 'GL / 데이터 관리'). 아래 '시연 도구'는 Figma에 없는 시연용 기능이다.
 import { go } from '../../../lib/router.js'
-import { getState, resetDemo, update, useStore } from '../../../data/store.js'
+import { getState, MODE, resetDemo, update, useStore } from '../../../data/store.js'
+import { reloadAll } from '../../../data/sync.js'
 import { applyTheme } from '../../../lib/theme.js'
 import { confirmDialog, toast } from '../../../ui/overlay.jsx'
 import { Act, Row, Sec, SwitchRow } from '../parts.jsx'
 
 function download() {
-  const blob = new Blob([JSON.stringify(getState(), null, 2)], { type: 'application/json' })
+  const strip = (v) => JSON.parse(JSON.stringify(v, (k, x) => (k.startsWith('_') ? undefined : x)))
+  const blob = new Blob([JSON.stringify(strip(getState()), null, 2)], { type: 'application/json' })
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url
@@ -35,15 +37,38 @@ async function backToDemo() {
   toast('예시 데이터로 되돌렸어요.')
 }
 
+async function reload() {
+  try {
+    await reloadAll()
+    applyTheme(getState().settings?.theme || 'system')
+    toast('서버에서 다시 불러왔어요.')
+  } catch (e) {
+    toast(e.message || '다시 불러오지 못했어요.', { tone: 'error' })
+  }
+}
+
 export default function Data() {
   const failNext = useStore((s) => !!s.demo?.failNext)
+  const pending = useStore((s) => s.sync?.pending)
+  const api = MODE === 'api'
   return (
     <div className="gl-set__scroll">
       <div className="gl-pane">
         <p className="gl-desc">자료의 저장 위치를 확인하고 필요한 관리 화면으로 이동해요.</p>
         <Sec>저장 안내</Sec>
-        <Row label="저장 위치" value="현재 브라우저" desc="다른 기기나 브라우저에서는 저장한 내용이 보이지 않을 수 있어요." />
-        <Row label="작업 저장" value="자동 저장" desc="작성한 정보는 해당 프로젝트와 문서에서 다시 확인할 수 있어요." />
+        {api ? (
+          <>
+            <Row label="저장 위치" value="내 계정" desc="로그인한 계정에 저장돼요. 다른 기기에서 로그인해도 같은 내용이 보여요." />
+            <Row label="작업 저장" value={pending ? '저장 중…' : '자동 저장'} desc="바꾼 내용은 바로 계정에 저장돼요.">
+              <Act onClick={reload}>다시 불러오기</Act>
+            </Row>
+          </>
+        ) : (
+          <>
+            <Row label="저장 위치" value="현재 브라우저" desc="다른 기기나 브라우저에서는 저장한 내용이 보이지 않을 수 있어요." />
+            <Row label="작업 저장" value="자동 저장" desc="작성한 정보는 해당 프로젝트와 문서에서 다시 확인할 수 있어요." />
+          </>
+        )}
         <Sec>자료 관리</Sec>
         <Row label="제품과 사진" desc="등록한 제품 정보와 원본 사진을 함께 관리해요.">
           <Act onClick={() => go('/products')}>보기</Act>
@@ -61,12 +86,14 @@ export default function Data() {
           <Act onClick={() => go('/schedule/trash')}>보기</Act>
         </Row>
         <Sec>시연 도구</Sec>
-        <Row label="작업 데이터 내보내기" desc="이 브라우저에 저장된 작업 정보를 JSON 파일 하나로 내려받아요.">
+        <Row label="작업 데이터 내보내기" desc={api ? '내 계정의 작업 정보를 JSON 파일 하나로 내려받아요.' : '이 브라우저에 저장된 작업 정보를 JSON 파일 하나로 내려받아요.'}>
           <Act onClick={download}>내려받기</Act>
         </Row>
-        <Row label="예시 데이터" desc="온결 공방 예시 계정의 처음 상태로 되돌려요. 바꾼 내용은 사라져요.">
-          <Act onClick={backToDemo}>예시 데이터로 되돌리기</Act>
-        </Row>
+        {!api && (
+          <Row label="예시 데이터" desc="온결 공방 예시 계정의 처음 상태로 되돌려요. 바꾼 내용은 사라져요.">
+            <Act onClick={backToDemo}>예시 데이터로 되돌리기</Act>
+          </Row>
+        )}
         <SwitchRow
           title="다음 저장 한 번 실패시키기"
           desc="시연용이에요. 켜 두면 다음 저장 한 번이 실패해서, 저장하지 못했을 때의 안내와 다시 시도 화면을 미리 볼 수 있어요."

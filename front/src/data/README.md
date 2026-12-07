@@ -1,6 +1,8 @@
 # 화면 데이터 모양
 
-백엔드 없이 `store.js`가 이 브라우저에 저장한다. 모든 항목은 `id`, `createdAt`, `updatedAt`, 지우면 `deletedAt`을 가진다.
+화면은 `store.js`의 모음만 읽고 바꾼다. 기본(api 방식)은 `sync.js`가 바뀐 항목을 백엔드에 보내고, 모음별 백엔드 대응은 `backend.js`에 있다.
+백엔드 모델에 없는 필드·항목은 백엔드 `/ui-meta`(계정별 화면 보조 저장소)에 항목 사본으로 남는다. `_`로 시작하는 필드(`_sid`, `_rev` 등)는 동기화용이다.
+`VITE_DATA_MODE=demo`면 백엔드 없이 이 브라우저에 예시 데이터로 저장한다. 모든 항목은 `id`, `createdAt`, `updatedAt`, 지우면 `deletedAt`을 가진다.
 날짜는 `YYYY-MM-DD` 문자열, 시각은 ISO 문자열, 금액은 원 단위 정수.
 
 | 모음 | 한 항목 | 주요 필드 |
