@@ -12,6 +12,7 @@ from app.ai.runtime import Runtime
 from app.errors import AppError
 from app.services import ai_chat, ai_context, ai_images, ai_tools, ai_workspace, items, structured_docs, tasks, templates, item_context, reference_scope
 from app.config import get_settings
+from app.services.brands import BRAND_AI_FIELDS
 from app.services.source_reader import SourceReader
 from app.schemas.docs import Reference
 from app.services.store import conflict, not_found, parse_object_id, utcnow
@@ -40,7 +41,7 @@ async def _brand_reference(db: AsyncDatabase, project: dict) -> dict:
     brand = await db.brands.find_one({"_id": project.get("brand_id")}) if project.get("brand_id") else None
     if brand is None:
         raise AppError(422, "NO_BRAND", "연결된 브랜드가 없습니다.")
-    fields = ("name", "description", "target_customer", "keywords", "colors")
+    fields = BRAND_AI_FIELDS
     return {"type": "brand", "id": str(brand["_id"]), "content": {key: brand.get(key) for key in fields}}
 
 

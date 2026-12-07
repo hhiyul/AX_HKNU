@@ -49,7 +49,10 @@ COLLECTIONS = {
             "creator_name": "string",
             **TIMESTAMPS,
         },
-        optional={},
+        optional={
+            # Google 로그인으로 연결된 계정의 Google 사용자 ID
+            "google_sub": ["string"],
+        },
     ),
     "brands": build_schema(
         required={
@@ -65,6 +68,16 @@ COLLECTIONS = {
             "description": ["string"],
             "target_customer": ["string"],
             "logo_asset_id": ["objectId"],
+            # 브랜드 설정 화면의 추가 항목
+            "artist_name": ["string"],
+            "categories": ["array"],
+            "story": ["string"],
+            "tones": ["array"],
+            "tone_example": ["string"],
+            "avoid_phrases": ["string"],
+            "sns_url": ["string"],
+            "website": ["string"],
+            "contact": ["string"],
         },
     ),
     "projects": build_schema(
@@ -79,6 +92,11 @@ COLLECTIONS = {
             # 브랜드 없이도 프로젝트를 만들 수 있다.
             "brand_id": ["objectId"],
             "description": ["string"],
+            # 프로젝트 만들기 화면의 목표, 목표일(YYYY-MM-DD), 하려는 작업, 필요한 결과물
+            "goal": ["string"],
+            "due_date": ["string"],
+            "purposes": ["array"],
+            "deliverables": ["array"],
             # AI 채팅 설정과 메시지 수. 채팅은 프로젝트당 하나라 따로 컬렉션을 두지 않는다.
             # 진행 단계(planning, prototype, ready, selling), 메모장, AI가 채우는 다음 할 일
             "stage": ["string"],
@@ -303,7 +321,10 @@ INDEXES = {
     "products": [([("project_id", ASCENDING), ("updated_at", DESCENDING)], {})],
     "contacts": [([("user_id", ASCENDING), ("project_id", ASCENDING), ("brand_id", ASCENDING)], {})],
     "task_registrations": [([("project_id", ASCENDING)], {})],
-    "users": [([("email", ASCENDING)], UNIQUE)],
+    "users": [
+        ([("email", ASCENDING)], UNIQUE),
+        ([("google_sub", ASCENDING)], {"unique": True, "partialFilterExpression": {"google_sub": {"$type": "string"}}}),
+    ],
     "brands": [([("user_id", ASCENDING), ("created_at", DESCENDING)], {})],
     "projects": [
         ([("user_id", ASCENDING), ("updated_at", DESCENDING)], {}),

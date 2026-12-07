@@ -17,6 +17,16 @@ class BrandCreate(RequestModel):
     target_customer: LongText = None
     keywords: TextList = []
     colors: TextList = []
+    # 브랜드 설정 화면의 추가 항목. 모두 선택이다.
+    artist_name: ShortText = None
+    categories: TextList = []
+    story: LongText = None
+    tones: TextList = []
+    tone_example: LongText = None
+    avoid_phrases: LongText = None
+    sns_url: ShortText = None
+    website: ShortText = None
+    contact: ShortText = None
 
 
 class BrandUpdate(RequestModel):
@@ -29,6 +39,16 @@ class BrandUpdate(RequestModel):
     colors: TextList = None
     logo_asset_id: str | None = None
     status: DraftStatus = None
+    # 브랜드 설정 화면의 추가 항목. 모두 선택이다.
+    artist_name: ShortText = None
+    categories: TextList = None
+    story: LongText = None
+    tones: TextList = None
+    tone_example: LongText = None
+    avoid_phrases: LongText = None
+    sns_url: ShortText = None
+    website: ShortText = None
+    contact: ShortText = None
 
 
 class BrandOut(BaseModel):
@@ -42,5 +62,14 @@ class BrandOut(BaseModel):
     colors: list[str]
     logo_asset_id: str | None = None
     status: DraftStatus
+    artist_name: str | None = None
+    categories: list[str] = []
+    story: str | None = None
+    tones: list[str] = []
+    tone_example: str | None = None
+    avoid_phrases: str | None = None
+    sns_url: str | None = None
+    website: str | None = None
+    contact: str | None = None
     created_at: datetime
     updated_at: datetime

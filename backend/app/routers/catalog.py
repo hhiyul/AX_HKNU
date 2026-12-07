@@ -17,6 +17,11 @@ async def create_product(body: schema.Product, once: Once = Depends(), ws: Works
     return to_api(await once.run(lambda: catalog.save(ws.db, ws.project, ws.user_id, "products", body)))
 
 
+@router.get("/products/{ident}")
+async def product(ident: str, ws: Workspace = Depends()):
+    return to_api(await catalog.get(ws.db, ws.project, ws.user_id, "products", ident))
+
+
 @router.put("/products/{ident}")
 async def update_product(ident: str, body: schema.ProductEdit, ws: Workspace = Depends()):
     return to_api(await catalog.save(ws.db, ws.project, ws.user_id, "products", body, ident))

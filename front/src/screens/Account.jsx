@@ -3,11 +3,14 @@ import { useEffect, useRef, useState } from 'react'
 import { go } from '../lib/router.js'
 import { AppShell, Page, openPanel } from '../components/Shell.jsx'
 import { Avatar, Button, FormField, Toast } from '../components/ui.jsx'
-import { user } from '../data/sample.js'
-import ProjectHome from './ProjectHome.jsx'
+import { useSession } from '../lib/session.jsx'
+import { updateProfile } from '../api/auth.js'
+import { WorkspaceHome } from './Workspace.jsx'
 
 export function Account() {
-  const [name, setName] = useState(user.name)
+  const { user, setUser } = useSession()
+  const [name, setName] = useState(user?.creator_name || '')
+  const [saving, setSaving] = useState(false)
   const [photo, setPhoto] = useState(null)
   const [toast, setToast] = useState(null)
   const ref = useRef(null)
@@ -22,7 +25,23 @@ export function Account() {
             <Button variant="secondary" onClick={() => openPanel('logout')}>
               로그아웃
             </Button>
-            <Button onClick={() => setToast('계정 정보를 저장했어요.')}>저장</Button>
+            <Button
+              disabled={saving}
+              onClick={async () => {
+                if (!name.trim()) return setToast('이름을 입력해 주세요.')
+                setSaving(true)
+                try {
+                  setUser(await updateProfile(name.trim()))
+                  setToast('계정 정보를 저장했어요.')
+                } catch (err) {
+                  setToast(err.message)
+                } finally {
+                  setSaving(false)
+                }
+              }}
+            >
+              {saving ? '저장하는 중…' : '저장'}
+            </Button>
           </>
         }
       >
@@ -41,7 +60,7 @@ export function Account() {
                   </Button>
                 )}
               </div>
-              <p className="t-13r c-secondary">PNG 또는 JPG · 레일과 프로필 메뉴에 같은 이미지를 사용해요.</p>
+              <p className="t-13r c-secondary">PNG 또는 JPG · 지금은 이 브라우저에서 미리보기로만 보여요.</p>
               <input
                 ref={ref}
                 type="file"
@@ -58,7 +77,7 @@ export function Account() {
         <section className="card">
           <p className="t-16sb">개인정보</p>
           <FormField label="이름" value={name} onChange={setName} />
-          <FormField label="이메일" value={user.email} hint="이메일은 로그인에 사용해요. 변경하려면 인증이 필요해요." />
+          <FormField label="이메일" value={user?.email || ''} hint="이메일은 로그인에 사용해요. 변경하려면 인증이 필요해요." />
           <div className="row g12">
             <Button variant="secondary" size="sm" onClick={() => go('/reset')}>
               비밀번호 변경
@@ -86,5 +105,5 @@ export function WithPanel({ panel }) {
     const t = setTimeout(() => openPanel(panel), 0)
     return () => clearTimeout(t)
   }, [panel])
-  return <ProjectHome query={{}} />
+  return <WorkspaceHome />
 }

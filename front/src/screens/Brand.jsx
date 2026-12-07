@@ -2,22 +2,104 @@
 import { useRef, useState } from 'react'
 import { go } from '../lib/router.js'
 import { AppShell, Page } from '../components/Shell.jsx'
-import { Button, ChipGroup, FormField, Modal } from '../components/ui.jsx'
+import { Button, ChipGroup, FormField, Modal, Notice, Toast } from '../components/ui.jsx'
 import { WorkspaceHome } from './Workspace.jsx'
-import { brand } from '../data/sample.js'
+import { useSession } from '../lib/session.jsx'
+import { createBrand, createProject, updateBrand } from '../api/workspace.js'
+import { BASE, post } from '../api/client.js'
+
+// 브랜드 파일(로고·참고 이미지)을 올린다.
+function uploadBrandImage(file, brandId, assetType) {
+  const form = new FormData()
+  form.append('file', file)
+  form.append('asset_type', assetType)
+  form.append('brand_id', brandId)
+  return post('/assets', form)
+}
+const assetUrl = (id) => `${BASE}/assets/${id}/file`
+
+// 브랜드 응답 → 화면 입력값
+const BRAND_FIELDS = {
+  name: '', artist_name: '', categories: [], description: '', target_customer: '', story: '', tones: [],
+  tone_example: '', avoid_phrases: '', colors: [], sns_url: '', website: '', contact: '',
+}
+const fromBrand = (b) => Object.fromEntries(Object.entries(BRAND_FIELDS).map(([k, d]) => [k, b?.[k] ?? d]))
+
+/* 지금 브랜드의 입력값과 저장. save(keys)는 고른 필드만 보낸다. */
+function useBrandForm() {
+  const { brand, putBrand } = useSession()
+  const [form, setForm] = useState(() => fromBrand(brand))
+  const [error, setError] = useState(null)
+  const [saving, setSaving] = useState(false)
+  const set = (k) => (v) => setForm((f) => ({ ...f, [k]: v }))
+  const save = async (keys, extra = {}) => {
+    if (!brand) {
+      go('/brands/new')
+      return null
+    }
+    if (keys.includes('name') && !form.name.trim()) {
+      setError('브랜드명을 입력해 주세요.')
+      return null
+    }
+    setSaving(true)
+    setError(null)
+    try {
+      const body = { ...Object.fromEntries(keys.map((k) => [k, form[k]])), ...extra }
+      const saved = await updateBrand(brand.id, body)
+      putBrand(saved)
+      return saved
+    } catch (err) {
+      setError(err.message)
+      return null
+    } finally {
+      setSaving(false)
+    }
+  }
+  return { brand, form, set, save, error, saving }
+}
+
+// 저장에 성공하면 다음 화면으로
+const saveThen = (b, keys, to, extra) => async () => {
+  if (await b.save(keys, extra)) go(to)
+}
 
 /* ── BR-00 · 00A · 00B · 00C 새 브랜드 추가 ── */
 function BrandCreateDialog() {
+  const { putBrand, selectBrand } = useSession()
   const [name, setName] = useState('')
   const [image, setImage] = useState(null)
+  const [error, setError] = useState(null)
+  const [busy, setBusy] = useState(false)
   const fileRef = useRef(null)
-  const ready = name.trim().length > 0
+  const ready = name.trim().length > 0 && !busy
   const close = () => go('/workspace')
 
   const pick = (e) => {
     const f = e.target.files?.[0]
-    if (f) setImage({ name: f.name, url: URL.createObjectURL(f) })
+    if (f) setImage({ name: f.name, url: URL.createObjectURL(f), file: f })
     e.target.value = ''
+  }
+
+  const submit = async () => {
+    setBusy(true)
+    setError(null)
+    try {
+      let saved = await createBrand({ name: name.trim() })
+      if (image) {
+        try {
+          const logo = await uploadBrandImage(image.file, saved.id, 'logo')
+          saved = await updateBrand(saved.id, { logo_asset_id: logo.id })
+        } catch {
+          setError('브랜드는 만들었지만 이미지를 올리지 못했어요. 브랜드 설정에서 다시 올려 주세요.')
+        }
+      }
+      putBrand(saved)
+      selectBrand(saved.id)
+      go('/brand/setup/1')
+    } catch (err) {
+      setError(err.message)
+      setBusy(false)
+    }
   }
 
   return (
@@ -50,12 +132,13 @@ function BrandCreateDialog() {
       </div>
       <FormField label="브랜드 이름" placeholder="브랜드 이름을 입력하세요." hint="이름은 나중에 변경할 수 있어요." value={name} onChange={setName} />
       <p className="t-13r c-secondary">이미지가 없으면 브랜드 이름의 첫 글자로 표시해요.</p>
+      {error && <Notice tone="brand" title="브랜드를 만들지 못했어요.">{error}</Notice>}
       <div className="row g8" style={{ justifyContent: 'flex-end' }}>
         <Button variant="secondary" onClick={close}>
           취소
         </Button>
-        <Button disabled={!ready} onClick={() => go('/brand/setup/1')}>
-          브랜드 추가
+        <Button disabled={!ready} onClick={submit}>
+          {busy ? '만드는 중…' : '브랜드 추가'}
         </Button>
       </div>
     </Modal>
@@ -98,9 +181,9 @@ function Progress({ title, status, labels, current, done }) {
   )
 }
 
-function SetupLayout({ progress, heading, sub, children, prev, secondary, next }) {
+function SetupLayout({ progress, heading, sub, children, prev, secondary, next, error, saving }) {
   return (
-    <AppShell scope="project" railBadge={brand.name.slice(0, 1)}>
+    <AppShell scope="project" railBadge>
       <div className="setup">
         <header className="setup__header">
           <p className="t-16-title">브랜드 정보</p>
@@ -115,6 +198,7 @@ function SetupLayout({ progress, heading, sub, children, prev, secondary, next }
             <p className="t-18-caption c-secondary">{sub}</p>
           </div>
           <div className="col g32">{children}</div>
+          {error && <Notice tone="brand" title="저장하지 못했어요.">{error}</Notice>}
         </div>
         <footer className="setup__footer">
           <Button variant="text" style={{ width: 112 }} onClick={prev}>
@@ -126,8 +210,8 @@ function SetupLayout({ progress, heading, sub, children, prev, secondary, next }
                 {secondary[0]}
               </Button>
             )}
-            <Button style={{ width: 180 }} onClick={next[1]}>
-              {next[0]}
+            <Button style={{ width: 180 }} onClick={next[1]} disabled={saving}>
+              {saving ? '저장하는 중…' : next[0]}
             </Button>
           </div>
         </footer>
@@ -162,22 +246,23 @@ const MORE_STEPS = [
 ]
 const CATEGORIES = ['장신구', '생활 소품', '의류', '직접 입력']
 const TONES = ['담백한', '따뜻한', '전문적인', '경쾌한']
-const INTRO = '직접 만든 칠보 장신구로 일상에 작은 색을 더하는 공방입니다.'
+const later = (v) => (Array.isArray(v) ? v.join(' · ') : v) || '나중에 입력'
 
 /* BR-01 */
 export function BrandBasic1() {
-  const [name, setName] = useState(brand.name)
-  const [artist, setArtist] = useState('')
+  const b = useBrandForm()
   return (
     <SetupLayout
+      error={b.error}
+      saving={b.saving}
       progress={<Progress title="기본 정보" status="1 / 2" labels={BASIC_STEPS} current={0} />}
       heading="브랜드 이름부터 알려주세요."
       sub="브랜드명은 임시 이름으로 시작해도 괜찮아요. 작가명은 나중에 적어도 돼요."
       prev={() => go('/workspace')}
-      next={['다음', () => go('/brand/setup/2')]}
+      next={['다음', saveThen(b, ['name', 'artist_name'], '/brand/setup/2')]}
     >
-      <FormField label="브랜드명(필수)" hint="공방·브랜드의 이름이에요. 아직 정하지 않았다면 임시 이름으로 시작해도 돼요." value={name} onChange={setName} />
-      <FormField label="작가명" placeholder="예: 작가 활동명" hint="브랜드명과 달라도 돼요. 로그인 계정의 이름과 별도로 사용해요." value={artist} onChange={setArtist} />
+      <FormField label="브랜드명(필수)" hint="공방·브랜드의 이름이에요. 아직 정하지 않았다면 임시 이름으로 시작해도 돼요." value={b.form.name} onChange={b.set('name')} />
+      <FormField label="작가명" placeholder="예: 작가 활동명" hint="브랜드명과 달라도 돼요. 로그인 계정의 이름과 별도로 사용해요." value={b.form.artist_name} onChange={b.set('artist_name')} />
     </SetupLayout>
   )
 }
@@ -186,7 +271,7 @@ function CategoryField({ value, onChange }) {
   return (
     <div className="col g8">
       <p className="t-14m">주요 제품·작업 분야(필수)</p>
-      <ChipGroup options={CATEGORIES} value={value} onChange={onChange} />
+      <ChipGroup options={[...new Set([...CATEGORIES, ...value])]} value={value} onChange={onChange} />
       <p className="t-13r">여러 분야를 선택할 수 있어요.</p>
     </div>
   )
@@ -194,38 +279,42 @@ function CategoryField({ value, onChange }) {
 
 /* BR-01B */
 export function BrandBasic2() {
-  const [cats, setCats] = useState(['장신구'])
-  const [intro, setIntro] = useState(INTRO)
+  const b = useBrandForm()
   return (
     <SetupLayout
+      error={b.error}
+      saving={b.saving}
       progress={<Progress title="기본 정보" status="2 / 2" labels={BASIC_STEPS} current={1} />}
       heading="어떤 작업을 하는 브랜드인가요?"
       sub="주로 만드는 제품을 고르고, 소개는 아는 만큼만 적어주세요."
       prev={() => go('/brand/setup/1')}
-      next={['기본 정보 확인', () => go('/brand/setup/review')]}
+      next={['기본 정보 확인', saveThen(b, ['categories', 'description'], '/brand/setup/review')]}
     >
-      <CategoryField value={cats} onChange={setCats} />
-      <FormField multiline label="한 줄 소개" hint="무엇을 만드는 브랜드인지 짧게 적어주세요. 지금은 건너뛰어도 괜찮아요." value={intro} onChange={setIntro} />
+      <CategoryField value={b.form.categories} onChange={b.set('categories')} />
+      <FormField multiline label="한 줄 소개" hint="무엇을 만드는 브랜드인지 짧게 적어주세요. 지금은 건너뛰어도 괜찮아요." value={b.form.description} onChange={b.set('description')} />
     </SetupLayout>
   )
 }
 
 /* BR-01C */
 export function BrandBasicReview() {
+  const b = useBrandForm()
   return (
     <SetupLayout
+      error={b.error}
+      saving={b.saving}
       progress={<Progress title="기본 정보 완료" status="완료" labels={BASIC_STEPS} current={1} done />}
       heading="브랜드의 기본 정보를 확인해 주세요."
       sub="이 정보만으로 시작할 수 있어요. 추가 정보는 지금 입력하거나 나중에 보완해요."
       prev={() => go('/brand/setup/2')}
       secondary={['추가 정보 입력', () => go('/brand/more/1')]}
-      next={['저장하고 다음', () => go('/projects/new')]}
+      next={['저장하고 다음', saveThen(b, ['name'], '/projects/new', { status: 'completed' })]}
     >
       <div className="col">
-        <SummaryRow label="브랜드명" value={brand.name} onEdit={() => go('/brand/setup/1')} />
-        <SummaryRow label="작가명" value="나중에 입력" onEdit={() => go('/brand/setup/1')} />
-        <SummaryRow label="작업 분야" value="장신구" onEdit={() => go('/brand/setup/2')} />
-        <SummaryRow label="한 줄 소개" value={INTRO} onEdit={() => go('/brand/setup/2')} />
+        <SummaryRow label="브랜드명" value={later(b.form.name)} onEdit={() => go('/brand/setup/1')} />
+        <SummaryRow label="작가명" value={later(b.form.artist_name)} onEdit={() => go('/brand/setup/1')} />
+        <SummaryRow label="작업 분야" value={later(b.form.categories)} onEdit={() => go('/brand/setup/2')} />
+        <SummaryRow label="한 줄 소개" value={later(b.form.description)} onEdit={() => go('/brand/setup/2')} />
       </div>
     </SetupLayout>
   )
@@ -233,70 +322,85 @@ export function BrandBasicReview() {
 
 const SKIP = (to) => ['이 단계 건너뛰기', () => go(to)]
 
-function StoryFields() {
-  const [customer, setCustomer] = useState('일상에서 자신의 취향을 표현하는 장신구를 찾는 사람')
-  const [story, setStory] = useState('직접 색을 입히고 구워낸 칠보 장식으로 오래 쓸 물건을 만듭니다.')
+function StoryFields({ b }) {
   return (
     <>
-      <FormField label="주요 고객" value={customer} onChange={setCustomer} />
-      <FormField multiline label="작업 이야기·제작 가치" hint="작업을 시작한 계기, 재료·제작 방식, 중요하게 생각하는 점을 적어주세요." value={story} onChange={setStory} />
+      <FormField label="주요 고객" placeholder="예: 일상에서 취향을 표현하는 장신구를 찾는 사람" value={b.form.target_customer} onChange={b.set('target_customer')} />
+      <FormField multiline label="작업 이야기·제작 가치" hint="작업을 시작한 계기, 재료·제작 방식, 중요하게 생각하는 점을 적어주세요." value={b.form.story} onChange={b.set('story')} />
     </>
   )
 }
 
-function ToneFields({ labelClass = 't-16-title' }) {
-  const [tones, setTones] = useState(['담백한', '따뜻한'])
-  const [example, setExample] = useState('오늘의 옷차림에 작은 색 하나를 더해보세요.')
-  const [avoid, setAvoid] = useState('과장된 최상급 표현')
+function ToneFields({ b, labelClass = 't-16-title' }) {
   return (
     <>
       <div className="col g12">
         {labelClass && <p className={labelClass}>브랜드 말투(선택)</p>}
-        <ChipGroup options={TONES} value={tones} onChange={setTones} />
+        <ChipGroup options={TONES} value={b.form.tones} onChange={b.set('tones')} />
       </div>
-      <FormField multiline label="표현 예시" hint="브랜드답다고 느끼는 문장을 적어주세요." value={example} onChange={setExample} />
-      <FormField label="피할 표현" value={avoid} onChange={setAvoid} />
+      <FormField multiline label="표현 예시" hint="브랜드답다고 느끼는 문장을 적어주세요." value={b.form.tone_example} onChange={b.set('tone_example')} />
+      <FormField label="피할 표현" placeholder="예: 과장된 최상급 표현" value={b.form.avoid_phrases} onChange={b.set('avoid_phrases')} />
     </>
   )
 }
 
-function AssetEmpty({ caption, hint }) {
+/* 고르면 바로 브랜드 파일로 올린다. 로고는 브랜드의 대표 로고로 지정한다. */
+function AssetEmpty({ caption, hint, kind }) {
+  const { brand, putBrand } = useSession()
   const ref = useRef(null)
-  const [file, setFile] = useState(null)
+  const [state, setState] = useState(null)
+  const logoId = kind === 'logo' ? brand?.logo_asset_id : null
+  const pick = async (e) => {
+    const f = e.target.files?.[0]
+    e.target.value = ''
+    if (!f || !brand) return
+    setState({ name: f.name, busy: true })
+    try {
+      const asset = await uploadBrandImage(f, brand.id, kind === 'logo' ? 'logo' : 'banner')
+      if (kind === 'logo') putBrand(await updateBrand(brand.id, { logo_asset_id: asset.id }))
+      setState({ name: f.name })
+    } catch (err) {
+      setState({ name: f.name, error: err.message })
+    }
+  }
   return (
     <div className="asset-empty">
-      <p className="t-16sb c-accent">{file ? file : caption}</p>
-      <p className="t-13r c-secondary pre">{hint}</p>
+      {logoId && !state && <img src={assetUrl(logoId)} alt="브랜드 로고" style={{ width: 64, height: 64, objectFit: 'contain', borderRadius: 8 }} />}
+      <p className="t-16sb c-accent">{state ? (state.busy ? `${state.name} 올리는 중…` : state.name) : logoId ? '로고 등록됨' : caption}</p>
+      <p className="t-13r c-secondary pre">{state?.error || hint}</p>
       <Button variant="secondary" className="btn--regular" onClick={() => ref.current?.click()}>
         파일 선택
       </Button>
-      <input ref={ref} type="file" accept="image/*" hidden onChange={(e) => setFile(e.target.files?.[0]?.name || null)} />
+      <input ref={ref} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={pick} />
     </div>
   )
 }
 
-function AssetFields({ note }) {
-  const [color, setColor] = useState('')
+function AssetFields({ b, note }) {
   return (
     <>
       <div className="row-top g16">
-        <AssetEmpty caption="로고 추가" hint={'브랜드를 대표하는 로고 파일을 선택해요.\n로고가 없어도 시작할 수 있어요.'} />
-        <AssetEmpty caption="참고 이미지 추가" hint={'작업의 분위기·재료·제작 모습을 모아요.\n원본 사진은 그대로 보관해요.'} />
+        <AssetEmpty kind="logo" caption="로고 추가" hint={'브랜드를 대표하는 로고 파일을 선택해요.\n로고가 없어도 시작할 수 있어요.'} />
+        <AssetEmpty kind="reference" caption="참고 이미지 추가" hint={'작업의 분위기·재료·제작 모습을 모아요.\n원본 사진은 그대로 보관해요.'} />
       </div>
-      <FormField label="대표 컬러" placeholder="색상 코드 입력" hint="문서 표지 등에 활용할 컬러를 추가할 수 있어요." value={color} onChange={setColor} />
+      <FormField
+        label="대표 컬러"
+        placeholder="색상 코드 입력 (예: #C8553D)"
+        hint="문서 표지 등에 활용할 컬러를 추가할 수 있어요. 여러 개면 쉼표로 구분해요."
+        value={b.form.colors.join(', ')}
+        onChange={(v) => b.set('colors')(v.split(',').map((c) => c.trim()).filter(Boolean))}
+      />
       <p className="t-14r c-secondary">{note}</p>
     </>
   )
 }
 
-function ChannelFields() {
-  const [v, setV] = useState({ sns: '', web: '', contact: '' })
-  const set = (k) => (val) => setV((o) => ({ ...o, [k]: val }))
+function ChannelFields({ b }) {
   return (
     <>
-      <FormField label="SNS 주소" placeholder="SNS 주소 입력" value={v.sns} onChange={set('sns')} />
-      <FormField label="웹사이트" placeholder="웹사이트 주소 입력" value={v.web} onChange={set('web')} />
-      <FormField label="문의 연락처" placeholder="문의용 이메일 또는 연락처 입력" value={v.contact} onChange={set('contact')} />
+      <FormField label="SNS 주소" placeholder="SNS 주소 입력" value={b.form.sns_url} onChange={b.set('sns_url')} />
+      <FormField label="웹사이트" placeholder="웹사이트 주소 입력" value={b.form.website} onChange={b.set('website')} />
+      <FormField label="문의 연락처" placeholder="문의용 이메일 또는 연락처 입력" value={b.form.contact} onChange={b.set('contact')} />
     </>
   )
 }
@@ -306,64 +410,77 @@ const MORE = [
   {
     heading: '작업에 담긴 이야기를 들려주세요.',
     sub: '모두 선택 항목이에요. 지금 떠오르는 내용만 적어도 괜찮아요.',
-    body: () => <StoryFields />,
+    keys: ['target_customer', 'story'],
+    body: (b) => <StoryFields b={b} />,
   },
   {
     heading: '브랜드다운 말투를 정해볼까요?',
     sub: '원하는 말투를 고르고, 쓰고 싶은 문장과 피할 표현을 알려주세요.',
-    body: () => <ToneFields />,
+    keys: ['tones', 'tone_example', 'avoid_phrases'],
+    body: (b) => <ToneFields b={b} />,
   },
   {
     heading: '브랜드를 보여줄 자료가 있나요?',
     sub: '로고·참고 이미지·대표 컬러가 없어도 다음으로 넘어갈 수 있어요.',
-    body: () => <AssetFields note="로고와 사진은 원본으로 보관해요. 자료가 없어도 건너뛸 수 있어요." />,
+    keys: ['colors'],
+    body: (b) => <AssetFields b={b} note="로고와 사진은 원본으로 보관해요. 자료가 없어도 건너뛸 수 있어요." />,
   },
   {
     heading: '어디에서 브랜드를 만날 수 있나요?',
     sub: '운영 중인 채널과 문의받을 연락처만 적어주세요. 모두 선택 사항이에요.',
-    body: () => <ChannelFields />,
+    keys: ['sns_url', 'website', 'contact'],
+    body: (b) => <ChannelFields b={b} />,
   },
 ]
 
 export function BrandMore({ step }) {
+  const b = useBrandForm()
   const i = Math.min(Math.max(Number(step) - 1, 0), 3)
   const s = MORE[i]
   const nextTo = i === 3 ? '/brand/more/review' : `/brand/more/${i + 2}`
   return (
     <SetupLayout
+      error={b.error}
+      saving={b.saving}
       progress={<Progress title="추가 정보 · 선택" status={`${i + 1} / 4`} labels={MORE_STEPS} current={i} />}
       heading={s.heading}
       sub={s.sub}
       prev={() => go(i === 0 ? '/brand/setup/review' : `/brand/more/${i}`)}
       secondary={SKIP(nextTo)}
-      next={[i === 3 ? '입력 내용 확인' : '다음', () => go(nextTo)]}
+      next={[i === 3 ? '입력 내용 확인' : '다음', saveThen(b, s.keys, nextTo)]}
     >
-      {s.body()}
+      {s.body(b)}
     </SetupLayout>
   )
 }
 
 /* BR-03E */
 export function BrandMoreReview() {
+  const b = useBrandForm()
+  const f = b.form
+  const tone = [f.tones.join(' · '), f.avoid_phrases && `${f.avoid_phrases}은 피하기`].filter(Boolean).join(' / ')
+  const assets = [b.brand?.logo_asset_id && '로고 등록', f.colors.length && `대표 컬러 ${f.colors.join(', ')}`].filter(Boolean).join(' · ')
   const rows = [
-    ['브랜드와 작업 분야', '온결 공방 · 장신구', '/brand/setup/2'],
-    ['브랜드 소개', INTRO, '/brand/setup/2'],
-    ['이야기와 고객', '칠보로 오래 쓸 물건을 만드는 일 · 자신의 취향을 표현하는 장신구를 찾는 사람', '/brand/more/1'],
-    ['말투와 표현', '담백한 · 따뜻한 / 과장된 최상급 표현은 피하기', '/brand/more/2'],
-    ['로고·참고 이미지·대표 컬러', '나중에 추가', '/brand/more/3'],
-    ['외부 채널과 문의', '나중에 입력', '/brand/more/4'],
+    ['브랜드와 작업 분야', [f.name, ...f.categories].filter(Boolean).join(' · '), '/brand/setup/2'],
+    ['브랜드 소개', f.description, '/brand/setup/2'],
+    ['이야기와 고객', [f.story, f.target_customer].filter(Boolean).join(' · '), '/brand/more/1'],
+    ['말투와 표현', tone, '/brand/more/2'],
+    ['로고·참고 이미지·대표 컬러', assets, '/brand/more/3'],
+    ['외부 채널과 문의', [f.sns_url, f.website, f.contact].filter(Boolean).join(' · '), '/brand/more/4'],
   ]
   return (
     <SetupLayout
+      error={b.error}
+      saving={b.saving}
       progress={<Progress title="추가 정보 완료" status="완료" labels={MORE_STEPS} current={3} done />}
       heading="브랜드 정보를 확인해 주세요."
       sub="입력한 정보는 프로젝트에서 공통으로 참고해요. 내용을 확인하고 다음으로 이어가세요."
       prev={() => go('/brand/more/4')}
-      next={['저장하고 다음', () => go('/projects/new')]}
+      next={['저장하고 다음', saveThen(b, ['name'], '/projects/new', { status: 'completed' })]}
     >
       <div className="col">
         {rows.map(([l, v, to]) => (
-          <SummaryRow key={l} label={l} value={v} onEdit={() => go(to)} />
+          <SummaryRow key={l} label={l} value={v || '나중에 입력'} onEdit={() => go(to)} />
         ))}
       </div>
     </SetupLayout>
@@ -380,12 +497,38 @@ const METHODS = [
 ]
 
 export function ProjectCreate() {
-  const [name, setName] = useState('칠보 팔찌 컬렉션')
-  const [purposes, setPurposes] = useState(['펀딩', 'SNS 홍보'])
-  const [goal, setGoal] = useState('칠보 팔찌의 첫 펀딩 공개와 SNS 홍보 콘텐츠 준비를 마칩니다.')
+  const { brand, putProject, selectProject } = useSession()
+  const [name, setName] = useState('')
+  const [purposes, setPurposes] = useState([])
+  const [goal, setGoal] = useState('')
   const [due, setDue] = useState('')
   const [desc, setDesc] = useState('')
-  const [results, setResults] = useState(['상세페이지', 'SNS 글'])
+  const [results, setResults] = useState([])
+  const [error, setError] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const submit = async () => {
+    if (!name.trim()) return setError('프로젝트명을 입력해 주세요.')
+    if (!goal.trim()) return setError('목표를 입력해 주세요.')
+    setBusy(true)
+    setError(null)
+    try {
+      const created = await createProject({
+        name: name.trim(),
+        brand_id: brand?.id || null,
+        goal: goal.trim(),
+        description: desc.trim() || null,
+        due_date: due || null,
+        purposes,
+        deliverables: results,
+      })
+      putProject(created)
+      selectProject(created.id)
+      go('/home')
+    } catch (err) {
+      setError(err.message)
+      setBusy(false)
+    }
+  }
   return (
     <AppShell scope="project">
       <Page
@@ -393,27 +536,34 @@ export function ProjectCreate() {
         sub="프로젝트명과 목표부터 적어주세요. 제품·날짜·필요한 결과물은 나중에 바꿀 수 있어요."
         footer={
           <>
-            <Button variant="secondary" onClick={() => go('/brand/basic')}>
-              브랜드 공통 정보 보기
+            {error && <p className="t-14r c-brand grow">{error}</p>}
+            <Button variant="secondary" onClick={() => go(brand ? '/brand/basic' : '/brands/new')}>
+              {brand ? '브랜드 공통 정보 보기' : '브랜드 먼저 만들기'}
             </Button>
-            <Button onClick={() => go('/home')}>프로젝트 만들기</Button>
+            <Button onClick={submit} disabled={busy}>
+              {busy ? '만드는 중…' : '프로젝트 만들기'}
+            </Button>
           </>
         }
       >
         <div className="col g24">
           <div className="card card--r8" style={{ padding: '16px 24px', gap: 8 }}>
             <p className="t-16sb">연결된 브랜드 · 공통 정보</p>
-            <p className="t-18sb">{brand.name}</p>
-            <p className="t-16r">{INTRO}</p>
-            <p className="t-14r c-secondary">저장한 브랜드 소개·말투·자산을 참고해요. 이번 프로젝트에서 다시 입력하지 않아도 돼요.</p>
+            <p className="t-18sb">{brand?.name || '연결한 브랜드 없음'}</p>
+            {brand?.description && <p className="t-16r">{brand.description}</p>}
+            <p className="t-14r c-secondary">
+              {brand
+                ? '저장한 브랜드 소개·말투·자산을 참고해요. 이번 프로젝트에서 다시 입력하지 않아도 돼요.'
+                : '브랜드 없이도 프로젝트를 만들 수 있어요. 브랜드를 만들면 소개·말투를 문서와 AI가 함께 참고해요.'}
+            </p>
           </div>
-          <FormField label="프로젝트명(필수)" value={name} onChange={setName} />
+          <FormField label="프로젝트명(필수)" placeholder="예: 칠보 팔찌 컬렉션" value={name} onChange={setName} />
           <div className="col g8">
             <p className="t-14m">이번에 하려는 작업</p>
             <ChipGroup options={PURPOSES} value={purposes} onChange={setPurposes} />
             <p className="t-13r">펀딩·SNS 등 필요한 작업을 함께 선택할 수 있어요.</p>
           </div>
-          <FormField multiline label="목표(필수)" hint="누구에게 무엇을 보여주거나 준비하려는지 적어주세요." value={goal} onChange={setGoal} />
+          <FormField multiline label="목표(필수)" placeholder="예: 칠보 팔찌의 첫 펀딩 공개와 SNS 홍보 콘텐츠 준비" hint="누구에게 무엇을 보여주거나 준비하려는지 적어주세요." value={goal} onChange={setGoal} />
           <div className="row-top g16">
             <FormField label="목표일" type="date" placeholder="날짜 미정" hint="미정이어도 프로젝트를 만들 수 있어요." value={due} onChange={setDue} style={{ flex: 1 }} />
             <FormField label="프로젝트 설명" placeholder="추가 설명 입력" value={desc} onChange={setDesc} style={{ flex: 1 }} />
@@ -454,22 +604,32 @@ export function ProjectCreate() {
 
 /* ── GLOBAL / 브랜드 설정 · 기본 정보 ── */
 export function BrandSettingsBasic() {
-  const [name, setName] = useState(brand.name)
-  const [artist, setArtist] = useState('')
-  const [cats, setCats] = useState(['장신구'])
-  const [intro, setIntro] = useState(INTRO)
+  const b = useBrandForm()
+  const [toast, setToast] = useState(null)
+  const { name, artist_name: artist, categories: cats, description: intro } = b.form
+  const save = async () => {
+    if (await b.save(['name', 'artist_name', 'categories', 'description'])) setToast('브랜드 정보를 저장했어요.')
+  }
+  if (!b.brand) return <NoBrand />
   return (
     <AppShell scope="project">
       <Page
         title="브랜드의 기본 정보부터 정리해요"
         sub="브랜드명과 작업 분야만 먼저 적고, 소개와 표현 기준은 나중에 보완할 수 있어요."
-        footer={<Button onClick={() => go('/workspace')}>저장</Button>}
+        footer={
+          <>
+            {b.error && <p className="t-14r c-brand grow">{b.error}</p>}
+            <Button onClick={save} disabled={b.saving}>
+              {b.saving ? '저장하는 중…' : '저장'}
+            </Button>
+          </>
+        }
       >
         <div className="col g24">
-          <FormField label="브랜드명(필수)" hint="공방·브랜드의 이름이에요. 아직 정하지 않았다면 임시 이름으로 시작해도 돼요." value={name} onChange={setName} />
-          <FormField label="작가명" placeholder="예: 작가 활동명" hint="브랜드명과 달라도 돼요. 로그인 계정의 이름과 별도로 사용해요." value={artist} onChange={setArtist} />
-          <CategoryField value={cats} onChange={setCats} />
-          <FormField multiline label="한 줄 소개" hint="무엇을 만드는 브랜드인지 짧게 적어주세요. 지금은 건너뛰어도 괜찮아요." value={intro} onChange={setIntro} />
+          <FormField label="브랜드명(필수)" hint="공방·브랜드의 이름이에요. 아직 정하지 않았다면 임시 이름으로 시작해도 돼요." value={name} onChange={b.set('name')} />
+          <FormField label="작가명" placeholder="예: 작가 활동명" hint="브랜드명과 달라도 돼요. 로그인 계정의 이름과 별도로 사용해요." value={artist} onChange={b.set('artist_name')} />
+          <CategoryField value={cats} onChange={b.set('categories')} />
+          <FormField multiline label="한 줄 소개" hint="무엇을 만드는 브랜드인지 짧게 적어주세요. 지금은 건너뛰어도 괜찮아요." value={intro} onChange={b.set('description')} />
           <span className="hr" style={{ background: 'var(--ax-bg-subtle)' }} />
           <div>
             <Button variant="secondary" onClick={() => go('/brand/extra')}>
@@ -483,9 +643,22 @@ export function BrandSettingsBasic() {
           <p className="t-20sb" style={{ letterSpacing: '-0.4px' }}>
             {name || '브랜드명'}
           </p>
-          <p className="t-16r">{intro}</p>
+          <p className="t-16r">{intro || '한 줄 소개를 적으면 여기에 보여요.'}</p>
           <p className="t-14r pre">{`주요 분야 · ${cats.join(', ') || '미정'}  /  작가명 · ${artist || '나중에 입력'}`}</p>
           <p className="t-14r c-secondary">저장한 소개·말투·자산은 여러 프로젝트에서 공통으로 참고해요. 이미 검토한 문서는 적용 여부를 따로 확인해요.</p>
+        </div>
+      </Page>
+      {toast && <Toast onDone={() => setToast(null)}>{toast}</Toast>}
+    </AppShell>
+  )
+}
+
+function NoBrand() {
+  return (
+    <AppShell scope="workspace">
+      <Page title="아직 브랜드가 없어요" sub="브랜드를 만들면 소개·말투·로고를 여러 프로젝트에서 함께 참고해요.">
+        <div>
+          <Button onClick={() => go('/brands/new')}>새 브랜드 추가</Button>
         </div>
       </Page>
     </AppShell>
@@ -494,6 +667,13 @@ export function BrandSettingsBasic() {
 
 /* ── GLOBAL / 브랜드 설정 · 선택 정보 ── */
 export function BrandSettingsExtra() {
+  const b = useBrandForm()
+  const [toast, setToast] = useState(null)
+  const save = async () => {
+    const keys = ['target_customer', 'story', 'tones', 'tone_example', 'avoid_phrases', 'colors', 'sns_url', 'website', 'contact']
+    if (await b.save(keys)) setToast('브랜드 정보를 저장했어요.')
+  }
+  if (!b.brand) return <NoBrand />
   return (
     <AppShell scope="project">
       <Page
@@ -501,37 +681,39 @@ export function BrandSettingsExtra() {
         sub="모두 선택 항목이에요. 아는 내용만 적고, 필요한 그룹부터 나중에 보완할 수 있어요."
         footer={
           <>
-            <p className="t-14r grow">선택 정보는 비워도 저장할 수 있어요. 기존 문서에는 확인 후 적용해요.</p>
+            <p className="t-14r grow">{b.error || '선택 정보는 비워도 저장할 수 있어요. 기존 문서에는 확인 후 적용해요.'}</p>
             <Button variant="text" onClick={() => go('/brand/basic')}>
               나중에 입력
             </Button>
-            <Button onClick={() => go('/brand/basic')}>저장</Button>
+            <Button onClick={save} disabled={b.saving}>
+              {b.saving ? '저장하는 중…' : '저장'}
+            </Button>
           </>
         }
       >
         <div className="col g24">
           <div className="col g24">
             <p className="t-16sb">작업 이야기와 고객</p>
-            <StoryFields />
+            <StoryFields b={b} />
           </div>
           <div className="col g24">
             <p className="t-16sb">말투와 표현 기준</p>
-            <ToneFields labelClass={null} />
+            <ToneFields b={b} labelClass={null} />
           </div>
           <div className="col g24">
             <p className="t-16sb">로고·이미지·브랜드 색</p>
-            <AssetFields note="로고·사진은 원본을 유지해요. 브랜드 자산으로 저장해 다른 프로젝트와 문서에서 다시 사용할 수 있어요." />
+            <AssetFields b={b} note="로고·사진은 원본을 유지해요. 브랜드 자산으로 저장해 다른 프로젝트와 문서에서 다시 사용할 수 있어요." />
           </div>
           <div className="col g24">
             <p className="t-16sb">외부 채널과 문의</p>
-            <ChannelFields />
+            <ChannelFields b={b} />
           </div>
         </div>
         <div className="card card--r8">
           <p className="t-20sb" style={{ letterSpacing: '-0.4px' }}>
-            {brand.name}
+            {b.brand.name || '이름 없는 브랜드'}
           </p>
-          <p className="t-14r">장신구 · 기본 정보 입력 완료</p>
+          <p className="t-14r">{[...(b.brand.categories || []), b.brand.status === 'completed' ? '기본 정보 입력 완료' : '기본 정보 입력 중'].join(' · ')}</p>
           <p className="t-16r">기본 소개·작업 이야기·말투·시각 자산을 브랜드 공통 정보로 저장해요.</p>
           <div>
             <Button variant="secondary" onClick={() => go('/brand/basic')}>
@@ -540,6 +722,7 @@ export function BrandSettingsExtra() {
           </div>
         </div>
       </Page>
+      {toast && <Toast onDone={() => setToast(null)}>{toast}</Toast>}
     </AppShell>
   )
 }

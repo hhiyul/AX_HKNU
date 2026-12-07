@@ -9,6 +9,11 @@ class Settings(BaseSettings):
     jwt_secret: str = ""
     cookie_secure: bool = False
     upload_dir: str = "/data/uploads"
+    # Google 로그인. 클라이언트 ID·secret이 둘 다 있어야 켜진다.
+    google_client_id: str = ""
+    google_client_secret: str = ""
+    # Google 콘솔에 등록한 리디렉션 URI. 비우면 요청 주소로 https://<호스트>/api/auth/google/callback 을 만든다.
+    google_redirect_uri: str = ""
     # AI 채팅. demo는 실제 호출 없는 모의 응답이고, openai로 바꾸면 비용이 든다.
     ai_provider: Literal["demo", "openai"] = "demo"
     openai_api_key: str = ""

@@ -563,7 +563,11 @@ class _RunJob:
 
     def _task_registrar(self):
         """일정 등록을 직접 요청한 채팅에만 실제 등록 도구를 준다. 문서 작성·이어 쓰기에는 주지 않는다."""
-        from app.services.task_commands import TaskRegistrar, is_task_registration_request
+        try:
+            from app.services.task_commands import TaskRegistrar, is_task_registration_request
+        except ImportError:
+            # 직접 등록 모듈이 없는 배포에서는 할 일 후보(suggest_tasks)만 제안한다. 채팅 전체가 실패하지 않게 한다.
+            return None
         if self.document_mode or getattr(self, "continuation", None) or not is_task_registration_request(self.text):
             return None
         return TaskRegistrar(self.db, self.user_id, self.project_id, self.run_id, self.conversation_id)

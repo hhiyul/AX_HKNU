@@ -1,8 +1,9 @@
 // GL / 설정(일반·브랜드·데이터 관리·보안·계정) 모달 · GL / 알림함(전체·안 읽음) 패널 · GL-LOGOUT
-import { useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { go } from '../lib/router.js'
 import { Avatar, Button, Icon, Modal } from './ui.jsx'
-import { brand, user } from '../data/sample.js'
+import { useSession } from '../lib/session.jsx'
+import { getHome } from '../api/home.js'
 
 const TABS = [
   ['일반', 'settings'],
@@ -33,7 +34,7 @@ function SettingRow({ title, desc, value, action, onAction }) {
   )
 }
 
-const SETTINGS = {
+const settingsFor = ({ brand, user, projects }) => ({
   일반: {
     desc: '작업실의 기본 환경과 필요한 알림을 관리해요.',
     groups: [
@@ -61,8 +62,8 @@ const SETTINGS = {
       [
         '브랜드 정보',
         [
-          ['기본 정보', `${brand.name} · 장신구`, '', '수정', '/brand/basic'],
-          ['이야기와 표현 기준', '작업 이야기·말투·로고·채널', '일부 입력', '수정', '/brand/extra'],
+          ['기본 정보', brand ? [brand.name || '이름 없음', ...(brand.categories || [])].join(' · ') : '아직 만든 브랜드가 없어요.', '', brand ? '수정' : '', '/brand/basic'],
+          ['이야기와 표현 기준', '작업 이야기·말투·로고·채널', brand?.story || brand?.tones?.length ? '일부 입력' : '', brand ? '수정' : '', '/brand/extra'],
           ['새 브랜드', '다른 브랜드의 작업 공간을 만들어요.', '', '추가', '/brands/new'],
         ],
       ],
@@ -74,9 +75,10 @@ const SETTINGS = {
       [
         '내 데이터',
         [
-          ['참고 자료', '파일·기록·거래처 3개', '', '열기', '/docs/library'],
+          ['참고 자료', '파일·기록·거래처', '', '열기', '/docs/library'],
           ['문서 내려받기', '작성 완료한 문서를 Word·PDF로 내려받아요.', '', '문서 목록', '/docs'],
-          ['지난 AI 대화', '프로젝트의 대화 8개', '', '열기', '/chat/all'],
+          ['지난 AI 대화', '지금 프로젝트의 대화', '', '열기', '/chat/all'],
+          ['프로젝트', `진행 중인 프로젝트 ${projects.length}개`, '', '선택', '/projects'],
         ],
       ],
     ],
@@ -87,18 +89,19 @@ const SETTINGS = {
       [
         '로그인',
         [
-          ['이메일', user.email, ''],
-          ['비밀번호', '마지막 변경 · 2026.11.20', '', '변경', '/reset'],
+          ['이메일', user?.email || '', ''],
+          ['비밀번호', '비밀번호를 잊었다면 다시 설정할 수 있어요.', '', '변경', '/reset'],
           ['로그인 기기', '현재 브라우저에서 로그인 중이에요.', ''],
         ],
       ],
     ],
   },
-}
+})
 
 export function SettingsModal({ onClose, initial = '일반' }) {
+  const session = useSession()
   const [tab, setTab] = useState(initial)
-  const s = SETTINGS[tab]
+  const s = settingsFor(session)[tab]
   return (
     <Modal width={700} radius={12} onClose={onClose} style={{ padding: 0, flexDirection: 'row', gap: 0, height: 466, overflow: 'hidden' }}>
       <aside className="settings-nav">
@@ -126,7 +129,17 @@ export function SettingsModal({ onClose, initial = '일반' }) {
               {g}
             </p>
             {rows.map(([t, d, v, a, to]) => (
-              <SettingRow key={t} title={t} desc={d} value={v} action={a} onAction={() => go(to)} />
+              <SettingRow
+                key={t}
+                title={t}
+                desc={d}
+                value={v}
+                action={a}
+                onAction={() => {
+                  onClose()
+                  go(to)
+                }}
+              />
             ))}
           </div>
         ))}
@@ -135,17 +148,58 @@ export function SettingsModal({ onClose, initial = '일반' }) {
   )
 }
 
-const NOTES = [
-  { id: 1, title: '문서 초안이 준비됐어요.', body: '작성 중이던 상품 소개 초안을 확인하고 다듬어보세요.', when: '방금 전', to: '/docs/edit/funding' },
-  { id: 2, title: '제품 정보를 확인해주세요.', body: '제품의 옵션·가격 정보를 확인할 수 있어요.', when: '오늘', to: '/products/bracelet' },
-  { id: 3, title: '검토할 작업이 있어요.', body: 'AI가 정리한 내용을 확인하고 작업에 반영해보세요.', when: '오늘', to: '/docs/review/funding' },
-]
+const READ_KEY = 'ax.readNotes'
+const readIds = () => {
+  try {
+    return JSON.parse(localStorage.getItem(READ_KEY) || '[]')
+  } catch {
+    return []
+  }
+}
+
+// 오늘·기한 지난 할 일과 확인할 문서 항목을 알림으로 보여준다(서버 /home 기준).
+function toNotes(home) {
+  if (!home) return []
+  const notes = [
+    ...home.overdue_tasks.map((t) => ({ id: `overdue:${t.task_id}`, title: '기한이 지난 할 일이 있어요.', body: `${t.project_name} · ${t.title} (${t.date})`, when: t.date, project: t.project_id, to: '/schedule' })),
+    ...home.today_tasks.map((t) => ({ id: `today:${t.task_id}`, title: '오늘 할 일이 있어요.', body: `${t.project_name} · ${t.title}`, when: '오늘', project: t.project_id, to: '/schedule' })),
+    ...home.recommendations
+      .filter((r) => r.kind !== 'overdue_task')
+      .map((r) => ({ id: `${r.kind}:${r.doc_id}:${r.section_id || ''}`, title: r.kind === 'stalled_doc' ? '멈춘 문서가 있어요.' : '검토할 문서 항목이 있어요.', body: r.title, when: '', project: r.project_id, to: `/docs/edit/${r.doc_id}${r.section_id ? `?section=${r.section_id}` : ''}` })),
+  ]
+  return notes
+}
+
+export function useNotes() {
+  const { brand } = useSession()
+  const [home, setHome] = useState(null)
+  const [read, setRead] = useState(readIds)
+  useEffect(() => {
+    let alive = true
+    getHome(brand?.id).then((h) => alive && setHome(h), () => null)
+    return () => {
+      alive = false
+    }
+  }, [brand?.id])
+  const notes = useMemo(() => toNotes(home), [home])
+  const markRead = (ids) => {
+    const next = [...new Set([...read, ...ids])].slice(-300)
+    setRead(next)
+    try {
+      localStorage.setItem(READ_KEY, JSON.stringify(next))
+    } catch {
+      /* 저장소를 못 쓰는 브라우저 */
+    }
+  }
+  return { notes, read, markRead, loading: home === null }
+}
 
 export function NotificationsDrawer({ onClose }) {
+  const { selectProject } = useSession()
+  const { notes, read, markRead } = useNotes()
   const [tab, setTab] = useState('전체')
-  const [read, setRead] = useState([])
-  const unread = NOTES.filter((n) => !read.includes(n.id))
-  const rows = tab === '전체' ? NOTES : unread
+  const unread = notes.filter((n) => !read.includes(n.id))
+  const rows = tab === '전체' ? notes : unread
   return (
     <div className="drawer-backdrop" style={{ background: 'rgba(0,0,0,0.4)' }} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <aside className="drawer" style={{ width: 499 }} role="dialog" aria-label="알림함">
@@ -163,7 +217,7 @@ export function NotificationsDrawer({ onClose }) {
             </button>
           ))}
           <div className="grow" />
-          <Button variant="text" size="xs" onClick={() => setRead(NOTES.map((n) => n.id))}>
+          <Button variant="text" size="xs" onClick={() => markRead(notes.map((n) => n.id))}>
             모두 읽음
           </Button>
         </div>
@@ -180,7 +234,9 @@ export function NotificationsDrawer({ onClose }) {
               className="note"
               data-read={read.includes(n.id) || undefined}
               onClick={() => {
-                setRead((r) => [...r, n.id])
+                markRead([n.id])
+                if (n.project) selectProject(n.project)
+                onClose()
                 go(n.to)
               }}
             >
@@ -189,7 +245,7 @@ export function NotificationsDrawer({ onClose }) {
                 {n.title}
               </span>
               <span className="t-13r c-secondary">{n.body}</span>
-              <span className="t-12r c-placeholder">{n.when}</span>
+              {n.when && <span className="t-12r c-placeholder">{n.when}</span>}
             </button>
           ))
         )}
@@ -199,6 +255,7 @@ export function NotificationsDrawer({ onClose }) {
 }
 
 export function LogoutDialog({ onClose }) {
+  const { logout } = useSession()
   return (
     <Modal width={480} radius={8} onClose={onClose}>
       <h2 className="t-24sb">로그아웃할까요?</h2>
@@ -207,7 +264,14 @@ export function LogoutDialog({ onClose }) {
         <Button variant="secondary" onClick={onClose}>
           취소
         </Button>
-        <Button onClick={() => go('/login')}>로그아웃</Button>
+        <Button
+          onClick={async () => {
+            await logout()
+            go('/login')
+          }}
+        >
+          로그아웃
+        </Button>
       </div>
     </Modal>
   )

@@ -4,6 +4,7 @@ import hashlib
 from pymongo.asynchronous.database import AsyncDatabase
 
 from app.services import economics, items, projects
+from app.services.brands import BRAND_AI_FIELDS
 
 SECTIONS = ["project_basic", "linked_brand", *items.PLAN_LABELS]
 
@@ -57,7 +58,7 @@ async def get_projection(db: AsyncDatabase, project: dict, wanted: list[str]) ->
             # 브랜드에는 revision이 없어 수정 시각으로 대신한다.
             "revision": brand["updated_at"].isoformat() if brand else None,
             "brand": {
-                key: brand.get(key) for key in ("name", "description", "target_customer", "keywords", "colors")
+                key: brand.get(key) for key in BRAND_AI_FIELDS
             }
             if brand
             else None,

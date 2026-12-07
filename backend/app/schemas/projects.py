@@ -3,7 +3,7 @@ from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, Field, StringConstraints, field_validator
 
-from app.schemas.common import Amount, LongText, PlanKey, RequestModel, Revision
+from app.schemas.common import Amount, LongText, PlanKey, RequestModel, Revision, TextList
 
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
 Step = Annotated[str, Field(min_length=1, max_length=50)]
@@ -11,6 +11,8 @@ IdList = Annotated[list[str], Field(max_length=50)]
 # AI가 함께 읽는 참고 프로젝트는 5개까지
 MAX_CHIP_REFS = 5
 ChipRefs = Annotated[list[str], Field(max_length=MAX_CHIP_REFS)]
+# 목표일(YYYY-MM-DD). 비우면 미정
+DueDate = Annotated[str, Field(pattern=r"^\d{4}-\d{2}-\d{2}$")]
 # 진행 단계. 사용자가 직접 바꾸며 작성률에 따라 자동으로 바뀌지 않는다.
 Stage = Literal["planning", "prototype", "ready", "selling"]
 # active 진행 중, archived 보관함, trash 휴지통
@@ -33,6 +35,11 @@ class ProjectCreate(RequestModel):
     # 마지막으로 작업하던 화면. 재방문 때 이어서 열 위치로 쓴다.
     current_step: Step = "overview"
     stage: Stage = "planning"
+    # 프로젝트 만들기 화면: 목표, 목표일, 하려는 작업(펀딩·SNS 홍보…), 필요한 결과물(상세페이지·SNS 글…)
+    goal: LongText = None
+    due_date: DueDate | None = None
+    purposes: TextList = []
+    deliverables: TextList = []
     # 새 프로젝트 마법사의 6개 문항 답변. 보내지 않으면 6개 모두 미작성으로 시작한다.
     plan: Annotated[list[PlanAnswer], Field(max_length=6)] | None = None
 
@@ -52,6 +59,10 @@ class ProjectUpdate(RequestModel):
     description: LongText = None
     current_step: Step = None
     stage: Stage = None
+    goal: LongText = None
+    due_date: DueDate | None = None
+    purposes: TextList = None
+    deliverables: TextList = None
     # 보관(archived), 휴지통으로 이동(trash), 복원(active)
     status: Status = None
     # 나만의 메모장
@@ -70,6 +81,10 @@ class ProjectOut(BaseModel):
     description: str | None = None
     current_step: str
     stage: Stage = "planning"
+    goal: str | None = None
+    due_date: str | None = None
+    purposes: list[str] = []
+    deliverables: list[str] = []
     status: Status
     archived_at: datetime | None = None
     deleted_at: datetime | None = None

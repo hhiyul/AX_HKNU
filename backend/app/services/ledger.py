@@ -39,9 +39,18 @@ async def list_entries(db: AsyncDatabase, project_id: ObjectId, status: str) -> 
 
 async def create_entry(db: AsyncDatabase, user_id: ObjectId, project_id: ObjectId, body) -> dict:
     now = utcnow()
+    product_id = None
+    if body.product_id:
+        product = await db.products.find_one(
+            {"_id": parse_object_id(body.product_id), "project_id": project_id, "user_id": user_id, "deleted_at": None}
+        )
+        if product is None:
+            raise not_found()
+        product_id = product["_id"]
     entry = {
         "user_id": user_id, "project_id": project_id, "type": body.type, "title": body.title,
         "amount": Int64(body.amount), "date": body.date.isoformat(), "note": body.note,
+        "product_id": product_id,
         "deleted_at": None, "revision": 1, "created_at": now, "updated_at": now,
     }
     entry["_id"] = (await db.ledger_entries.insert_one(entry)).inserted_id

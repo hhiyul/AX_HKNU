@@ -40,7 +40,8 @@ async def verify_password(password: str, password_hash: str | None) -> bool:
         await asyncio.to_thread(_hasher.verify, password_hash or _DUMMY_HASH, password)
     except (Argon2Error, InvalidHashError):
         return False
-    return password_hash is not None
+    # Google로만 가입한 계정(빈 해시)은 비밀번호로 로그인할 수 없다.
+    return bool(password_hash)
 
 
 def create_token(user_id: ObjectId) -> str:

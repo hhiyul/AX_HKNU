@@ -4,9 +4,6 @@ import { useEffect, useState } from 'react'
 // 화면과 같은 주소의 /api 로 부르고(개발: vite proxy, 배포: nginx), 로그인은 httpOnly 쿠키로 유지된다.
 export const BASE = (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/$/, '')
 
-// 'sample'이면 백엔드 없이 샘플 데이터로만 화면을 본다(로그인 확인도 건너뜀).
-export const SAMPLE_MODE = import.meta.env.VITE_API_MODE === 'sample'
-
 // 백엔드 오류 응답 { code, message } 를 그대로 담는다.
 export class ApiError extends Error {
   constructor(status, code, message) {
@@ -35,6 +32,8 @@ export async function api(path, { method = 'GET', body, signal, headers } = {}) 
   if (res.status === 204) return null
   const data = await res.json().catch(() => null)
   if (!res.ok) {
+    // 로그인이 만료되면 화면 전체가 로그인으로 돌아간다(로그인·내 정보 확인 요청은 제외).
+    if (res.status === 401 && !path.startsWith('/auth/')) window.dispatchEvent(new Event('ax:unauthorized'))
     throw new ApiError(res.status, data?.code || `HTTP_${res.status}`, data?.message || '요청을 처리하지 못했어요.')
   }
   return data

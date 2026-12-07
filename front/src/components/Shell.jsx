@@ -4,7 +4,7 @@ import { go } from '../lib/router.js'
 import { Avatar, Icon } from './ui.jsx'
 import { ProfileMenu } from './ProfileMenu.jsx'
 import { LogoutDialog, NotificationsDrawer, SettingsModal } from './GlobalPanels.jsx'
-import { brand, project } from '../data/sample.js'
+import { brandInitial, useSession } from '../lib/session.jsx'
 
 /* 설정·알림함·로그아웃은 현재 화면 위에 띄운다 */
 export const openPanel = (name) => window.dispatchEvent(new CustomEvent('ax:panel', { detail: name }))
@@ -20,6 +20,8 @@ const WORK_MENUS = [
 
 export function BrandRail({ badge }) {
   const [menu, setMenu] = useState(false)
+  const { brand } = useSession()
+  if (badge === true) badge = brand ? brandInitial(brand) : null
   return (
     <nav className="rail" aria-label="AX STUDIO">
       <p className="en t-18sb" style={{ letterSpacing: 0 }}>
@@ -32,7 +34,7 @@ export function BrandRail({ badge }) {
         <Icon name="folder-plus" />
       </button>
       {badge && (
-        <button type="button" className="rail__brand" aria-label={`${brand.name} 브랜드`} onClick={() => go('/brand/basic')}>
+        <button type="button" className="rail__brand" aria-label={`${brand?.name || ''} 브랜드`} onClick={() => go('/brand/basic')}>
           {badge}
         </button>
       )}
@@ -57,10 +59,11 @@ function NavItem({ item, selected, onClick }) {
 
 /* scope: 'project' (브랜드·프로젝트) | 'workspace' (브랜드 공통) */
 export function Navigation({ scope = 'project', active }) {
+  const { brand, project, projectBrand } = useSession()
   const ctx =
-    scope === 'workspace'
-      ? { title: '브랜드 공통', sub: '모든 작업을 한곳에서' }
-      : { title: brand.name, sub: project.name }
+    scope === 'workspace' || !project
+      ? { title: brand?.name || '브랜드 공통', sub: '모든 작업을 한곳에서' }
+      : { title: projectBrand?.name || '브랜드 없음', sub: project.name }
   const homeTo = scope === 'workspace' ? '/workspace' : '/home'
   return (
     <aside className="nav">

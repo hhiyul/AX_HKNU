@@ -19,6 +19,8 @@ class EntryCreate(RequestModel):
     amount: EntryAmount
     date: dt.date
     note: EntryNote = ""
+    # 제품 판매로 받은 입금이면 그 제품 id. 정산 화면이 제품별 받은 금액을 모은다.
+    product_id: str | None = None
 
 
 class EntryUpdate(RequestModel):
@@ -40,6 +42,7 @@ class EntryOut(BaseModel):
     # YYYY-MM-DD
     date: str
     note: str = ""
+    product_id: str | None = None
     status: Literal["active", "trash"]
     revision: int
     created_at: dt.datetime

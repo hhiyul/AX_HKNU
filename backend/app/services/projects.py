@@ -115,7 +115,7 @@ async def update_project(db: AsyncDatabase, user_id: ObjectId, project_id: str, 
         # 자기 자신은 참고 프로젝트로 걸 수 없다.
         if project["_id"] in changes["chip_refs"]:
             raise not_found()
-    if {"name", "brand_id", "description"} & changes.keys():
+    if {"name", "brand_id", "description", "goal", "due_date", "purposes", "deliverables"} & changes.keys():
         log = "프로젝트 설정 변경"
     if "note" in changes:
         log = "나만의 메모 수정"

@@ -1,7 +1,25 @@
 // ON-01 ~ ON-03 처음 시작 안내
+// 고른 분야·단계·첫 작업은 이 탭 안에서만 기억한다(프로필에 저장할 칸이 없다). 첫 작업을 고르면 그 화면으로 보낸다.
 import { useState } from 'react'
 import { go } from '../lib/router.js'
+import { useSession } from '../lib/session.jsx'
 import { Button, Choice, Notice } from '../components/ui.jsx'
+
+const KEY = 'ax.onboarding'
+const recall = () => {
+  try {
+    return JSON.parse(sessionStorage.getItem(KEY) || '{}')
+  } catch {
+    return {}
+  }
+}
+const remember = (patch) => {
+  try {
+    sessionStorage.setItem(KEY, JSON.stringify({ ...recall(), ...patch }))
+  } catch {
+    /* 저장소를 못 쓰는 브라우저 */
+  }
+}
 
 function OnboardingLayout({ children }) {
   return (
@@ -25,8 +43,8 @@ export function GettingStarted() {
       <Notice title="다음 할 일을 이어가요.">제품·문서·일정·정산을 같은 프로젝트에서 관리해요.</Notice>
       <div className="row g12 wrap">
         <Button onClick={() => go('/onboarding/2')}>내 작업 이야기 시작하기</Button>
-        <Button variant="secondary" onClick={() => go('/login')}>
-          로그인으로
+        <Button variant="secondary" onClick={() => go('/workspace')}>
+          나중에 할게요
         </Button>
       </div>
     </OnboardingLayout>
@@ -38,8 +56,16 @@ const STAGES = ['준비 중', '작품 제작 중', '판매 경험 있음']
 
 /* ON-02 */
 export function CreatorContext() {
-  const [field, setField] = useState(FIELDS[0])
-  const [stage, setStage] = useState(STAGES[1])
+  const [field, setFieldState] = useState(() => (FIELDS.includes(recall().field) ? recall().field : FIELDS[0]))
+  const [stage, setStageState] = useState(() => (STAGES.includes(recall().stage) ? recall().stage : STAGES[1]))
+  const setField = (v) => {
+    setFieldState(v)
+    remember({ field: v })
+  }
+  const setStage = (v) => {
+    setStageState(v)
+    remember({ stage: v })
+  }
   return (
     <OnboardingLayout>
       <p className="en t-24sb c-accent">AX STUDIO</p>
@@ -62,7 +88,14 @@ export function CreatorContext() {
         ))}
       </div>
       <div className="row g12 wrap">
-        <Button onClick={() => go('/onboarding/3')}>이용 목적 선택</Button>
+        <Button
+          onClick={() => {
+            remember({ field, stage })
+            go('/onboarding/3')
+          }}
+        >
+          이용 목적 선택
+        </Button>
         <Button variant="secondary" onClick={() => go('/onboarding/1')}>
           이전
         </Button>
@@ -79,8 +112,21 @@ const GOALS = [
 ]
 
 /* ON-03 */
+// 첫 작업 → 갈 화면. 프로젝트·브랜드가 아직 없으면 먼저 만들게 한다.
+function startPath(goal, { brands, projects }) {
+  if (goal === '브랜드 정리') return brands.length ? '/brand/basic' : '/brands/new'
+  if (goal === '제품 정보 정리') return projects.length ? '/products' : '/projects/new'
+  if (goal === '펀딩 준비') return projects.length ? '/docs/new/funding' : '/projects/new'
+  return '/workspace'
+}
+
 export function FirstGoal() {
-  const [goal, setGoal] = useState(null)
+  const session = useSession()
+  const [goal, setGoalState] = useState(() => (GOALS.some(([t]) => t === recall().goal) ? recall().goal : null))
+  const setGoal = (v) => {
+    setGoalState(v)
+    remember({ goal: v })
+  }
   return (
     <OnboardingLayout>
       <p className="en t-24sb c-accent">AX STUDIO</p>
@@ -105,7 +151,7 @@ export function FirstGoal() {
         </button>
       ))}
       <div className="row g12 wrap">
-        <Button onClick={() => go('/workspace')}>워크스페이스로</Button>
+        <Button onClick={() => go(goal ? startPath(goal, session) : '/workspace')}>{goal ? '선택한 작업 시작하기' : '워크스페이스로'}</Button>
         <Button variant="secondary" onClick={() => go('/onboarding/2')}>
           이전
         </Button>
