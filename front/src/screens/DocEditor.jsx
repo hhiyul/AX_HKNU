@@ -13,7 +13,7 @@ import { fileUrl, isImage, listFiles, uploadFile } from '../api/library.js'
 import { listProducts, won } from '../api/products.js'
 import { createTask, today } from '../api/tasks.js'
 import { AppShell, Page } from '../components/Shell.jsx'
-import { Button, Toast } from '../components/ui.jsx'
+import { Button, Icon, Toast } from '../components/ui.jsx'
 import { LoadCard, StateCard } from './Docs.jsx'
 import { CompareDialog, ImageEditDialog } from './DocReview.jsx'
 
@@ -246,7 +246,7 @@ function PhotoBlock({ s, images, productPhotos, busy, onAdd, onEdit, onRemove, o
 }
 
 /* ── 문서 AI 패널 ── */
-function DocAiPanel({ section, history, run, onSend, onStop, onCompare, onPropose, onAddTask }) {
+function DocAiPanel({ section, history, run, onSend, onStop, onCompare, onPropose, onAddTask, onClose }) {
   const [draft, setDraft] = useState('')
   const box = useRef(null)
   useEffect(() => {
@@ -263,9 +263,15 @@ function DocAiPanel({ section, history, run, onSend, onStop, onCompare, onPropos
       <div className="col g16" style={{ padding: '32px 24px 16px' }}>
         <div className="row between">
           <p className="t-16sb">문서 AI</p>
-          <Button variant="text" size="xs" className="btn--regular" onClick={() => go('/docs/library')}>
-            참고 자료
-          </Button>
+          <div className="row g8">
+            <Button variant="text" size="xs" className="btn--regular" onClick={() => go('/docs/library')}>
+              참고 자료
+            </Button>
+            {/* 좁은 화면에서 아래 시트를 닫는 버튼(데스크톱에서는 CSS로 숨김) */}
+            <button type="button" className="icon-btn doc-ai__close" aria-label="문서 AI 닫기" onClick={onClose}>
+              <Icon name="x" size={20} />
+            </button>
+          </div>
         </div>
         <p className="t-13r c-secondary">{`선택 항목 · ${section.title}`}</p>
       </div>
@@ -366,6 +372,7 @@ function Editor({ initial, query, files }) {
   const [toast, setToast] = useState(null)
   const [dialog, setDialog] = useState(null)
   const [dialogError, setDialogError] = useState('')
+  const [aiOpen, setAiOpen] = useState(false) // 좁은 화면에서만 쓰는 AI 시트 열림 상태
   const [history, setHistory] = useState([])
   const [run, setRun] = useState({ running: false, text: '', note: '', error: '', runId: null })
   const scroller = useRef(null)
@@ -577,7 +584,7 @@ function Editor({ initial, query, files }) {
   const facts = (doc.product_snapshots || []).filter((p) => p.name)
   return (
     <AppShell scope="project" active="docs" overlay={overlay}>
-      <div className="doc-layout">
+      <div className={`doc-layout ${aiOpen ? 'doc-layout--ai' : ''}`}>
         <div className="doc-col">
           <header className="doc-head">
             <div className="row g16" style={{ alignItems: 'center' }}>
@@ -629,7 +636,10 @@ function Editor({ initial, query, files }) {
                   onFocus={() => setActive(i)}
                   onBlur={() => flushDraft(s).catch(() => null)}
                   onSave={() => save(s)}
-                  onAi={() => setActive(i)}
+                  onAi={() => {
+                    setActive(i)
+                    setAiOpen(true)
+                  }}
                 >
                   {i === 0 && facts.length > 0 && (
                     <>
@@ -666,7 +676,12 @@ function Editor({ initial, query, files }) {
           onCompare={(msg) => setDialog({ type: 'compare', msg })}
           onPropose={propose}
           onAddTask={addTask}
+          onClose={() => setAiOpen(false)}
         />
+        <button type="button" className="btn btn--primary doc-ai-fab" onClick={() => setAiOpen(true)}>
+          <Icon name="message-circle" size={20} color="var(--ax-icon-inverse)" />
+          문서 AI
+        </button>
       </div>
       {toast && <Toast onDone={() => setToast(null)}>{toast}</Toast>}
     </AppShell>
