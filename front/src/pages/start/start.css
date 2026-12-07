@@ -1031,3 +1031,192 @@
 .st-preview--logo {
   object-fit: contain;
 }
+
+/* ── 좁은 화면(모바일) ── */
+@media (max-width: 900px) {
+  .st-auth-page {
+    padding: 16px;
+    place-items: start center;
+  }
+  .st-auth {
+    flex-direction: column;
+    min-height: 0;
+  }
+  .st-auth__brand {
+    flex: none;
+    gap: 16px;
+    padding: 24px;
+  }
+  .st-auth__message {
+    font-size: 22px;
+    line-height: 30px;
+  }
+  .st-auth__lead {
+    font-size: 15px;
+    line-height: 22px;
+  }
+  .st-auth__col {
+    padding: 24px 20px 28px;
+  }
+  .st-auth__title {
+    font-size: 20px;
+    line-height: 28px;
+  }
+  .st-actions,
+  .st-links,
+  .st-row-actions,
+  .st-dialog__actions {
+    flex-wrap: wrap;
+  }
+  .st-onb {
+    padding: 32px 16px;
+    justify-content: flex-start;
+  }
+  .st-onb__title {
+    font-size: 24px;
+    line-height: 30px;
+  }
+  .st-onb__choices {
+    flex-wrap: wrap;
+  }
+  .st-pick {
+    flex: 1 1 calc(50% - 6px);
+  }
+  .st-goal {
+    flex-wrap: wrap;
+    height: auto;
+    gap: 6px 12px;
+    padding: 14px 16px;
+  }
+  .st-goal__title {
+    flex-basis: 100%;
+  }
+  .st-goal__col,
+  .st-goal__end {
+    width: auto;
+    text-align: left;
+  }
+
+  /* 워크스페이스 시작 · 목록 */
+  .st-ws {
+    padding: 28px 16px 40px;
+  }
+  .st-ws__title {
+    font-size: 26px;
+    line-height: 36px;
+  }
+  .st-ws__lead {
+    font-size: 15px;
+    line-height: 23px;
+  }
+  .st-ws__steps,
+  .st-ws__caps {
+    flex-direction: column;
+    gap: 16px;
+  }
+  .st-step {
+    min-height: 0;
+    padding: 20px;
+  }
+  .st-step__title {
+    font-size: 22px;
+    line-height: 30px;
+  }
+  .st-step__btn {
+    width: 100%;
+    margin-top: 8px;
+  }
+  .st-list__head {
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .st-list__head h1 {
+    flex-basis: 100%;
+  }
+
+  /* 브랜드 등록 단계 */
+  .st-setup__bar {
+    height: auto;
+    min-height: 56px;
+    gap: 8px;
+    padding: 8px 16px;
+  }
+  .st-setup__body {
+    gap: 24px;
+    padding: 24px 16px;
+  }
+  .st-setup__foot {
+    height: auto;
+    gap: 8px;
+    padding: 12px 16px;
+    flex-wrap: wrap;
+  }
+  .st-setup__foot .st-prev {
+    width: auto;
+  }
+  .st-setup__fwd {
+    flex: 1;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+  .st-setup__fwd .hf-btn--ghost,
+  .st-setup__fwd .hf-btn--primary {
+    width: auto;
+    flex: 1 1 auto;
+    padding: 0 12px;
+  }
+  .st-progress__labels {
+    display: none;
+  }
+  .st-heading h1 {
+    font-size: 24px;
+    line-height: 32px;
+  }
+  .st-heading p {
+    font-size: 15px;
+    line-height: 22px;
+  }
+  .st-fields,
+  .st-choices,
+  .st-assets,
+  .st-colors,
+  .st-thumbs,
+  .st-sum {
+    flex-wrap: wrap;
+  }
+  .st-sum {
+    gap: 8px;
+  }
+  .st-sum__label,
+  .st-sum__value {
+    flex-basis: 100%;
+    width: auto;
+  }
+  .st-color {
+    width: calc(50% - 8px);
+  }
+
+  /* 프로젝트 만들기 */
+  .st-proj__head,
+  .st-proj__body {
+    width: 100%;
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+  .st-proj__foot > div {
+    width: 100%;
+    height: auto;
+    padding: 12px 16px;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .st-proj__foot .hf-btn {
+    flex: 1 1 auto;
+  }
+  .st-inherit {
+    padding: 14px 16px;
+  }
+  .st-drop {
+    padding: 28px 16px;
+  }
+}

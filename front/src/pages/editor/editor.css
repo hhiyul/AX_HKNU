@@ -799,3 +799,149 @@ select.ed-cell {
 .ie-apply {
   width: 144px;
 }
+
+/* ── 좁은 화면(모바일): 문서 열은 화면 스크롤로, AI 패널은 문서 아래로 ── */
+@media (max-width: 900px) {
+  .hf-main.ed-main {
+    height: auto;
+    overflow: visible;
+  }
+  .ed-main .hf-main__inner {
+    height: auto;
+  }
+  .ed-col {
+    height: auto;
+  }
+  .ed-head {
+    gap: 12px;
+    padding: 20px 16px 0;
+  }
+  .ed-head__top,
+  .ed-head__save {
+    flex-wrap: wrap;
+    gap: 8px 12px;
+  }
+  .ed-head__id {
+    flex-basis: 100%;
+  }
+  .ed-scroll {
+    overflow: visible;
+    padding: 16px;
+  }
+  .ed-section {
+    gap: 20px;
+    padding: 20px 16px;
+  }
+  .ed-section--photos {
+    padding: 16px;
+  }
+  .ed-actions {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .ed-actions > span {
+    flex-basis: 100%;
+  }
+  .ed-table {
+    overflow-x: auto;
+  }
+  .ed-tr {
+    min-width: 560px;
+  }
+  .ed-price-row,
+  .ed-images,
+  .ed-compare,
+  .ed-prods {
+    grid-template-columns: 1fr;
+  }
+  .ed-img {
+    height: auto;
+    aspect-ratio: 4 / 3;
+  }
+  .ed-calc {
+    padding: 14px 16px;
+  }
+  .ed-foot {
+    position: sticky;
+    bottom: 0;
+    z-index: 6;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 12px 16px;
+    border-top: 1px solid var(--ax-border-subtle);
+  }
+  .ed-foot__text {
+    order: -1;
+    flex-basis: 100%;
+    padding-left: 0;
+    white-space: normal;
+  }
+  .ed-foot__prev,
+  .ed-foot__next {
+    width: auto;
+    flex: 1 1 auto;
+  }
+  .ed-ai {
+    position: static;
+    flex: none;
+    width: 100%;
+    height: min(70dvh, 560px);
+    border-left: 0;
+    border-top: 1px solid var(--ax-border-subtle);
+  }
+  .ed-ai__head {
+    padding: 20px 16px 12px;
+  }
+  .ed-ai__msgs {
+    padding: 12px 16px 16px;
+  }
+  .ed-ai__composer {
+    padding: 12px;
+  }
+  .ed-ai__send {
+    width: 64px;
+  }
+  .ed-modal__actions {
+    flex-wrap: wrap;
+  }
+  .ed-help__pop {
+    width: min(300px, calc(100vw - 32px));
+  }
+  /* 이미지 편집 */
+  .ie {
+    max-height: calc(100dvh - 24px);
+  }
+  .ie-head {
+    gap: 12px;
+    padding: 16px;
+    flex-wrap: wrap;
+  }
+  .ie-body {
+    flex-direction: column;
+    gap: 16px;
+    padding: 16px;
+  }
+  .ie-stage {
+    height: auto;
+    aspect-ratio: 1 / 1;
+    padding: 8px;
+  }
+  .ie-photo {
+    height: 100%;
+  }
+  .ie-controls {
+    flex: none;
+  }
+  .ie-foot {
+    flex-wrap: wrap;
+    padding: 12px 16px;
+  }
+  .ie-foot__space {
+    display: none;
+  }
+  .ie-foot .hf-btn,
+  .ie-apply {
+    flex: 1 1 auto;
+    width: auto;
+  }
+}

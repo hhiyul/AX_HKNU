@@ -7,8 +7,8 @@
 //   context: 'project'(기본: 브랜드명 / 프로젝트명) | 'workspace'(브랜드 공통 / 모든 작업을 한곳에서)
 //   width: narrow = 본문 1080, wide = 1440, full = 여백 없이 꽉 채움
 //   head={false} 로 제목 줄을 숨기고 본문에서 직접 그릴 수 있다.
-import { useState } from 'react'
-import { Bell, CalendarDays, FileText, FolderPlus, House, MessageCircle, Package, Settings, Wallet } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { Bell, Menu, X, CalendarDays, FileText, FolderPlus, House, MessageCircle, Package, Settings, Wallet } from 'lucide-react'
 import { go } from '../lib/router.js'
 import { useCurrent, useStore } from '../data/store.js'
 import ProfileMenu from './ProfileMenu.jsx'
@@ -83,6 +83,48 @@ export function Navigation({ active, context = 'project' }) {
   )
 }
 
+// 좁은 화면(모바일)에서는 레일·메뉴를 왼쪽에서 밀려 나오는 서랍으로 접고, 위쪽에 메뉴 버튼 줄을 둔다.
+// 넓은 화면에서는 .hf-side 가 display: contents 라 원래 배치(레일 + 메뉴) 그대로다.
+export function SideNav({ title, children }) {
+  const [open, setOpen] = useState(false)
+  const { brand, project } = useCurrent()
+  const label = title || project?.name || brand?.name || 'AX STUDIO'
+  useEffect(() => {
+    if (!open) return
+    const onKey = (e) => e.key === 'Escape' && setOpen(false)
+    window.addEventListener('keydown', onKey)
+    document.body.classList.add('hf-lock')
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      document.body.classList.remove('hf-lock')
+    }
+  }, [open])
+  // 메뉴 항목을 누르면 서랍을 닫는다 (같은 화면을 다시 눌러도 닫히게)
+  const onClick = (e) => {
+    if (e.target.closest('.hf-nav__item, .hf-rail__group button, .gl-pmenu button, [role="menuitem"]')) setOpen(false)
+  }
+  return (
+    <>
+      <header className="hf-topbar">
+        <button type="button" className="hf-topbar__btn" aria-label="메뉴 열기" aria-expanded={open} onClick={() => setOpen(true)}>
+          <Menu size={22} aria-hidden />
+        </button>
+        <span className="hf-topbar__logo en" aria-hidden>
+          AX
+        </span>
+        <strong className="hf-topbar__title">{label}</strong>
+      </header>
+      {open && <div className="hf-side__dim" onClick={() => setOpen(false)} aria-hidden />}
+      <div className={`hf-side${open ? ' is-open' : ''}`} onClick={onClick}>
+        {children}
+        <button type="button" className="hf-side__close" aria-label="메뉴 닫기" onClick={() => setOpen(false)}>
+          <X size={20} aria-hidden />
+        </button>
+      </div>
+    </>
+  )
+}
+
 export function PageHead({ title, subtitle, actions, children }) {
   return (
     <header className="hf-head">
@@ -99,8 +141,10 @@ export function PageHead({ title, subtitle, actions, children }) {
 export function AppShell({ nav, context, title, subtitle, actions, head, width = 'narrow', className = '', children, aside }) {
   return (
     <div className="hf-app">
-      <Rail />
-      <Navigation active={nav} context={context} />
+      <SideNav>
+        <Rail />
+        <Navigation active={nav} context={context} />
+      </SideNav>
       <main className={`hf-main hf-main--${width} ${className}`}>
         <div className="hf-main__inner">
           {head !== false && (title || actions) && <PageHead title={title} subtitle={subtitle} actions={actions} />}

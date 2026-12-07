@@ -339,3 +339,60 @@
   flex-direction: column;
   gap: 16px;
 }
+
+/* ── 좁은 화면(모바일) ── */
+@media (max-width: 900px) {
+  .ac-metrics {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  .ac-metric,
+  .ac-box {
+    padding: 16px;
+  }
+  .ac-filters {
+    flex-wrap: wrap;
+    gap: 4px 8px;
+  }
+  .ac-filter {
+    padding: 0 10px;
+  }
+  .ac-month {
+    flex-basis: 100%;
+    text-align: left;
+  }
+  .ac-table {
+    overflow-x: auto;
+  }
+  .ac-tr {
+    min-width: 760px;
+    padding: 0 16px;
+  }
+  .ac-actions {
+    flex-wrap: wrap;
+  }
+  .ac-datum {
+    flex-direction: column;
+    align-items: flex-start;
+    text-align: left;
+    gap: 4px;
+    padding: 12px 0;
+    min-height: 0;
+  }
+  .ac-datum__value {
+    text-align: left;
+  }
+  .ac-metric {
+    min-height: 0;
+  }
+  .ac-datum__label {
+    width: auto;
+  }
+  .ac-type__choices {
+    flex-wrap: wrap;
+  }
+  .ac-type__btn {
+    flex: 1 1 calc(33% - 8px);
+    width: auto;
+  }
+}
