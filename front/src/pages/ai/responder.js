@@ -13,7 +13,7 @@ export const ALL_SCOPES = SCOPES.map((s) => s.key)
 
 export const PRESETS = [
   { icon: 'search', text: '포장 메모에서 확인할 내용만 찾아줘' },
-  { icon: 'intro', text: '팔찌 소개를 더 짧고 쉽게 다듬어줘' },
+  { icon: 'intro', text: '제품 소개를 더 짧고 쉽게 다듬어줘' },
   { icon: 'list', text: '이 제품의 특징과 제작 의도를 정리해줘' },
 ]
 
