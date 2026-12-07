@@ -12,6 +12,12 @@ class SignupRequest(RequestModel):
     email: NormalizedEmail
     password: str = Field(min_length=8, max_length=128)
     creator_name: CreatorName
+    # 이메일로 받은 6자리 인증번호(POST /auth/signup/code)
+    code: str = Field(pattern=r"^\d{6}$")
+
+
+class SignupCodeRequest(RequestModel):
+    email: NormalizedEmail
 
 
 class LoginRequest(RequestModel):

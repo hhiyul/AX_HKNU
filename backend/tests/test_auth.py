@@ -5,10 +5,16 @@ from bson import ObjectId
 
 from app.config import get_settings
 
-CREDENTIALS = {"email": "a@test.com", "password": "password123", "creator_name": "창작자"}
+CREDENTIALS = {"email": "a@test.com", "password": "password123", "creator_name": "창작자", "code": "123456"}
+
+
+async def send_code(client, email="a@test.com"):
+    res = await client.post("/auth/signup/code", json={"email": email})
+    assert res.status_code == 204, res.text
 
 
 async def test_signup_sets_httponly_cookie_and_hides_hash(client, db):
+    await send_code(client)
     res = await client.post("/auth/signup", json=CREDENTIALS)
     assert res.status_code == 201
     cookie = res.headers["set-cookie"].lower()
@@ -20,8 +26,9 @@ async def test_signup_sets_httponly_cookie_and_hides_hash(client, db):
 
 
 async def test_email_is_normalized_and_duplicate_rejected(client):
+    await send_code(client, "A@Test.com")
     assert (await client.post("/auth/signup", json={**CREDENTIALS, "email": "A@Test.com"})).json()["email"] == "a@test.com"
-    res = await client.post("/auth/signup", json=CREDENTIALS)
+    res = await client.post("/auth/signup/code", json={"email": "a@test.com"})
     assert res.status_code == 409
     assert res.json()["code"] == "EMAIL_TAKEN"
 
@@ -155,3 +162,40 @@ async def test_profile_photo_rejects_non_image_and_anonymous(client, login):
     assert res.status_code == 422
     big = PNG + b"0" * (2 * 1024 * 1024)
     assert (await client.put("/profile/photo", files={"file": ("big.png", big, "image/png")})).status_code == 413
+
+
+async def test_signup_needs_code_from_email(client, db, sent_codes):
+    assert (await client.post("/auth/signup", json=CREDENTIALS)).json()["code"] == "CODE_EXPIRED"
+    await send_code(client)
+    assert sent_codes == [("a@test.com", "123456")]
+    saved = await db.email_codes.find_one({"email": "a@test.com"})
+    assert "123456" not in str(saved)
+    res = await client.post("/auth/signup", json={**CREDENTIALS, "code": "000000"})
+    assert res.status_code == 400 and res.json()["code"] == "CODE_INVALID"
+    assert (await client.post("/auth/signup", json=CREDENTIALS)).status_code == 201
+    assert await db.email_codes.count_documents({}) == 0
+
+
+async def test_code_format_checked(client):
+    res = await client.post("/auth/signup", json={**CREDENTIALS, "code": "12a456"})
+    assert res.status_code == 422
+
+
+async def test_code_resend_waits_a_minute(client):
+    await send_code(client)
+    res = await client.post("/auth/signup/code", json={"email": "a@test.com"})
+    assert res.status_code == 429 and res.json()["code"] == "CODE_TOO_SOON"
+
+
+async def test_code_locks_after_five_wrong_tries(client):
+    await send_code(client)
+    for _ in range(5):
+        await client.post("/auth/signup", json={**CREDENTIALS, "code": "000000"})
+    res = await client.post("/auth/signup", json=CREDENTIALS)
+    assert res.json()["code"] == "CODE_EXPIRED"
+
+
+async def test_expired_code_rejected(client, db):
+    await send_code(client)
+    await db.email_codes.update_one({}, {"$set": {"expires_at": datetime.now(timezone.utc) - timedelta(seconds=1)}})
+    assert (await client.post("/auth/signup", json=CREDENTIALS)).json()["code"] == "CODE_EXPIRED"

@@ -47,14 +47,25 @@ async def db(schema):
     return database
 
 
+TEST_CODE = "123456"
+
+
+@pytest.fixture
+def sent_codes():
+    return []
+
+
 @pytest_asyncio.fixture
-async def client(db):
-    from app.services import rate_limit
+async def client(db, monkeypatch, sent_codes):
+    from app.services import email_codes, rate_limit
     from main import app
 
     # 로그인 실패 기록은 서버 메모리에 남으므로 테스트마다 비운다.
     rate_limit.emails.hits.clear()
     rate_limit.addresses.hits.clear()
+    # 인증번호는 늘 123456이고, 메일 대신 sent_codes에 남는다.
+    monkeypatch.setattr(email_codes, "new_code", lambda: TEST_CODE)
+    monkeypatch.setattr(email_codes, "send_mail", lambda to, code: sent_codes.append((to, code)))
 
     transport = httpx.ASGITransport(app=app, raise_app_exceptions=False)
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as http:
@@ -62,8 +73,11 @@ async def client(db):
 
 
 async def signup(http, email="a@test.com", password="password123", creator_name="창작자"):
+    sent = await http.post("/auth/signup/code", json={"email": email})
+    assert sent.status_code == 204, sent.text
     res = await http.post(
-        "/auth/signup", json={"email": email, "password": password, "creator_name": creator_name}
+        "/auth/signup",
+        json={"email": email, "password": password, "creator_name": creator_name, "code": TEST_CODE},
     )
     assert res.status_code == 201, res.text
     return res.json()

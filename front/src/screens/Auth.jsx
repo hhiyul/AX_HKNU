@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { go } from '../lib/router.js'
 import { Button, Field, Notice, TextInput } from '../components/ui.jsx'
-import { fetchGoogleConfig, googleLogin, login, signup } from '../api/auth.js'
+import { fetchGoogleConfig, googleLogin, login, sendSignupCode, signup } from '../api/auth.js'
 import { useSession } from '../lib/session.jsx'
 
 const GSI_SRC = 'https://accounts.google.com/gsi/client'
@@ -79,7 +79,7 @@ function AuthActions({ primary, onPrimary, links = [], type = 'button', disabled
       {links.length > 0 && (
         <div className="row jcenter g8 wfull">
           {links.map(([label, to]) => (
-            <Button key={label} variant="text" style={{ width: links.length > 1 ? 204 : 416 }} onClick={() => go(to)}>
+            <Button key={label} variant="text" style={{ width: links.length > 1 ? 204 : 416 }} onClick={() => (typeof to === 'function' ? to() : go(to))}>
               {label}
             </Button>
           ))}
@@ -217,30 +217,108 @@ function signupProblem(form, agreed) {
   return null
 }
 
+function codeError(err) {
+  if (err.code === 'EMAIL_TAKEN') return '이미 가입된 이메일이에요. 로그인해 주세요.'
+  if (err.code === 'CODE_INVALID') return '인증번호가 맞지 않아요. 메일을 다시 확인해 주세요.'
+  if (err.code === 'CODE_EXPIRED') return '인증번호가 만료되었어요. 새 번호를 받아 주세요.'
+  if (err.status === 422) return '입력한 형식을 확인해 주세요.'
+  return err.message
+}
+
 export function SignUp() {
   const { signedIn } = useSession()
   const [agreed, setAgreed] = useState(false)
   const [form, setForm] = useState({ name: '', email: '', password: '', confirm: '' })
+  const [step, setStep] = useState('form') // form → code
+  const [code, setCode] = useState('')
   const [error, setError] = useState(null)
+  const [info, setInfo] = useState(null)
   const [busy, setBusy] = useState(false)
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }))
-  const submit = async (e) => {
+  const email = form.email.trim()
+
+  const sendCode = async () => {
+    setBusy(true)
+    setError(null)
+    try {
+      await sendSignupCode(email)
+      setStep('code')
+      setCode('')
+      setInfo(`${email}으로 6자리 인증번호를 보냈어요. 10분 안에 입력해 주세요.`)
+    } catch (err) {
+      setError(codeError(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const submitForm = (e) => {
     e.preventDefault()
     const problem = signupProblem(form, agreed)
     if (problem) {
       setError(problem)
       return
     }
+    sendCode()
+  }
+
+  const submitCode = async (e) => {
+    e.preventDefault()
+    if (!/^\d{6}$/.test(code)) {
+      setError('메일로 받은 6자리 숫자를 입력해 주세요.')
+      return
+    }
     setBusy(true)
+    setError(null)
     try {
-      const user = await signup({ email: form.email.trim(), password: form.password, creatorName: form.name.trim() })
+      const user = await signup({ email, password: form.password, creatorName: form.name.trim(), code })
       await signedIn(user)
       go('/onboarding/1')
     } catch (err) {
-      setError(err.code === 'EMAIL_TAKEN' ? '이미 가입된 이메일이에요. 로그인해 주세요.' : err.status === 422 ? '이메일 형식을 확인해 주세요.' : err.message)
+      setError(codeError(err))
       setBusy(false)
     }
   }
+
+  if (step === 'code') {
+    return (
+      <AuthLayout centered>
+        <Title>이메일을 확인해 주세요.</Title>
+        {error ? (
+          <Notice tone="brand" title="인증번호를 확인해 주세요." className="wfull">
+            {error}
+          </Notice>
+        ) : (
+          <Notice title="인증 안내" className="wfull">
+            {info}
+          </Notice>
+        )}
+        <form className="col g24 wfull" onSubmit={submitCode}>
+          <Field label="인증번호(필수)">
+            <TextInput
+              value={code}
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              maxLength={6}
+              placeholder="6자리 숫자"
+              onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
+              autoFocus
+            />
+          </Field>
+          <AuthActions
+            type="submit"
+            disabled={busy}
+            primary={busy ? '확인하는 중…' : '인증하고 시작하기'}
+            links={[
+              ['인증번호 다시 받기', () => !busy && sendCode()],
+              ['가입 정보 고치기', () => { setStep('form'); setError(null) }],
+            ]}
+          />
+        </form>
+      </AuthLayout>
+    )
+  }
+
   return (
     <AuthLayout height={error ? 790 : 716}>
       <Title>작가님의 작업 공간을 만들어요.</Title>
@@ -249,7 +327,7 @@ export function SignUp() {
           {error}
         </Notice>
       )}
-      <form className="col g24 wfull" onSubmit={submit}>
+      <form className="col g24 wfull" onSubmit={submitForm}>
         <div className="col g16 wfull">
           <Field label="이름(필수)">
             <TextInput value={form.name} autoComplete="name" placeholder="예: 김은서" onChange={set('name')} />
@@ -270,29 +348,21 @@ export function SignUp() {
             </span>
           </label>
         </div>
-        <AuthActions type="submit" disabled={busy} primary={busy ? '가입하는 중…' : '가입하고 시작하기'} links={[['로그인으로', '/login']]} />
+        <AuthActions type="submit" disabled={busy} primary={busy ? '인증번호 보내는 중…' : '인증번호 받기'} links={[['로그인으로', '/login']]} />
       </form>
     </AuthLayout>
   )
 }
 
-/* AU-04 · AU-04R */
+/* AU-04 · AU-04R — 가입 인증은 가입 화면 안에서 6자리 인증번호로 한다. 이 화면은 안내만 한다. */
 export function VerifyEmail({ resent }) {
   return (
     <AuthLayout centered>
-      <Title>{resent ? '인증 메일을 다시 보냈어요.' : '이메일을 확인해 주세요.'}</Title>
+      <Title>{resent ? '인증번호를 다시 보냈어요.' : '이메일을 확인해 주세요.'}</Title>
       <Notice title="인증 안내" className="wfull">
-        maker@example.com으로 보낸 메일에서 인증 링크를 확인해 주세요.
+        메일로 받은 6자리 인증번호를 가입 화면에 입력해 주세요. 번호는 10분 동안 쓸 수 있어요. 메일이 안 보이면 스팸함도 확인해 주세요.
       </Notice>
-      {resent ? (
-        <AuthActions primary="인증 완료 후 시작" onPrimary={() => go('/onboarding/1')} links={[['로그인으로', '/login']]} />
-      ) : (
-        <AuthActions
-          primary="인증 완료 후 시작"
-          onPrimary={() => go('/onboarding/1')}
-          links={[['인증 메일 다시 받기', '/verify?resent=1'], ['로그인으로', '/login']]}
-        />
-      )}
+      <AuthActions primary="가입 화면으로" onPrimary={() => go('/signup')} links={[['로그인으로', '/login']]} />
     </AuthLayout>
   )
 }

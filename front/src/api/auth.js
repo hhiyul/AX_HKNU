@@ -13,8 +13,10 @@ export const profilePhotoSrc = (user) => (user?.photo_url ? `${BASE}${user.photo
 
 export const fetchMe = () => get('/auth/me')
 export const login = (email, password) => post('/auth/login', { email, password })
-export const signup = ({ email, password, creatorName }) =>
-  post('/auth/signup', { email, password, creator_name: creatorName })
+// 가입 전에 이메일로 6자리 인증번호를 보낸다(60초에 한 번).
+export const sendSignupCode = (email) => post('/auth/signup/code', { email })
+export const signup = ({ email, password, creatorName, code }) =>
+  post('/auth/signup', { email, password, creator_name: creatorName, code })
 export const logout = () => post('/auth/logout')
 export const updateProfile = (creatorName) => patch('/profile', { creator_name: creatorName })
 export const updateTheme = (theme) => patch('/profile', { theme })
