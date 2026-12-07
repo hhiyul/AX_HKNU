@@ -65,7 +65,7 @@ async def client(db, monkeypatch, sent_codes):
     rate_limit.addresses.hits.clear()
     # 인증번호는 늘 123456이고, 메일 대신 sent_codes에 남는다.
     monkeypatch.setattr(email_codes, "new_code", lambda: TEST_CODE)
-    monkeypatch.setattr(email_codes, "send_mail", lambda to, code: sent_codes.append((to, code)))
+    monkeypatch.setattr(email_codes, "send_mail", lambda to, code, purpose="signup": sent_codes.append((to, code)))
 
     transport = httpx.ASGITransport(app=app, raise_app_exceptions=False)
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as http:

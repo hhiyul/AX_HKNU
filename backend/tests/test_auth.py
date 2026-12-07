@@ -199,3 +199,40 @@ async def test_expired_code_rejected(client, db):
     await send_code(client)
     await db.email_codes.update_one({}, {"$set": {"expires_at": datetime.now(timezone.utc) - timedelta(seconds=1)}})
     assert (await client.post("/auth/signup", json=CREDENTIALS)).json()["code"] == "CODE_EXPIRED"
+
+
+async def test_password_reset_with_code(client, login, sent_codes):
+    await login(client)
+    sent_codes.clear()
+    assert (await client.post("/auth/password/code", json={"email": "a@test.com"})).status_code == 204
+    assert sent_codes == [("a@test.com", "123456")]
+    check = {"email": "a@test.com", "code": "123456"}
+    assert (await client.post("/auth/password/verify", json=check)).status_code == 204
+    res = await client.post("/auth/password/reset", json={**check, "password": "newpassword1"})
+    assert res.status_code == 204
+    assert (await client.post("/auth/login", json={"email": "a@test.com", "password": "password123"})).status_code == 401
+    assert (await client.post("/auth/login", json={"email": "a@test.com", "password": "newpassword1"})).status_code == 200
+    # 한 번 쓴 번호는 다시 못 쓴다.
+    again = await client.post("/auth/password/reset", json={**check, "password": "otherpass12"})
+    assert again.json()["code"] == "CODE_EXPIRED"
+
+
+async def test_password_code_hides_unknown_email(client, db, sent_codes):
+    assert (await client.post("/auth/password/code", json={"email": "nobody@test.com"})).status_code == 204
+    assert sent_codes == [] and await db.email_codes.count_documents({}) == 0
+
+
+async def test_password_reset_rejects_wrong_or_signup_code(client, login):
+    await login(client)
+    await client.post("/auth/password/code", json={"email": "a@test.com"})
+    res = await client.post("/auth/password/verify", json={"email": "a@test.com", "code": "000000"})
+    assert res.json()["code"] == "CODE_INVALID"
+    # 가입용 번호로는 재설정할 수 없다.
+    await client.post("/auth/signup/code", json={"email": "b@test.com"})
+    res = await client.post("/auth/password/reset", json={"email": "b@test.com", "code": "123456", "password": "newpassword1"})
+    assert res.json()["code"] == "CODE_EXPIRED"
+
+
+async def test_password_reset_checks_length(client):
+    res = await client.post("/auth/password/reset", json={"email": "a@test.com", "code": "123456", "password": "short"})
+    assert res.status_code == 422

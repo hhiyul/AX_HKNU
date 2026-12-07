@@ -20,6 +20,15 @@ class SignupCodeRequest(RequestModel):
     email: NormalizedEmail
 
 
+class PasswordCodeCheck(RequestModel):
+    email: NormalizedEmail
+    code: str = Field(pattern=r"^\d{6}$")
+
+
+class PasswordReset(PasswordCodeCheck):
+    password: str = Field(min_length=8, max_length=128)
+
+
 class LoginRequest(RequestModel):
     email: NormalizedEmail
     password: str = Field(max_length=128)

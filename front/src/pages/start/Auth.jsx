@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { go } from '../../lib/router.js'
 import { MODE, resetDemo, resetEmpty, update } from '../../data/store.js'
-import { sendSignupCode, signIn, signInGoogle, signUp } from '../../data/sync.js'
+import { checkResetCode, resetPassword, sendResetCode, sendSignupCode, signIn, signInGoogle, signUp } from '../../data/sync.js'
 import { fetchGoogleConfig } from '../../api/auth.js'
 import { toast } from '../../ui/overlay.jsx'
 import { Button, Notice } from '../../ui/kit.jsx'
@@ -364,14 +364,27 @@ export function Verify() {
   )
 }
 
+// 재설정 인증번호도 메모리에만 둔다(새로고침하면 처음부터).
+let pendingResetCode = null
+
 export function ResetRequest() {
   const [email, setEmail] = useState('')
   const [tried, setTried] = useState(false)
-  const submit = (e) => {
+  const [busy, setBusy] = useState(false)
+  const submit = async (e) => {
     e.preventDefault()
     setTried(true)
     if (!email.trim()) return
-    go('/reset/sent')
+    temp.set('reset', { email: email.trim() })
+    if (MODE === 'demo') return go('/reset/sent')
+    setBusy(true)
+    try {
+      await sendResetCode(email.trim())
+      go('/reset/sent')
+    } catch (err) {
+      setBusy(false)
+      toast(err.status === 422 ? '이메일 형식을 확인해 주세요.' : err.message, { tone: 'error' })
+    }
   }
   return (
     <AuthLayout title="비밀번호를 다시 설정할게요.">
@@ -387,8 +400,8 @@ export function ResetRequest() {
           error={tried && !email.trim() ? '가입한 이메일을 입력해 주세요.' : undefined}
         />
         <div className="st-actions st-actions--top">
-          <Button variant="primary" type="submit" block>
-            안내 메일 받기
+          <Button variant="primary" type="submit" block disabled={busy}>
+            {busy ? '보내는 중…' : '인증번호 받기'}
           </Button>
           <Button variant="ghost" block onClick={() => go('/login')}>
             로그인으로
@@ -400,17 +413,71 @@ export function ResetRequest() {
 }
 
 export function ResetSent() {
+  const { email } = temp.get('reset', { email: '' })
+  const [code, setCode] = useState('')
+  const [error, setError] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const [resent, setResent] = useState(false)
+
+  const submit = async (e) => {
+    e.preventDefault()
+    if (MODE === 'demo') return go('/reset/new')
+    if (!/^\d{6}$/.test(code)) return setError('메일로 받은 6자리 숫자를 입력해 주세요.')
+    setBusy(true)
+    setError(null)
+    try {
+      await checkResetCode(email, code)
+      pendingResetCode = code
+      go('/reset/new')
+    } catch (err) {
+      setBusy(false)
+      setError(codeMessage(err))
+    }
+  }
+
+  const resend = async () => {
+    setError(null)
+    try {
+      if (MODE !== 'demo') await sendResetCode(email)
+      setResent(true)
+      setCode('')
+    } catch (err) {
+      setError(codeMessage(err))
+    }
+  }
+
   return (
-    <AuthLayout title="안내 메일을 확인해 주세요.">
-      <Notice title="비밀번호 재설정">받은 메일의 링크에서 새 비밀번호를 설정해 주세요.</Notice>
-      <div className="st-actions">
-        <Button variant="primary" block onClick={() => go('/reset/new')}>
-          이메일 확인하기
-        </Button>
-        <Button variant="ghost" block onClick={() => go('/login')}>
-          로그인으로
-        </Button>
-      </div>
+    <AuthLayout title={resent ? '인증번호를 다시 보냈어요.' : '메일을 확인해 주세요.'}>
+      <Notice title="비밀번호 재설정">
+        {email || '입력한 이메일'}이 가입된 주소라면 6자리 인증번호를 보냈어요. 번호는 10분 동안 쓸 수 있어요. 메일이 안 보이면 스팸함도 확인해 주세요.
+      </Notice>
+      <form className="st-form" onSubmit={submit} noValidate>
+        <TextField
+          label="인증번호(필수)"
+          required
+          inputMode="numeric"
+          autoComplete="one-time-code"
+          maxLength={6}
+          placeholder="6자리 숫자"
+          value={code}
+          onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
+          error={error || undefined}
+          autoFocus
+        />
+        <div className="st-actions">
+          <Button variant="primary" type="submit" block disabled={busy}>
+            {busy ? '확인하는 중…' : '확인'}
+          </Button>
+          <div className="st-links">
+            <Button variant="ghost" onClick={resend} disabled={busy}>
+              인증번호 다시 받기
+            </Button>
+            <Button variant="ghost" onClick={() => go('/login')}>
+              로그인으로
+            </Button>
+          </div>
+        </div>
+      </form>
     </AuthLayout>
   )
 }
@@ -418,26 +485,51 @@ export function ResetSent() {
 export function ResetNew() {
   const [v, setV] = useState({ pw: '', pw2: '' })
   const [tried, setTried] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [serverErr, setServerErr] = useState(null)
   const err = {
-    pw: !v.pw && '새 비밀번호를 입력해 주세요.',
+    pw: !v.pw ? '새 비밀번호를 입력해 주세요.' : v.pw.length < 8 && '비밀번호는 8자 이상으로 입력해 주세요.',
     pw2: !v.pw2 ? '비밀번호를 한 번 더 입력해 주세요.' : v.pw2 !== v.pw && '비밀번호가 같지 않아요.',
   }
-  const submit = (e) => {
+  const submit = async (e) => {
     e.preventDefault()
     setTried(true)
     if (err.pw || err.pw2) return
-    go('/reset/done')
+    if (MODE === 'demo') return go('/reset/done')
+    const { email } = temp.get('reset', { email: '' })
+    if (!email || !pendingResetCode) return setServerErr('인증 정보가 사라졌어요. 처음부터 다시 진행해 주세요.')
+    setBusy(true)
+    setServerErr(null)
+    try {
+      await resetPassword({ email, code: pendingResetCode, password: v.pw })
+      pendingResetCode = null
+      temp.clear('reset')
+      go('/reset/done')
+    } catch (error) {
+      setBusy(false)
+      setServerErr(codeMessage(error))
+    }
   }
   const show = (k) => (tried ? err[k] || undefined : undefined)
   return (
     <AuthLayout title="새 비밀번호를 입력해 주세요.">
+      {serverErr && (
+        <Notice tone="error" title="비밀번호를 바꾸지 못했어요.">
+          {serverErr}
+        </Notice>
+      )}
       <form className="st-form" onSubmit={submit} noValidate>
         <TextField label="새 비밀번호(필수)" required type="password" autoComplete="new-password" placeholder="••••••••" value={v.pw} onChange={(e) => setV({ ...v, pw: e.target.value })} error={show('pw')} />
         <TextField label="비밀번호 확인(필수)" required type="password" autoComplete="new-password" placeholder="••••••••" value={v.pw2} onChange={(e) => setV({ ...v, pw2: e.target.value })} error={show('pw2')} />
         <div className="st-actions st-actions--top">
-          <Button variant="primary" type="submit" block>
-            비밀번호 변경
+          <Button variant="primary" type="submit" block disabled={busy}>
+            {busy ? '바꾸는 중…' : '비밀번호 변경'}
           </Button>
+          {serverErr && (
+            <Button variant="ghost" block onClick={() => go('/reset')}>
+              처음부터 다시
+            </Button>
+          )}
         </div>
       </form>
     </AuthLayout>

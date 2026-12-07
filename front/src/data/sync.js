@@ -682,6 +682,16 @@ export async function signIn(email, password) {
 export async function sendSignupCode(email) {
   await api('/auth/signup/code', { method: 'POST', body: { email } })
 }
+// 비밀번호 재설정: 번호 받기 → 번호 확인 → 새 비밀번호. 없는 이메일이어도 서버는 똑같이 성공으로 답한다.
+export async function sendResetCode(email) {
+  await api('/auth/password/code', { method: 'POST', body: { email } })
+}
+export async function checkResetCode(email, code) {
+  await api('/auth/password/verify', { method: 'POST', body: { email, code } })
+}
+export async function resetPassword({ email, code, password }) {
+  await api('/auth/password/reset', { method: 'POST', body: { email, code, password } })
+}
 // 인증번호가 맞아야 계정이 만들어진다.
 export async function signUp({ name, email, password, code }) {
   const me = await api('/auth/signup', { method: 'POST', body: { email, password, creator_name: name, code } })
