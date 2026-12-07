@@ -679,7 +679,7 @@ register('conversations', {
   scope: 'project',
   // 채팅 사진은 프로젝트 파일 수(20개)를 쓰지 않게 대화 내용과 함께 보조 저장소에 둔다
   keepImages: true,
-  defaults: () => ({ messages: [], scope: [], summary: '', topic: '' }),
+  defaults: () => ({ messages: [], scope: ['brand', 'product', 'docs', 'refs', 'tasks'], summary: '', topic: '' }),
   async load(ctx) {
     const [active, trash] = await Promise.all([api(`${P(ctx)}/conversations`), api(`${P(ctx)}/conversations?status=trash`).catch(() => [])])
     return [...active, ...trash].map((c) => ({

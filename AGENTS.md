@@ -33,7 +33,7 @@ AX STUDIO: 1인 창작자가 브랜드·프로젝트·제품·문서·일정·�
 - Figma `2김도경_AX`의 HF Prototype 기준으로 프론트를 처음부터 다시 만듦. Figma는 읽기만 함. 사용자 요청: PR 없이 브랜치만 GitHub에 올림.
 - (2026-12-07 이후) 이 브랜치도 기존 백엔드에 연결함. 화면은 store만 바꾸고 front/src/data/sync.js가 바뀐 것을 백엔드에 보냄, 모음별 대응은 data/backend.js. 백엔드에 자리가 없는 값(일정 색, 날짜 미정 할 일, 문서 단계 입력값, 대화 내용, 메모 등)은 새 백엔드 '/ui-meta' 보조 저장소에 계정별로 둠.
 - 브라우저 저장·예시 데이터는 VITE_DATA_MODE=demo 일 때만. 기본은 로그인(이메일·Google) 후 계정 데이터.
-- AI는 여전히 Figma 예시 답변(실제 모델 호출 없음). 제품 삭제는 백엔드에 없어 보조 저장소에만 휴지통 표시.
+- AI 채팅은 실제 서버 AI(/runs + 스트림)로 답한다(2026-12-07 복구, pages/ai/remote.js). demo 모드에서만 Figma 예시 답변. 제품 삭제는 백엔드에 없어 보조 저장소에만 휴지통 표시.
 - 새로 만든 항목은 화면 id(tmp_…)로 시작하고, 새로고침하면 주소의 tmp_ id를 백엔드 id로 바꿔 같은 화면을 연다.
 - 구조: 공통 틀·부품은 front/src/ui, 화면은 front/src/pages/<섹션>(start·products·ai·docs·editor·schedule·accounting·global), 경로는 각 섹션 routes.jsx를 front/src/routes.jsx가 모음. 데이터 모양은 front/src/data/README.md.
 - 설정 > 데이터 관리에 '예시 데이터로 되돌리기', '다음 저장 한 번 실패시키기'(실패 화면 시연용)가 있음.
@@ -69,7 +69,7 @@ AX STUDIO: 1인 창작자가 브랜드·프로젝트·제품·문서·일정·�
 
 ### HF 재구축 · AI 어시(ai)
 - 경로: /chat(새 대화), /chat/:id, /chat/history(?q= 전체 대화 검색), /sns/:id(new면 작성 조건부터, ?from=대화). 대화는 conversations에 저장.
-- 실제 AI는 부르지 않고 1~2초 뒤 Figma 예시 답변을 글자 단위로 보여 준다. 생성 중지는 보인 만큼 저장하고 요청은 입력창에 남긴다. demo.failNext면 '답변을 불러오지 못했어요' → 다시 시도.
+- 채팅은 서버 AI 실행에 연결: 사진은 프로젝트 파일로 올려 AI가 읽고, 중지는 서버 실행도 멈추고, 실패하면 이유 문구와 다시 시도. 대화를 열면 서버 메시지(예전 main 대화 포함)를 화면 메시지와 합친다. 할 일 후보·AI가 만든 파일도 표시. 로컬 백엔드는 AI_PROVIDER=demo라 합성 답변만 나옴(실제 답은 서버 .env의 AI_PROVIDER=openai·키 필요).
 - '할 일로 정리' → 날짜 확인 → 할 일 등록(tasks, source.kind 'ai'). SNS 글은 docs(kind 'sns', convId로 원본 대화 연결), 저장 뒤 게시할 날짜를 할 일로 추가(source.kind 'doc'). SNS에 자동 게시는 없음.
 - 다른 화면의 'AI 도움' 옆 패널(ui/ContextAi.jsx)은 요청 → 비교 → (실패·다시 시도) → 반영. 반영 뒤에는 그 화면에서 저장해야 남는다.
 - 채팅 사진 첨부: '사진 첨부' 버튼·붙여넣기·끌어놓기로 한 번에 4장. 사진은 줄여서 대화 내용과 함께 보조 저장소에 둠(프로젝트 파일 20개 한도를 쓰지 않게). 대화 하나에 약 2.4MB까지, 넘으면 새 대화 안내.

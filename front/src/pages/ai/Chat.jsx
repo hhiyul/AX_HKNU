@@ -1,6 +1,6 @@
 // AI 어시 대화 화면: /chat (새 대화 · 제품 등록 후 시작), /chat/:id (대화 이어가기)
 // Figma HF / 03 AI CHAT AI-01 ~ AI-24, AI-26 ~ 28
-import { useCallback, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ArrowRight, CalendarCheck, Contact, Copy, FileText, FileSearch, ListChecks, MessageSquarePlus, MessageSquareText, MessagesSquare, Search, SlidersHorizontal } from 'lucide-react'
 import { AppShell } from '../../ui/Shell.jsx'
 import { Button, Empty } from '../../ui/kit.jsx'
@@ -9,7 +9,8 @@ import { go, replace } from '../../lib/router.js'
 import { add, alive, patch, useCurrent, useStore } from '../../data/store.js'
 import RichText, { plainText } from './RichText.jsx'
 import { PRESETS, TASKS_REQUEST } from './responder.js'
-import { addMessage, editRequest, markCopied, regenerate, send, setDraftScope, useEngine } from './engine.js'
+import { REAL, addMessage, editRequest, markCopied, regenerate, send, setDraftScope, useEngine } from './engine.js'
+import { loadMessages } from './remote.js'
 import {
   Composer,
   CopyButton,
@@ -57,6 +58,12 @@ function ChatView({ id, query }) {
   const eng = useEngine()
   const [modal, setModal] = useState(null) // { type, ... }
   const close = useCallback(() => setModal(null), [])
+  const convSid = conv?._sid
+  // 서버에 남은 메시지(다른 기기·예전 화면에서 나눈 대화)를 합친다
+  useEffect(() => {
+    if (REAL && convSid && !eng.gen) loadMessages(conv.id)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [convSid])
 
   if (id && !conv) {
     return (
@@ -423,7 +430,7 @@ function Answer({ m, conv, isLast, copied, setModal }) {
       isLast && (
         <div className="ai-box" role="alert">
           <p className="ai-box__title ai-box__title--20">답변을 불러오지 못했어요.</p>
-          <p className="ai-box__text">입력한 요청과 이전 대화는 유지했어요. 다시 시도하거나 요청을 수정해주세요.</p>
+          <p className="ai-box__text">{m.errorText || '입력한 요청과 이전 대화는 유지했어요. 다시 시도하거나 요청을 수정해주세요.'}</p>
           <div className="ai-row">
             <Button variant="primary" onClick={() => regenerate(conv.id, m.id)}>
               다시 시도
@@ -451,6 +458,17 @@ function Answer({ m, conv, isLast, copied, setModal }) {
             </button>
           )}
         </div>
+        {m.files?.length > 0 && (
+          <ul className="ai-files" aria-label="AI가 만든 파일">
+            {m.files.map((f) => (
+              <li key={f.id}>
+                <a href={f.url} download={f.name}>
+                  {f.name} 내려받기
+                </a>
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
     )
 
