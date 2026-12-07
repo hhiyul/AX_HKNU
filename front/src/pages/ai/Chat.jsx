@@ -4,7 +4,7 @@ import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import { ArrowRight, CalendarCheck, Contact, Copy, FileText, FileSearch, ListChecks, MessageSquarePlus, MessageSquareText, MessagesSquare, Search, SlidersHorizontal } from 'lucide-react'
 import { AppShell } from '../../ui/Shell.jsx'
 import { Button, Empty } from '../../ui/kit.jsx'
-import { toast } from '../../ui/overlay.jsx'
+import { Modal, toast } from '../../ui/overlay.jsx'
 import { go, replace } from '../../lib/router.js'
 import { add, alive, patch, useCurrent, useStore } from '../../data/store.js'
 import RichText, { plainText } from './RichText.jsx'
@@ -298,7 +298,7 @@ function Conversation({ conv, old, setModal }) {
     const a = t.answers.find((x) => x.nav) || t.answers[0]
     return {
       id: t.id,
-      title: a?.nav?.title || cut(t.q?.text || a?.text || '', 22),
+      title: a?.nav?.title || cut(t.q?.text || (t.q?.images?.length ? `사진 ${t.q.images.length}장` : '') || a?.text || '', 22),
       body: a?.nav?.body || cut(a?.text || '', 60),
     }
   })
@@ -319,7 +319,7 @@ function Conversation({ conv, old, setModal }) {
             return (
               <div key={t.id} className="ai-turn" ref={(el) => (refs.current[i] = el)}>
                 {showDate && <p className="ai-date">{kdate(at)}</p>}
-                {t.q && <div className="ai-q">{t.q.text}</div>}
+                {t.q && <Question q={t.q} />}
                 {t.answers.map((m) => (
                   <Answer key={m.id} m={m} conv={conv} isLast={m.id === last?.id && !gen} copied={eng.copied === m.id} setModal={setModal} />
                 ))}
@@ -353,6 +353,43 @@ function Conversation({ conv, old, setModal }) {
         <button type="button" className="ai-latest" onClick={latest}>
           최신 메시지
         </button>
+      )}
+    </>
+  )
+}
+
+// 사용자 질문: 붙인 사진(누르면 크게) + 글
+function Question({ q }) {
+  const [big, setBig] = useState(null)
+  const imgs = q.images || []
+  return (
+    <>
+      {imgs.length > 0 && (
+        <ul className={`ai-q__imgs ${imgs.length === 1 ? 'is-one' : ''}`} aria-label="붙인 사진">
+          {imgs.map((x, i) => (
+            <li key={x.id || i}>
+              <button type="button" onClick={() => setBig(i)} aria-label={`붙인 사진 ${i + 1} 크게 보기`}>
+                <img src={x.src} alt={`붙인 사진 ${i + 1}`} />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {q.text && <div className="ai-q">{q.text}</div>}
+      {big !== null && imgs[big] && (
+        <Modal title={`붙인 사진 ${big + 1}/${imgs.length}`} onClose={() => setBig(null)} width={960} className="ai-imgview">
+          <img src={imgs[big].src} alt={`붙인 사진 ${big + 1}`} />
+          {imgs.length > 1 && (
+            <div className="ai-imgview__nav">
+              <Button disabled={big === 0} onClick={() => setBig(big - 1)}>
+                이전 사진
+              </Button>
+              <Button disabled={big === imgs.length - 1} onClick={() => setBig(big + 1)}>
+                다음 사진
+              </Button>
+            </div>
+          )}
+        </Modal>
       )}
     </>
   )

@@ -146,7 +146,7 @@
   color: var(--ax-text-primary);
 }
 .ac-state--due {
-  color: var(--ax-button-bg-default);
+  color: var(--ax-text-accent);
 }
 .ac-table__empty {
   padding: 32px 24px;
@@ -235,7 +235,7 @@
   color: var(--ax-text-secondary);
 }
 .ac-status--error {
-  color: var(--ax-button-bg-default);
+  color: var(--ax-text-accent);
 }
 .ac-field {
   display: flex;
@@ -314,7 +314,7 @@
   font-size: 16px;
   font-weight: 600;
   line-height: 19px;
-  color: var(--ax-button-bg-default);
+  color: var(--ax-text-accent);
 }
 .ac-modal .hf-modal__actions .hf-btn--primary {
   min-width: 144px;

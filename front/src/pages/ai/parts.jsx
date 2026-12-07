@@ -1,10 +1,11 @@
 // AI 어시 화면 부품: 입력창, 오른쪽 안내, 겹침 패널(참고 정보·참고 범위·지난 대화·참고 자료·다음 작업·할 일 등록)
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { ArrowRight, CalendarDays, Check, Copy, ListChecks, Send, SlidersHorizontal, Square } from 'lucide-react'
-import { Button, Checkbox, Field, Input, dot } from '../../ui/kit.jsx'
+import { ArrowRight, CalendarDays, Check, Copy, ImagePlus, ListChecks, Send, SlidersHorizontal, Square, X } from 'lucide-react'
+import { Button, Checkbox, Field, IconButton, Input, dot } from '../../ui/kit.jsx'
 import { Drawer, Modal } from '../../ui/overlay.jsx'
 import { go } from '../../lib/router.js'
-import { alive, useCurrent, useStore } from '../../data/store.js'
+import { shrinkImage } from '../../lib/image.js'
+import { alive, uid, useCurrent, useStore } from '../../data/store.js'
 import { ALL_SCOPES, SCOPES } from './responder.js'
 import { fillComposer, send, stop, takeDraft, useEngine } from './engine.js'
 
@@ -36,17 +37,52 @@ export const isToday = (iso) => iso && dayKey(iso) === dayKey(new Date().toISOSt
 export { kdate }
 
 // ── 입력창 (Composer dock) ──
+// 채팅 사진: 한 번에 4장, 대화 하나에 담을 수 있는 사진 크기 합계
+const MAX_IMAGES = 4
+const CONV_IMAGE_BUDGET = 2_400_000
+const imageSize = (messages = []) => messages.reduce((n, m) => n + (m.images || []).reduce((k, x) => k + (x.src?.length || 0), 0), 0)
+
 export function Composer({ convId, scope, placeholder, onScope, onSent }) {
   const eng = useEngine()
   const [text, setText] = useState('')
+  const [images, setImages] = useState([])
+  const [note, setNote] = useState('')
+  const [over, setOver] = useState(false)
   const ref = useRef(null)
+  const fileRef = useRef(null)
   const busy = !!eng.gen
   const mine = busy && eng.gen.convId === convId
+  const used = useStore((s) => (convId ? imageSize(s.conversations.find((c) => c.id === convId)?.messages) : 0))
+
+  const addFiles = async (list) => {
+    const files = [...(list || [])].filter((f) => f.type.startsWith('image/'))
+    if (!files.length) {
+      if (list?.length) setNote('사진 파일만 붙일 수 있어요. JPG·PNG 같은 사진을 골라주세요.')
+      return
+    }
+    const room = MAX_IMAGES - images.length
+    if (room <= 0) {
+      setNote(`사진은 한 번에 ${MAX_IMAGES}장까지 붙일 수 있어요.`)
+      return
+    }
+    setNote(files.length > room ? `사진은 한 번에 ${MAX_IMAGES}장까지 붙일 수 있어서 앞의 ${room}장만 넣었어요.` : '')
+    const next = []
+    for (const f of files.slice(0, room)) {
+      try {
+        next.push({ id: uid('img'), name: f.name || '사진', src: await shrinkImage(f, { max: 1024, quality: 0.8 }) })
+      } catch {
+        setNote(`‘${f.name}’ 사진을 열지 못했어요. 다른 사진으로 다시 골라주세요.`)
+      }
+    }
+    setImages((cur) => [...cur, ...next].slice(0, MAX_IMAGES))
+    requestAnimationFrame(() => ref.current?.focus())
+  }
 
   // 요청 수정하기·생성 중지 때 넘겨받은 글
   useEffect(() => {
     if (eng.draft && (eng.draft.convId || null) === (convId || null)) {
       setText(eng.draft.text)
+      setImages(eng.draft.images || [])
       takeDraft()
       requestAnimationFrame(() => ref.current?.focus())
     }
@@ -60,10 +96,18 @@ export function Composer({ convId, scope, placeholder, onScope, onSent }) {
     el.style.height = `${Math.min(240, Math.max(42, el.scrollHeight))}px`
   }, [text])
 
+  const ready = !!text.trim() || images.length > 0
   const submit = () => {
-    if (busy || !text.trim()) return
-    const id = send(convId || null, text)
+    if (busy || !ready) return
+    const size = images.reduce((n, x) => n + x.src.length, 0)
+    if (images.length && used + size > CONV_IMAGE_BUDGET) {
+      setNote('이 대화에는 사진을 더 담을 수 없어요. ‘＋ 새 대화’에서 사진을 붙여주세요.')
+      return
+    }
+    const id = send(convId || null, text, images.length ? { images: images.map(({ id, name, src }) => ({ id, name, src })) } : {})
     setText('')
+    setImages([])
+    setNote('')
     onSent?.(id)
   }
 
@@ -72,7 +116,31 @@ export function Composer({ convId, scope, placeholder, onScope, onSent }) {
       <label className="ai-dock__label" htmlFor="ai-composer">
         AI에게 질문하기
       </label>
-      <div className="ai-composer">
+      <div
+        className={`ai-composer ${over ? 'is-over' : ''}`}
+        onDragOver={(e) => {
+          if (mine || ![...e.dataTransfer.types].includes('Files')) return
+          e.preventDefault()
+          setOver(true)
+        }}
+        onDragLeave={(e) => !e.currentTarget.contains(e.relatedTarget) && setOver(false)}
+        onDrop={(e) => {
+          if (mine) return
+          e.preventDefault()
+          setOver(false)
+          addFiles(e.dataTransfer.files)
+        }}
+      >
+        {images.length > 0 && !mine && (
+          <ul className="ai-composer__imgs" aria-label="붙인 사진">
+            {images.map((x, i) => (
+              <li key={x.id}>
+                <img src={x.src} alt={`붙인 사진 ${i + 1}`} />
+                <IconButton label={`사진 ${i + 1} 빼기`} icon={X} size={14} className="ai-composer__imgx" onClick={() => setImages(images.filter((y) => y.id !== x.id))} />
+              </li>
+            ))}
+          </ul>
+        )}
         <textarea
           id="ai-composer"
           ref={ref}
@@ -82,6 +150,13 @@ export function Composer({ convId, scope, placeholder, onScope, onSent }) {
           disabled={mine}
           placeholder={mine ? '답변을 작성하고 있어요.' : placeholder}
           onChange={(e) => setText(e.target.value)}
+          onPaste={(e) => {
+            const files = [...(e.clipboardData?.files || [])].filter((f) => f.type.startsWith('image/'))
+            if (files.length) {
+              e.preventDefault()
+              addFiles(files)
+            }
+          }}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
               e.preventDefault()
@@ -90,6 +165,20 @@ export function Composer({ convId, scope, placeholder, onScope, onSent }) {
           }}
         />
         <div className="ai-composer__bar">
+          <input
+            ref={fileRef}
+            type="file"
+            accept="image/*"
+            multiple
+            hidden
+            onChange={(e) => {
+              addFiles(e.target.files)
+              e.target.value = ''
+            }}
+          />
+          <Button icon={ImagePlus} disabled={mine || images.length >= MAX_IMAGES} onClick={() => fileRef.current?.click()}>
+            사진 첨부
+          </Button>
           <Button icon={SlidersHorizontal} onClick={onScope}>
             참고 범위
           </Button>
@@ -99,12 +188,17 @@ export function Composer({ convId, scope, placeholder, onScope, onSent }) {
               생성 중지
             </Button>
           ) : (
-            <Button variant="primary" icon={Send} className="ai-send" disabled={busy || !text.trim()} onClick={submit}>
+            <Button variant="primary" icon={Send} className="ai-send" disabled={busy || !ready} onClick={submit}>
               보내기
             </Button>
           )}
         </div>
       </div>
+      {note && (
+        <p className="ai-dock__note" role="status">
+          {note}
+        </p>
+      )}
       <p className="ai-dock__hint">AI 답변은 틀릴 수 있어요. 문서나 일정에 반영하기 전에 확인해주세요.</p>
     </div>
   )

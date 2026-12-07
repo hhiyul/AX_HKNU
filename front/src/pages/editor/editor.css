@@ -205,7 +205,7 @@
 .ed-error {
   font-size: 14px;
   line-height: 17px;
-  color: var(--ax-color-brand-500);
+  color: var(--ax-text-brand);
 }
 
 /* 표 */
