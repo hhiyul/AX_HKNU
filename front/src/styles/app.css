@@ -927,6 +927,7 @@ img.photo-tile {
 /* ── AI 어시 ── */
 .chat {
   height: 100%;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -992,9 +993,8 @@ img.photo-tile {
 .history-link:hover { background: var(--ax-bg-hover); }
 .history-link[aria-current='true'] { background: var(--ax-button-bg-selected); }
 .composer-dock {
-  height: 210px;
   flex-shrink: 0;
-  padding-top: 24px;
+  padding: 24px 0;
   display: flex;
   flex-direction: column;
   gap: 8px;
