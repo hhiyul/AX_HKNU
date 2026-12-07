@@ -77,7 +77,7 @@ class SourceReader:
         if prefix == "ref":
             project_id = ident.split(":", 1)[0]
             return ObjectId.is_valid(project_id) and ObjectId(project_id) in self.project.get("chip_refs", []) and await self.db.projects.find_one({"_id": ObjectId(project_id), "user_id": self.user_id, "deleted_at": None, "archived_at": None}) is not None
-        return key in {"project_basic", "linked_brand", "tasks", "economics", "ledger", "project_memo", "reference_document"} or key in {f"ck_{n:02}" for n in range(1, 7)}
+        return key in {"project_basic", "linked_brand", "products", "tasks", "ledger", "project_memo", "reference_document"}
 
     async def search(self, query="", kinds=None, offset=0):
         if not await self.active():
@@ -98,7 +98,7 @@ class SourceReader:
         basic = reference_scope.filter_sections(await ai_context.build_sections(self.db, self.project, self.user_id), self.scope)
         for key, value in basic.items():
             kind = reference_scope.kind_of(key)
-            if kind not in kinds or kind not in ("project", "brand", "plan", "memo", "economics", "ledger"):
+            if kind not in kinds or kind not in ("project", "brand", "memo", "ledger"):
                 continue
             title = value.get("title") or value.get("name") or key
             if match.search(title + "\n" + str(value.get("content", ""))):
@@ -237,7 +237,7 @@ def tool(name, description, properties):
 
 TOOLS = [
     tool("search_sources", "Find saved records/documents/tasks/file metadata in the allowed project. Paginate with offset. Search is not reading the original.",
-         {"query": {"type": "string"}, "kinds": {"type": "array", "items": {"type": "string", "enum": ["record", "document", "task", "file", "product", "contact", "project", "brand", "plan", "memo", "economics", "ledger"]}}, "offset": {"type": "integer", "minimum": 0}}),
+         {"query": {"type": "string"}, "kinds": {"type": "array", "items": {"type": "string", "enum": ["record", "document", "task", "file", "product", "contact", "project", "brand", "memo", "ledger"]}}, "offset": {"type": "integer", "minimum": 0}}),
     tool("read_source", "Read a permitted source by its exact search key. Continue at next_offset if partial. Unavailable/unsupported is not an empty original.",
          {"key": {"type": "string"}, "offset": {"type": "integer", "minimum": 0}}),
     tool("query_tasks", "Read tasks by scheduled date and completion state, not date of completion. Dates are YYYY-MM-DD or null. This never changes tasks.",
@@ -252,7 +252,7 @@ async def dispatch(reader, name, args):
     if type(args.get("offset")) is not int or not 0 <= args["offset"] <= 1000000:
         raise ValueError("invalid offset")
     if name == "search_sources":
-        if not isinstance(args["query"], str) or len(args["query"]) > 500 or not isinstance(args["kinds"], list) or any(k not in ["record", "document", "task", "file", "product", "contact", "project", "brand", "plan", "memo", "economics", "ledger"] for k in args["kinds"]):
+        if not isinstance(args["query"], str) or len(args["query"]) > 500 or not isinstance(args["kinds"], list) or any(k not in ["record", "document", "task", "file", "product", "contact", "project", "brand", "memo", "ledger"] for k in args["kinds"]):
             raise ValueError("invalid search")
         return await reader.search(**args)
     if name == "read_source":

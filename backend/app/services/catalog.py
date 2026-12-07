@@ -20,7 +20,8 @@ async def get(db, project, user_id, kind, ident):
 
 
 def missing(product):
-    required = [k for k in ("name", "intent", "material", "process", "photo_ids", "options", "quantity_date") if not product.get(k)]
+    # 제품 사진은 선택이다. 올리지 않아도 등록할 수 있다.
+    required = [k for k in ("name", "intent", "material", "process", "options", "quantity_date") if not product.get(k)]
     if product.get("sale_price") is None:
         required.append("sale_price")
     for i, option in enumerate(product.get("options", [])):
@@ -64,16 +65,36 @@ async def validate_product(db, user_id, body, old=None):
         fields = ("initial_quantity", "produced_quantity", "sold_quantity")
         prior = [[o.get(k) for k in fields] for o in old["options"]]
         after = [[o.get(k) for k in fields] for o in body["options"]]
-        if old.get("quantity_date") != body.get("quantity_date") or prior != after:
+        # 등록 후에는 기존 옵션의 기초 수량을 바꾸지 않는다. 새 옵션은 뒤에 덧붙일 수 있다.
+        if old.get("quantity_date") != body.get("quantity_date") or after[:len(prior)] != prior:
             raise AppError(409, "INITIAL_QUANTITY_LOCKED", "최초 등록한 수량과 기준일은 다시 반영하지 않습니다.")
     for option in body["options"]:
-        option["inventory"] = (option.get("initial_quantity") or 0) + (option.get("produced_quantity") or 0) - (option.get("sold_quantity") or 0)
+        option["inventory"] = inventory_of(option)
+
+
+# 등록 후 제작·판매·재고 조정 기록(stock_records)이 옵션에 더하는 누적값. 서버만 바꾼다.
+RECORDED = ("recorded_produced", "recorded_sold", "adjusted_quantity")
+
+
+def inventory_of(option: dict) -> int:
+    """기초 수량(기존+제작−기존 판매)에 등록 후 기록을 더한 현재 재고."""
+    return ((option.get("initial_quantity") or 0) + (option.get("produced_quantity") or 0) - (option.get("sold_quantity") or 0)
+            + (option.get("recorded_produced") or 0) - (option.get("recorded_sold") or 0) + (option.get("adjusted_quantity") or 0))
+
+
+def carry_recorded(old: dict | None, body: dict) -> None:
+    """제품을 다시 저장해도 기록으로 쌓인 수량은 유지한다. 옵션은 등록 후 뒤에만 덧붙으므로 순서로 맞춘다."""
+    previous = (old or {}).get("options") or []
+    for i, option in enumerate(body["options"]):
+        for key in RECORDED:
+            option[key] = (previous[i].get(key) or 0) if i < len(previous) else 0
 
 
 async def save(db, project, user_id, kind, body, ident=None):
     old = await get(db, project, user_id, kind, ident) if ident else None
     data = body.model_dump(exclude={"revision"})
     if kind == "products":
+        carry_recorded(old, data)
         await validate_product(db, user_id, data, old)
         if data["status"] == "registered":
             data["quantity_initialized_at"] = old.get("quantity_initialized_at") if old and old.get("quantity_initialized_at") else utcnow()
@@ -95,7 +116,7 @@ async def save(db, project, user_id, kind, body, ident=None):
 async def snapshot(db, project, user_id, ids):
     result = []
     for ident in dict.fromkeys(ids):
-        product = await get(db, project, user_id, "products", ident)
+        product = await brand_product(db, project, user_id, ident)
         if product["status"] != "registered" or missing(product):
             raise AppError(422, "PRODUCT_INCOMPLETE", "등록 완료된 제품만 문서에 선택할 수 있습니다.")
         for photo_id in product["photo_ids"]:
@@ -103,3 +124,24 @@ async def snapshot(db, project, user_id, ids):
                 raise AppError(422, "PRODUCT_PHOTO_UNAVAILABLE", "제품 사진을 다시 확인한 뒤 선택해 주세요.")
         result.append({k: v for k, v in product.items() if k not in ("user_id", "deleted_at")})
     return result
+
+
+async def brand_product(db, project, user_id, ident):
+    """문서 라인업용: 이 프로젝트 제품이거나, 같은 브랜드의 다른 프로젝트 제품."""
+    product = await db.products.find_one({"_id": parse_object_id(ident), "user_id": user_id, "deleted_at": None})
+    if product is None:
+        raise not_found()
+    if product["project_id"] != project["_id"] and (not project.get("brand_id") or product.get("brand_id") != project["brand_id"]):
+        raise not_found()
+    return product
+
+
+async def account_products(db, user_id, brand_id=None):
+    """여러 프로젝트의 등록 완료 제품(문서 라인업 선택). 보관함·휴지통 프로젝트의 제품은 뺀다."""
+    project_query = {"user_id": user_id, "deleted_at": None, "archived_at": None}
+    if brand_id is not None:
+        project_query["brand_id"] = brand_id
+    projects = {p["_id"]: p async for p in db.projects.find(project_query, {"name": 1})}
+    cursor = db.products.find({"user_id": user_id, "deleted_at": None, "status": "registered",
+                               "project_id": {"$in": list(projects)}}).sort("updated_at", -1)
+    return [{**product, "project_name": projects[product["project_id"]].get("name")} async for product in cursor]

@@ -45,15 +45,15 @@ async def send(workspace, runtime, text='질문', **extra):
 
 async def test_scope_filters_previous_answers_and_summary_without_deleting_them(workspace, model, db):
     client, base, pid, cid = workspace
-    await client.put(base + '/items/plan/ck_01', json={'content': 'EXCLUDED_FACT', 'revision': 1})
+    await client.post(base + '/products', json={'name': '팔찌', 'intent': 'EXCLUDED_FACT'})
     provider, runtime = model([answer('EXCLUDED_FACT에서 유래한 답변'), answer('제외 후 답변')])
     await send(workspace, runtime)
     messages = await db.messages.find({'conversation_id': ObjectId(cid)}).to_list()
     await db.projects.update_one({'_id': ObjectId(pid)}, {'$set': {f'chat_capsules.{cid}': {
         'text': 'EXCLUDED_FACT 요약', 'covered_ids': [str(m['_id']) for m in messages],
-        'source_ids': ['ck_01'], 'revision': 1}}})
+        'source_ids': ['products'], 'revision': 1}}})
     response = await client.put(base + f'/conversations/{cid}/scope', json={
-        'scope': {'kinds': KINDS, 'excluded': ['ck_01']}, 'revision': 0})
+        'scope': {'kinds': KINDS, 'excluded': ['products']}, 'revision': 0})
     assert response.status_code == 200, response.text
     await send(workspace, runtime, '다음 요청')
     assert 'EXCLUDED_FACT' not in json.dumps(provider.calls[-1]['input'], ensure_ascii=False)
@@ -189,9 +189,9 @@ async def test_item_history_saved_siblings_and_selection_are_isolated(workspace,
     _, url = await make_doc(workspace)
     await client.put(url + '/sections/F01', json={'text': 'SAVED_SIBLING', 'revision': 0})
     await client.put(url + '/sections/F01/draft', json={'text': 'OTHER_UNSAVED', 'draft_revision': 0})
-    await client.put(base + '/items/plan/ck_01', json={'content': 'PICKED_PLAN', 'revision': 1})
+    picked = (await client.post(base + '/products', json={'name': '팔찌', 'intent': 'PICKED_PLAN'})).json()
     item = url + '/sections/F05'
-    save = await client.put(item + '/assist-context', json={'references': [{'type': 'plan', 'id': 'ck_01'}], 'scope': {}, 'revision': 0})
+    save = await client.put(item + '/assist-context', json={'references': [{'type': 'product', 'id': picked['id']}], 'scope': {}, 'revision': 0})
     assert save.status_code == 200, save.text
     provider, runtime = model([answer('ITEM_FIRST_ANSWER'), answer('OTHER_ITEM_ANSWER'), answer('ITEM_SECOND_ANSWER')])
     await assist_request(client, item, runtime, request='FIRST_ITEM_REQUEST')
@@ -262,6 +262,26 @@ async def test_catalog_product_registration_snapshot_and_initial_quantity_once(w
     assert '35000' not in json.dumps(provider.calls[-1]['input'])
 
 
+async def test_product_can_be_registered_without_photos(workspace):
+    client, base, _, _ = workspace
+    body = {'name': '사진 없는 작품', 'intent': '선물용', 'material': '은', 'process': '주조', 'photo_ids': [],
+            'cost': None, 'sale_price': 30000, 'price_estimated': False, 'quantity_date': '2026-11-26',
+            'options': [{'name': '기본', 'size': 'M', 'color': '은색', 'sale_price': 0, 'initial_quantity': 1, 'produced_quantity': 0, 'sold_quantity': 0, 'replenishment_threshold': 0}], 'status': 'registered'}
+    response = await client.post(base + '/products', json=body)
+    assert response.status_code == 201, response.text
+    assert response.json()['status'] == 'registered'
+    assert response.json()['photo_ids'] == []
+
+
+async def test_product_registration_still_requires_name(workspace):
+    client, base, _, _ = workspace
+    body = {'name': '', 'intent': '선물용', 'material': '은', 'process': '주조', 'photo_ids': [],
+            'sale_price': 30000, 'quantity_date': '2026-11-26',
+            'options': [{'name': '기본', 'size': 'M', 'color': '은색', 'sale_price': 0, 'initial_quantity': 1, 'produced_quantity': 0, 'sold_quantity': 0, 'replenishment_threshold': 0}], 'status': 'registered'}
+    response = await client.post(base + '/products', json=body)
+    assert response.status_code == 422
+
+
 async def test_contacts_scope_and_model_owner_read(workspace, model):
     client, base, _, _ = workspace
     a = await client.post(base + '/contacts', json={'name': '지역 공방', 'note': '예약은 전화로', 'scope': 'project'})
@@ -319,12 +339,12 @@ async def test_continuation_is_new_run_preserves_partial_and_rechecks_scope(work
 
 async def test_excluded_derived_record_not_recovered_by_search_or_exact_id(workspace, model):
     client, base, _, cid = workspace
-    await client.put(base + '/items/plan/ck_01', json={'content': 'DERIVED_SECRET', 'revision': 1})
+    await client.post(base + '/products', json={'name': '팔찌', 'intent': 'DERIVED_SECRET'})
     _, runtime = model([answer('DERIVED_SECRET 요약')])
     await send(workspace, runtime)
     message = (await client.get(base + '/messages', params={'conversation_id': cid})).json()[-1]
     record = (await client.post(base + '/items/record', json={'message_id': message['id'], 'title': '기록', 'content': message['content']})).json()
-    await client.put(base + f'/conversations/{cid}/scope', json={'scope': {'kinds': KINDS, 'excluded': ['ck_01']}, 'revision': 0})
+    await client.put(base + f'/conversations/{cid}/scope', json={'scope': {'kinds': KINDS, 'excluded': ['products']}, 'revision': 0})
     key = 'record:' + record['key']
     response = (await client.get(base + '/ai-sources/read', params={'key': key, 'conversation_id': cid})).json()
     assert response['status'] == 'unavailable'

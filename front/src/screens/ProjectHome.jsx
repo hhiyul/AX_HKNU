@@ -8,6 +8,7 @@ import { getProject, updateProject } from '../api/workspace.js'
 import { listProducts, photoUrl } from '../api/products.js'
 import { listTasks, today } from '../api/tasks.js'
 import { listDocs } from '../api/docs.js'
+import { listSales } from '../api/ledger.js'
 import { AppShell, Page } from '../components/Shell.jsx'
 import { Button, FormField, Modal, ModalHead, Toast } from '../components/ui.jsx'
 
@@ -24,9 +25,10 @@ function summarize(p) {
   const low = p.status === 'registered' ? options.filter((o) => o.replenishment_threshold != null && stockOf(o) <= o.replenishment_threshold) : []
   const labels = options.map((o) => [o.color, o.size].filter(Boolean).join(' / ') || o.name).filter(Boolean)
   return {
-    sold: sum((o) => o.sold_quantity),
+    // 등록 전 기존 판매 + 등록 후 판매 기록
+    sold: sum((o) => (o.sold_quantity || 0) + (o.recorded_sold || 0)),
     stock: sum(stockOf),
-    made: sum((o) => (o.initial_quantity || 0) + (o.produced_quantity || 0)),
+    made: sum((o) => (o.initial_quantity || 0) + (o.produced_quantity || 0) + (o.recorded_produced || 0)),
     low,
     lowStock: low.reduce((s, o) => s + stockOf(o), 0),
     lowLimit: low.reduce((s, o) => s + (o.replenishment_threshold || 0), 0),
@@ -55,7 +57,7 @@ function RegistrationSummary({ project, brand, product, onEdit }) {
       </div>
       <div className="row-top g24">
         <Brief label="브랜드" value={brand?.name || '연결한 브랜드 없음'} />
-        <Brief label="목표일" value={project.due_date ? dotted(project.due_date) : '날짜 미정'} />
+        <Brief label="목표일" value={project.target_date ? dotted(project.target_date) : '날짜 미정'} />
       </div>
       <div className="row-top g24">
         <Brief label="연결 제품" value={product} />
@@ -72,14 +74,14 @@ function RegistrationSummary({ project, brand, product, onEdit }) {
 function GoalDialog({ project, onClose, onSaved }) {
   const { putProject } = useSession()
   const [goal, setGoal] = useState(project.goal || '')
-  const [due, setDue] = useState(project.due_date || '')
+  const [due, setDue] = useState(project.target_date || '')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
   const save = async () => {
     setBusy(true)
     setError(null)
     try {
-      putProject(await updateProject(project.id, { revision: project.revision, goal: goal.trim() || null, due_date: due || null }))
+      putProject(await updateProject(project.id, { revision: project.revision, goal: goal.trim() || null, target_date: due || null }))
       onSaved()
     } catch (e) {
       setError(e.status === 409 ? '다른 곳에서 프로젝트가 바뀌었어요. 화면을 새로 불러온 뒤 다시 저장해 주세요.' : e.message)
@@ -342,7 +344,7 @@ function ProductStockTable({ products }) {
   )
 }
 
-function HomeBody({ project, brand, products, tasks, docs }) {
+function HomeBody({ project, brand, products, tasks, docs, sales }) {
   const [editing, setEditing] = useState(false)
   const [toast, setToast] = useState(null)
   const registered = products.filter((p) => p.status === 'registered')
@@ -350,6 +352,7 @@ function HomeBody({ project, brand, products, tasks, docs }) {
   const now = today()
   const due = tasks.filter((t) => !t.done && t.date <= now).sort((a, b) => a.date.localeCompare(b.date))
   const sums = registered.map(summarize)
+  const todaySold = sales.filter((r) => r.date === now).reduce((s, r) => s + (r.lines || []).reduce((n, l) => n + (l.quantity || 0), 0), 0)
   const lowProducts = registered.filter((_, i) => sums[i].low.length)
   const first = registered[0] || drafts[0]
   const productLabel = first
@@ -357,7 +360,7 @@ function HomeBody({ project, brand, products, tasks, docs }) {
     : '아직 연결한 제품 없음'
 
   return (
-    <Page title={project.name} sub={`목표 · ${project.goal || '미정'}  /  목표일 · ${dotted(project.due_date)}`}>
+    <Page title={project.name} sub={`목표 · ${project.goal || '미정'}  /  목표일 · ${dotted(project.target_date)}`}>
       <RegistrationSummary project={project} brand={brand} product={productLabel} onEdit={() => setEditing(true)} />
 
       {products.length === 0 && (
@@ -402,9 +405,9 @@ function HomeBody({ project, brand, products, tasks, docs }) {
 
       <NumberMetrics
         items={[
+          ['오늘 판매량', `${todaySold}개`, '오늘 날짜의 판매 기록'],
           ['누적 판매량', `${sums.reduce((s, x) => s + x.sold, 0)}개`, '등록 완료 제품 합계'],
           ['현재 재고', `${sums.reduce((s, x) => s + x.stock, 0)}개`, '옵션별 재고 합계'],
-          ['작성한 문서', `${docs.length}개`, '이 프로젝트의 문서'],
         ]}
       />
 
@@ -477,7 +480,7 @@ export default function ProjectHome() {
   const { project, projectBrand, putProject } = useSession()
   const pid = project.id
   const { data, error, loading, reload } = useLoad(
-    () => Promise.all([getProject(pid), listProducts(pid), listTasks(pid), listDocs(pid)]),
+    () => Promise.all([getProject(pid), listProducts(pid), listTasks(pid), listDocs(pid), listSales(pid).then((r) => r.sales || [])]),
     [pid],
   )
   // 최근 작업·메모·revision을 최신으로 맞춘다.
@@ -506,7 +509,7 @@ export default function ProjectHome() {
           </div>
         </Page>
       ) : (
-        <HomeBody project={project} brand={projectBrand} products={data[1] || []} tasks={data[2] || []} docs={data[3] || []} />
+        <HomeBody project={project} brand={projectBrand} products={data[1] || []} tasks={data[2] || []} docs={data[3] || []} sales={data[4] || []} />
       )}
     </AppShell>
   )

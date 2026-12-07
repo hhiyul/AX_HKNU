@@ -6,16 +6,13 @@
 - 문서는 건드리지 않고 규칙과 인덱스만 맞춘다.
 - 여기 없는 필드도 저장할 수 있다. 정의한 필드의 타입과 필수 여부만 검사한다.
 - 인덱스는 추가만 한다. 여기서 지운 인덱스는 Atlas에서 직접 지워야 한다.
-- 컬렉션도 지우지 않는다. 더는 쓰지 않는 item_versions, scenarios, proposals는 Atlas에서 직접 지운다.
+- 컬렉션도 지우지 않는다. 더는 쓰지 않는 item_versions, scenarios, proposals, cost_sheets(비워 둠)는 Atlas에서 직접 지운다.
 """
 import os
 import sys
 from datetime import datetime, timezone
 
 from pymongo import ASCENDING, DESCENDING, MongoClient
-from pymongo.errors import BulkWriteError
-
-DUPLICATE_KEY = 11000
 
 DEFAULT_DB_NAME = "ax_platform"
 
@@ -23,8 +20,11 @@ STRING_LIST = {"bsonType": "array", "items": {"bsonType": "string"}}
 TIMESTAMPS = {"created_at": "date", "updated_at": "date"}
 # 프로젝트에 딸린 자료가 공통으로 갖는 필드
 OWNED = {"user_id": "objectId", "project_id": "objectId"}
-# 상품기획 6개 항목 순서대로임. app/services/items.py의 PLAN_LABELS와 같아야 한다.
-PLAN_KEYS = ["ck_01", "ck_02", "ck_03", "ck_04", "ck_05", "ck_06"]
+# 예전 상품기획 6개 항목. 지금은 제품(products)이 상품기획을 맡고, migrate가 쓴 내용을 참고 기록으로 옮긴다.
+OLD_PLAN_LABELS = {"ck_01": "상품선정", "ck_02": "고객선정", "ck_03": "구매가치결정",
+                   "ck_04": "상품구성결정", "ck_05": "가격결정", "ck_06": "제작가능성"}
+# AI 작업 종류. product_plan: 제품 하나의 기획(input.product_id)을 다루는 작업
+JOB_TYPES = ["product_plan"]
 
 
 def enum(*values):
@@ -45,14 +45,11 @@ COLLECTIONS = {
     "users": build_schema(
         required={
             "email": "string",
-            "password_hash": "string",
             "creator_name": "string",
             **TIMESTAMPS,
         },
-        optional={
-            # Google 로그인으로 연결된 계정의 Google 사용자 ID
-            "google_sub": ["string"],
-        },
+        # 구글로만 가입한 계정은 password_hash가 없다. google_sub는 구글 계정 고유 번호.
+        optional={"password_hash": ["string"], "google_sub": ["string"]},
     ),
     "brands": build_schema(
         required={
@@ -68,13 +65,14 @@ COLLECTIONS = {
             "description": ["string"],
             "target_customer": ["string"],
             "logo_asset_id": ["objectId"],
-            # 브랜드 설정 화면의 추가 항목
+            # 선택 정보: 차별점·제작 가치, 말투, 표현 예시, 피할 표현, SNS·웹사이트·문의 연락처
+            "value": ["string"],
+            # 작가 활동명과 주요 제품·작업 분야
             "artist_name": ["string"],
             "categories": ["array"],
-            "story": ["string"],
             "tones": ["array"],
-            "tone_example": ["string"],
-            "avoid_phrases": ["string"],
+            "expression_example": ["string"],
+            "avoid_expressions": ["string"],
             "sns_url": ["string"],
             "website": ["string"],
             "contact": ["string"],
@@ -92,21 +90,21 @@ COLLECTIONS = {
             # 브랜드 없이도 프로젝트를 만들 수 있다.
             "brand_id": ["objectId"],
             "description": ["string"],
-            # 프로젝트 만들기 화면의 목표, 목표일(YYYY-MM-DD), 하려는 작업, 필요한 결과물
-            "goal": ["string"],
-            "due_date": ["string"],
-            "purposes": ["array"],
-            "deliverables": ["array"],
             # AI 채팅 설정과 메시지 수. 채팅은 프로젝트당 하나라 따로 컬렉션을 두지 않는다.
             # 진행 단계(planning, prototype, ready, selling), 메모장, AI가 채우는 다음 할 일
             "stage": ["string"],
+            # 목적(여러 개)·목표·목표일(YYYY-MM-DD)
+            "purposes": ["array"],
+            "goal": ["string"],
+            "target_date": ["string"],
+            # 필요한 결과물(상세페이지·SNS 글…)
+            "deliverables": ["array"],
             "note": ["string"],
             "next_action": ["string"],
             # 보관함·휴지통에 들어간 시각. 둘 다 없으면 진행 중이다.
             "archived_at": ["date"],
             "deleted_at": ["date"],
-            # 기획 6개 항목 중 작성한 개수와 최근 작업 20건
-            "plan_filled": ["int"],
+            # 최근 작업 20건
             "recent": ["array"],
             "search_enabled": ["bool"],
             "file_refs": ["array"],
@@ -136,12 +134,12 @@ COLLECTIONS = {
             "ai_job_id": ["objectId"],
         },
     ),
-    # 프로젝트에 저장하는 글. kind로 구분한다: plan(기획 6개 항목), record(AI와 함께 정리한 내용), document(산출물).
+    # 프로젝트에 저장하는 글. kind로 구분한다: record(AI와 함께 정리한 내용), document(산출물).
     # 종류마다 내용이 조금씩 달라 공통 필드만 검사한다. 나머지 규칙은 services/items.py에 있다.
     "items": build_schema(
         required={
             **OWNED,
-            "kind": enum("plan", "record", "document"),
+            "kind": enum("record", "document"),
             "key": "string",
             "revision": "int",
             **TIMESTAMPS,
@@ -149,8 +147,6 @@ COLLECTIONS = {
         optional={
             "title": ["string"],
             "content": ["string"],
-            "amount": ["int", "long"],
-            "skipped": ["bool"],
             # 이 글을 저장한 AI 답변
             "message_id": ["objectId"],
             # 산출물 편집기의 임시 저장
@@ -158,11 +154,6 @@ COLLECTIONS = {
             # AI가 만든 산출물의 출처 목록
             "sources": ["array"],
         },
-    ),
-    # 경제성 입력. 프로젝트당 문서 하나. cost는 지금 입력한 값, base는 변경 전 비교 기준이다.
-    "cost_sheets": build_schema(
-        required={**OWNED, "revision": "int", **TIMESTAMPS},
-        optional={"cost": ["object"], "base": ["object"]},
     ),
     "messages": build_schema(
         required={
@@ -205,7 +196,9 @@ COLLECTIONS = {
             "revision": "int",
             **TIMESTAMPS,
         },
-        optional={"note": ["string"], "deleted_at": ["date"]},
+        # 증빙 파일, 거래처, 판매 입금이면 판매 기록(stock_records)
+        optional={"note": ["string"], "deleted_at": ["date"], "evidence_ids": ["array"], "contact_id": ["objectId"],
+                  "sale_id": ["objectId"]},
     ),
     # 중복 요청 방지 기록. 7일 뒤 자동으로 지워진다.
     "requests": build_schema(
@@ -227,7 +220,8 @@ COLLECTIONS = {
             "revision": "int",
             **TIMESTAMPS,
         },
-        optional={"last_section_id": ["string"], "deleted_at": ["date"]},
+        # images: 문서에 쓰는 이미지와 편집값 [{asset_id, edit}]. 원본 파일은 바꾸지 않는다.
+        optional={"last_section_id": ["string"], "deleted_at": ["date"], "images": ["array"]},
     ),
     # 문서 항목. text는 저장 본문, draft는 임시 입력. reviewed_revision == revision이면 검토 완료.
     "doc_sections": build_schema(
@@ -262,6 +256,11 @@ COLLECTIONS = {
             # 채팅에서 AI가 사용자 요청으로 등록한 일정: 실행 id와 실행 안 중복 방지 키
             "source_run_id": ["string"],
             "source_command_key": ["string"],
+            # SNS 글에서 연결한 게시할 일
+            "source_sns_id": ["objectId"],
+            # 반복(none·weekly·monthly)과 같은 반복의 회차를 묶는 id
+            "repeat": ["string"],
+            "series_id": ["objectId"],
             "deleted_at": ["date"],
         },
     ),
@@ -290,8 +289,8 @@ COLLECTIONS = {
     "ai_jobs": build_schema(
         required={
             "user_id": "objectId",
-            # 작업이 다루는 기획 항목
-            "job_type": enum(*PLAN_KEYS),
+            # 작업 종류. 상품기획은 제품 단위다.
+            "job_type": enum(*JOB_TYPES),
             "input": "object",
             "status": enum("queued", "running", "succeeded", "failed"),
             **TIMESTAMPS,
@@ -315,12 +314,29 @@ COLLECTIONS.update({
     "contacts": build_schema({"user_id": "objectId", **TIMESTAMPS, "revision": "int", "name": "string", "scope": enum("project", "brand")},
                              {"project_id": ["objectId"], "brand_id": ["objectId"], "deleted_at": ["date"]}),
     "task_registrations": build_schema({"user_id": "objectId", "project_id": "objectId", "created_at": "date", "results": "array"}, {}),
+    # 등록한 제품의 제작·판매·재고 조정 기록. 고치거나 지우지 않고 반대 기록으로 정정한다.
+    "stock_records": build_schema(
+        {**OWNED, "product_id": "objectId", "product_name": "string", "type": enum("production", "sale", "adjust"),
+         "date": "string", "lines": "array", "created_at": "date"},
+        {"note": ["string"], "direction": ["string"], "reason": ["string"], "contact_id": ["objectId"],
+         "contact_name": ["string"], "amount": ["int", "long"],
+         # 판매 기록의 누적 입금(판매 금액을 넘지 않게 지키는 값). 보이는 입금액은 정산 수입 내역의 합이다.
+         "paid_total": ["int", "long"]}),
+    # SNS 글. status saved는 본문과 게시 이미지가 있는 저장 완료 글이다.
+    "sns_posts": build_schema(
+        {**OWNED, **TIMESTAMPS, "revision": "int", "title": "string", "status": enum("draft", "saved"),
+         "body": "string", "images": "array", "product_ids": "array"},
+        {"purpose": ["string"], "tone": ["string"], "length": ["string"], "request": ["string"], "hashtags": ["string"],
+         "conversation_id": ["objectId"], "task_id": ["objectId"], "deleted_at": ["date"]}),
 })
 
 INDEXES = {
     "products": [([("project_id", ASCENDING), ("updated_at", DESCENDING)], {})],
     "contacts": [([("user_id", ASCENDING), ("project_id", ASCENDING), ("brand_id", ASCENDING)], {})],
     "task_registrations": [([("project_id", ASCENDING)], {})],
+    "stock_records": [([("project_id", ASCENDING), ("product_id", ASCENDING), ("date", DESCENDING)], {}),
+                      ([("project_id", ASCENDING), ("type", ASCENDING), ("date", DESCENDING)], {})],
+    "sns_posts": [([("project_id", ASCENDING), ("updated_at", DESCENDING)], {})],
     "users": [
         ([("email", ASCENDING)], UNIQUE),
         ([("google_sub", ASCENDING)], {"unique": True, "partialFilterExpression": {"google_sub": {"$type": "string"}}}),
@@ -362,53 +378,17 @@ INDEXES = {
         ([("project_id", ASCENDING), ("kind", ASCENDING), ("key", ASCENDING)], UNIQUE),
         ([("project_id", ASCENDING), ("kind", ASCENDING), ("updated_at", DESCENDING)], {}),
     ],
-    "cost_sheets": [([("project_id", ASCENDING)], UNIQUE)],
     "messages": [
         ([("project_id", ASCENDING), ("ordinal", ASCENDING)], {}),
         ([("conversation_id", ASCENDING), ("ordinal", ASCENDING)], {}),
     ],
     "conversations": [([("project_id", ASCENDING), ("last_message_at", DESCENDING)], {})],
-    "ledger_entries": [([("project_id", ASCENDING), ("date", DESCENDING)], {})],
+    "ledger_entries": [([("project_id", ASCENDING), ("date", DESCENDING)], {}), ([("sale_id", ASCENDING)], {})],
     "requests": [
         ([("user_id", ASCENDING), ("key", ASCENDING)], UNIQUE),
         ([("created_at", ASCENDING)], {"expireAfterSeconds": 7 * 24 * 60 * 60}),
     ],
 }
-
-
-def fill_plan(db):
-    """기획 항목 문서가 6개보다 적은 프로젝트에 빠진 항목을 건너뜀(빈 내용)으로 채운다."""
-    added = 0
-    now = datetime.now(timezone.utc)
-    for project in db.projects.find({}, {"user_id": 1, "created_at": 1, "updated_at": 1}):
-        if project.get("user_id") is None:
-            continue
-        ident = {"project_id": project["_id"], "kind": "plan"}
-        existing = {document["key"] for document in db["items"].find(ident, {"key": 1})}
-        missing = [
-            {
-                **ident,
-                "user_id": project["user_id"],
-                "key": key,
-                "content": "",
-                "amount": None,
-                "revision": 1,
-                "created_at": project.get("created_at") or now,
-                "updated_at": project.get("updated_at") or now,
-            }
-            for key in PLAN_KEYS
-            if key not in existing
-        ]
-        if not missing:
-            continue
-        try:
-            added += len(db["items"].insert_many(missing, ordered=False).inserted_ids)
-        except BulkWriteError as error:
-            # 실행 중인 서버가 그 사이 같은 항목을 만들었으면 그 항목만 넘어간다.
-            if any(fault["code"] != DUPLICATE_KEY for fault in error.details["writeErrors"]):
-                raise
-            added += error.details["nInserted"]
-    return added
 
 
 def migrate(db):
@@ -429,12 +409,36 @@ def migrate(db):
             part = document.get("draft") or document.get("decided") or {}
             changes = {"content": part.get("content") or "", "amount": part.get("amount"), "draft": None}
             moved += db["items"].update_one({"_id": document["_id"]}, {"$set": changes}).modified_count
-        for project in db.projects.find({"plan_filled": {"$exists": False}}, {"_id": 1}):
-            filled = db["items"].count_documents(
-                {"project_id": project["_id"], "kind": "plan", "content": {"$nin": ["", None]}}
+        moved += move_plan_to_records(db)
+    if "cost_sheets" in db.list_collection_names():
+        # 원가 계산(경제성)은 제품의 제작원가·판매가로 대신한다.
+        moved += db.cost_sheets.delete_many({}).deleted_count
+    moved += db.projects.update_many({"plan_filled": {"$exists": True}}, {"$unset": {"plan_filled": ""}}).modified_count
+    return moved
+
+
+def move_plan_to_records(db):
+    """예전 상품기획 6개 항목 중 쓴 것을 참고 기록("상품기획 · 항목명")으로 옮기고 기획 항목은 지운다."""
+    moved = 0
+    for plan in db["items"].find({"kind": "plan"}):
+        content = (plan.get("content") or "").strip()
+        if content:
+            if plan.get("amount") is not None:
+                content += f"\n\n판매가격: {plan['amount']:,}원"
+            label = OLD_PLAN_LABELS.get(plan.get("key"), plan.get("key"))
+            now = datetime.now(timezone.utc)
+            record = {
+                "user_id": plan["user_id"], "project_id": plan["project_id"], "kind": "record",
+                # 같은 기획 항목에서 옮긴 기록은 key가 같아 다시 실행해도 하나만 생긴다.
+                "key": f"plan-{plan['key']}", "title": f"상품기획 · {label}", "content": content,
+                "message_id": None, "revision": 1, "created_at": plan.get("created_at") or now, "updated_at": now,
+            }
+            db["items"].update_one(
+                {"project_id": plan["project_id"], "kind": "record", "key": record["key"]},
+                {"$setOnInsert": record}, upsert=True,
             )
-            moved += db.projects.update_one({"_id": project["_id"]}, {"$set": {"plan_filled": filled}}).modified_count
-    return moved + fill_plan(db)
+        moved += db["items"].delete_one({"_id": plan["_id"]}).deleted_count
+    return moved
 
 
 def apply_collection(db, name, schema):

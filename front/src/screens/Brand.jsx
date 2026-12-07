@@ -20,8 +20,8 @@ const assetUrl = (id) => `${BASE}/assets/${id}/file`
 
 // 브랜드 응답 → 화면 입력값
 const BRAND_FIELDS = {
-  name: '', artist_name: '', categories: [], description: '', target_customer: '', story: '', tones: [],
-  tone_example: '', avoid_phrases: '', colors: [], sns_url: '', website: '', contact: '',
+  name: '', artist_name: '', categories: [], description: '', target_customer: '', value: '', tones: [],
+  expression_example: '', avoid_expressions: '', colors: [], sns_url: '', website: '', contact: '',
 }
 const fromBrand = (b) => Object.fromEntries(Object.entries(BRAND_FIELDS).map(([k, d]) => [k, b?.[k] ?? d]))
 
@@ -326,7 +326,7 @@ function StoryFields({ b }) {
   return (
     <>
       <FormField label="주요 고객" placeholder="예: 일상에서 취향을 표현하는 장신구를 찾는 사람" value={b.form.target_customer} onChange={b.set('target_customer')} />
-      <FormField multiline label="작업 이야기·제작 가치" hint="작업을 시작한 계기, 재료·제작 방식, 중요하게 생각하는 점을 적어주세요." value={b.form.story} onChange={b.set('story')} />
+      <FormField multiline label="작업 이야기·제작 가치" hint="작업을 시작한 계기, 재료·제작 방식, 중요하게 생각하는 점을 적어주세요." value={b.form.value} onChange={b.set('value')} />
     </>
   )
 }
@@ -338,8 +338,8 @@ function ToneFields({ b, labelClass = 't-16-title' }) {
         {labelClass && <p className={labelClass}>브랜드 말투(선택)</p>}
         <ChipGroup options={TONES} value={b.form.tones} onChange={b.set('tones')} />
       </div>
-      <FormField multiline label="표현 예시" hint="브랜드답다고 느끼는 문장을 적어주세요." value={b.form.tone_example} onChange={b.set('tone_example')} />
-      <FormField label="피할 표현" placeholder="예: 과장된 최상급 표현" value={b.form.avoid_phrases} onChange={b.set('avoid_phrases')} />
+      <FormField multiline label="표현 예시" hint="브랜드답다고 느끼는 문장을 적어주세요." value={b.form.expression_example} onChange={b.set('expression_example')} />
+      <FormField label="피할 표현" placeholder="예: 과장된 최상급 표현" value={b.form.avoid_expressions} onChange={b.set('avoid_expressions')} />
     </>
   )
 }
@@ -410,13 +410,13 @@ const MORE = [
   {
     heading: '작업에 담긴 이야기를 들려주세요.',
     sub: '모두 선택 항목이에요. 지금 떠오르는 내용만 적어도 괜찮아요.',
-    keys: ['target_customer', 'story'],
+    keys: ['target_customer', 'value'],
     body: (b) => <StoryFields b={b} />,
   },
   {
     heading: '브랜드다운 말투를 정해볼까요?',
     sub: '원하는 말투를 고르고, 쓰고 싶은 문장과 피할 표현을 알려주세요.',
-    keys: ['tones', 'tone_example', 'avoid_phrases'],
+    keys: ['tones', 'expression_example', 'avoid_expressions'],
     body: (b) => <ToneFields b={b} />,
   },
   {
@@ -458,12 +458,12 @@ export function BrandMore({ step }) {
 export function BrandMoreReview() {
   const b = useBrandForm()
   const f = b.form
-  const tone = [f.tones.join(' · '), f.avoid_phrases && `${f.avoid_phrases}은 피하기`].filter(Boolean).join(' / ')
+  const tone = [f.tones.join(' · '), f.avoid_expressions && `${f.avoid_expressions}은 피하기`].filter(Boolean).join(' / ')
   const assets = [b.brand?.logo_asset_id && '로고 등록', f.colors.length && `대표 컬러 ${f.colors.join(', ')}`].filter(Boolean).join(' · ')
   const rows = [
     ['브랜드와 작업 분야', [f.name, ...f.categories].filter(Boolean).join(' · '), '/brand/setup/2'],
     ['브랜드 소개', f.description, '/brand/setup/2'],
-    ['이야기와 고객', [f.story, f.target_customer].filter(Boolean).join(' · '), '/brand/more/1'],
+    ['이야기와 고객', [f.value, f.target_customer].filter(Boolean).join(' · '), '/brand/more/1'],
     ['말투와 표현', tone, '/brand/more/2'],
     ['로고·참고 이미지·대표 컬러', assets, '/brand/more/3'],
     ['외부 채널과 문의', [f.sns_url, f.website, f.contact].filter(Boolean).join(' · '), '/brand/more/4'],
@@ -517,7 +517,7 @@ export function ProjectCreate() {
         brand_id: brand?.id || null,
         goal: goal.trim(),
         description: desc.trim() || null,
-        due_date: due || null,
+        target_date: due || null,
         purposes,
         deliverables: results,
       })
@@ -670,7 +670,7 @@ export function BrandSettingsExtra() {
   const b = useBrandForm()
   const [toast, setToast] = useState(null)
   const save = async () => {
-    const keys = ['target_customer', 'story', 'tones', 'tone_example', 'avoid_phrases', 'colors', 'sns_url', 'website', 'contact']
+    const keys = ['target_customer', 'value', 'tones', 'expression_example', 'avoid_expressions', 'colors', 'sns_url', 'website', 'contact']
     if (await b.save(keys)) setToast('브랜드 정보를 저장했어요.')
   }
   if (!b.brand) return <NoBrand />

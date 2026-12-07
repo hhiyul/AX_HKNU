@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { go } from '../lib/router.js'
 import { useProject, useSession } from '../lib/session.jsx'
 import { useLoad } from '../api/client.js'
-import { SCOPE_KINDS, getScope, listConversations, listMessages, runError, saveScope, startConversation, startRun, useRun } from '../api/chat.js'
+import { SCOPE_KINDS, failText, fileUrl, getScope, listConversations, listMessages, runError, saveScope, startConversation, startRun, useRun } from '../api/chat.js'
 import { listProducts } from '../api/products.js'
 import { createTask, today } from '../api/tasks.js'
 import { inline, lineKind, plainText } from '../lib/aiText.jsx'
@@ -190,6 +190,16 @@ function Answer({ m, onCopy, onSources }) {
       {m.registered_tasks?.length > 0 && (
         <p className="t-14r c-accent">{`일정에 등록했어요: ${m.registered_tasks.map((t) => `${t.title}(${t.date})`).join(', ')}`}</p>
       )}
+      {m.files?.length > 0 && (
+        <div className="row wrap g8">
+          {m.files.map((f) => (
+            <a key={f.id} className="btn btn--secondary btn--sm" href={fileUrl(f.id)} download={f.file_name}>
+              <Icon name="download" size={16} />
+              {f.file_name}
+            </a>
+          ))}
+        </div>
+      )}
       <div className="row g8">
         <Button variant="text" size="xs" icon="copy" onClick={onCopy} style={{ padding: '0 8px' }}>
           복사
@@ -271,11 +281,11 @@ const SCOPE_GROUPS = [
   [
     '현재 프로젝트',
     [
-      ['프로젝트 기본 정보·기획 메모', ['project', 'plan', 'memo']],
+      ['프로젝트 기본 정보·기획 메모', ['project', 'memo']],
       ['제품 정보', ['product']],
       ['문서 · 펀딩·사업계획서·SNS 글', ['document']],
       ['참고 자료 · 기록·파일·거래처', ['record', 'file', 'contact']],
-      ['할 일·정산 기록', ['task', 'economics', 'ledger']],
+      ['할 일·정산 기록', ['task', 'ledger']],
     ],
   ],
 ]
@@ -435,14 +445,12 @@ function TaskDoneDialog({ tasks, onClose }) {
 const SOURCE_KIND = {
   product: ['제품 정보', '/products'],
   document: ['문서', '/docs'],
-  plan: ['기획 항목', '/docs'],
   record: ['참고 기록', '/docs/library'],
   file: ['파일', '/docs/library'],
   contact: ['거래처', '/docs/library'],
   memo: ['프로젝트 메모', '/home'],
   task: ['할 일', '/schedule'],
   ledger: ['정산 기록', '/accounting'],
-  economics: ['원가·가격', '/accounting'],
   brand: ['브랜드 정보', '/brand/basic'],
   project: ['프로젝트 정보', '/home'],
   message: ['이전 대화', null],
@@ -992,7 +1000,7 @@ function ConversationView({ id, runId }) {
                 {(outcome?.status === 'failed' || outcome?.status === 'unknown') && (
                   <div className="card card--r8" style={{ padding: 16, gap: 12 }}>
                     <p className="t-16sb">답변을 불러오지 못했어요.</p>
-                    <p className="t-14r">입력한 요청과 이전 대화는 유지했어요. 다시 시도하거나 요청을 수정해주세요.</p>
+                    <p className="t-14r">{failText(outcome.error_code)}</p>
                     <div className="row g12">
                       <Button size="sm" disabled={sending} onClick={() => send(lastTurn.q.content)}>
                         다시 시도

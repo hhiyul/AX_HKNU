@@ -1,50 +1,23 @@
 // AI-16 SNS 글 작성 조건 · AI-17 SNS 글 편집 · AI-18 저장 완료 · AI-19 게시할 날짜 · AI-20 일정 추가 완료 · AI-22 게시 사진 선택
-// 초안은 AI 실행(mode: chat)으로 만들고, 저장은 프로젝트 산출물(items/document)로 한다. 게시할 날짜는 실제 할 일로 등록한다.
+// 백엔드: /projects/{id}/sns-posts. 조건으로 글을 만들면 서버가 AI 초안을 채우고, 저장(status saved)한 글에 게시할 일을 연결한다.
 import { useCallback, useEffect, useState } from 'react'
 import { go } from '../lib/router.js'
 import { useProject, useSession } from '../lib/session.jsx'
 import { useLoad } from '../api/client.js'
-import { createSnsPost, getSnsPost, listConversations, listMessages, runError, saveSnsPost, startConversation, useRun } from '../api/chat.js'
+import { listConversations } from '../api/chat.js'
 import { listProducts, photoUrl } from '../api/products.js'
-import { createTask, today } from '../api/tasks.js'
+import { LENGTHS, PURPOSES, TONES, createPost, getPost, linkPostTask, listPosts, regeneratePost, savePost } from '../api/sns.js'
+import { today } from '../api/tasks.js'
 import { AppShell } from '../components/Shell.jsx'
 import { Button, ChipGroup, FormField, Icon, Modal, ModalHead, Toast } from '../components/ui.jsx'
-import { plainText } from '../lib/aiText.jsx'
 
 const LOADING = '불러오는 중이에요…'
 const uniq = (a) => [...new Set(a.filter(Boolean))]
+const dot = (d) => String(d || '').replaceAll('-', '.')
 
 function productLine(p) {
   const opts = p.options || []
   return [p.material, uniq(opts.map((o) => o.color)).join('·'), uniq(opts.map((o) => o.size)).join('·')].filter(Boolean).join(' / ')
-}
-
-// 답변 → { caption, tags }. "캡션:" "해시태그:" 형식을 우선 읽고, 아니면 해시태그만 있는 줄을 태그로 뺀다.
-function parsePost(raw) {
-  const body = []
-  const tags = []
-  let inTags = false
-  for (const line of plainText(raw).split('\n')) {
-    const s = line.trim()
-    const cap = s.match(/^(?:게시\s*)?캡션\s*[:：]\s*(.*)$/)
-    if (cap) {
-      inTags = false
-      if (cap[1]) body.push(cap[1])
-      continue
-    }
-    const ht = s.match(/^해시태그\s*[:：]\s*(.*)$/)
-    if (ht) {
-      inTags = true
-      tags.push(...(ht[1].match(/#[^\s#]+/g) || []))
-      continue
-    }
-    if (inTags || /^(#[^\s#]+\s*)+$/.test(s)) {
-      tags.push(...(s.match(/#[^\s#]+/g) || []))
-      continue
-    }
-    body.push(line)
-  }
-  return { caption: body.join('\n').trim(), tags: uniq(tags).join(' ') }
 }
 
 function SnsLayout({ title, sub, children, footer, side, backTo = '/chat' }) {
@@ -72,57 +45,42 @@ function SnsLayout({ title, sub, children, footer, side, backTo = '/chat' }) {
   )
 }
 
-const LENGTH_RULE = { 짧게: '2~3문장', 보통: '4~6문장', 길게: '8~10문장' }
-
-function snsPrompt({ product, purpose, tone, length, extra }) {
-  const target = product?.name ? `제품 "${product.name}"` : '이 프로젝트의 제품'
-  return [
-    `${target}을(를) 소개하는 SNS 이미지 게시물의 캡션을 써줘.`,
-    `- 글의 목적: ${purpose}`,
-    `- 말투: ${tone === '브랜드 말투 사용' ? '브랜드에 기록한 말투와 표현을 따르고, 피할 표현은 쓰지 마' : tone}`,
-    `- 길이: ${length}(${LENGTH_RULE[length] || '4~6문장'})`,
-    extra.trim() ? `- 추가 요청: ${extra.trim()}` : '',
-    '제품 정보(소재·옵션·제작 의도)와 브랜드 정보를 참고하고, 기록에 없는 가격·수치·혜택은 지어내지 마.',
-    '마크다운 기호 없이 아래 형식으로만 답해줘.',
-    '캡션:',
-    '(게시 캡션)',
-    '해시태그:',
-    '#태그 #태그 (5개 이내)',
-  ]
-    .filter(Boolean)
-    .join('\n')
-}
-
 /* AI-16 */
 export function SnsSetup({ query = {} }) {
   const project = useProject()
   const products = useLoad(() => listProducts(project.id), [project.id])
+  const posts = useLoad(() => listPosts(project.id), [project.id])
   const convs = useLoad(() => (query.conv ? listConversations(project.id) : Promise.resolve([])), [project.id, query.conv])
-  const [purpose, setPurpose] = useState(['제품 소개'])
-  const [tone, setTone] = useState(['브랜드 말투 사용'])
+  const [purpose, setPurpose] = useState([PURPOSES[0]])
+  const [tone, setTone] = useState([TONES[0]])
   const [length, setLength] = useState(['보통'])
   const [extra, setExtra] = useState('제품의 색과 소재를 소개하고, 일상의 착용 장면을 담아주세요.')
   const [picked, setPicked] = useState(query.product || null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const list = products.data || []
-  const product = list.find((p) => p.id === picked) || list.find((p) => p.status === 'registered') || list[0]
+  const all = products.data || []
+  // 서버는 등록 완료한 제품만 참고 제품으로 받는다.
+  const list = all.filter((p) => p.status === 'registered')
+  const product = list.find((p) => p.id === picked) || list[0]
   const source = (convs.data || []).find((c) => c.id === query.conv)
+  const recent = (posts.data || []).slice(0, 5)
 
   const create = async () => {
     setBusy(true)
     setError('')
-    const cond = { purpose: purpose[0] || '제품 소개', tone: tone[0] || '브랜드 말투 사용', length: length[0] || '보통' }
     try {
-      const { conversation, runId } = await startConversation(project.id, snsPrompt({ product, extra, ...cond }), {
-        title: `SNS 글 · ${product?.name || project.name}`.slice(0, 100),
-        mode: 'chat',
+      const created = await createPost(project.id, {
+        product_ids: product ? [product.id] : [],
+        purpose: purpose[0] || PURPOSES[0],
+        tone: tone[0] || TONES[0],
+        length: length[0] || '보통',
+        request: extra.trim(),
+        conversation_id: query.conv || null,
       })
-      const qs = new URLSearchParams({ run: runId, conv: conversation.id, ...cond, ...(product ? { product: product.id } : {}), ...(query.conv ? { from: query.conv } : {}) })
-      go(`/chat/sns/edit?${qs}`)
+      go(`/chat/sns/edit?${new URLSearchParams({ id: created.id, ...(created.draft_error ? { draft_error: '1' } : {}) })}`)
     } catch (err) {
       setBusy(false)
-      setError(runError(err))
+      setError(err.message)
     }
   }
 
@@ -142,23 +100,40 @@ export function SnsSetup({ query = {} }) {
               <p className="t-14r grow">선택한 제품과 작성 조건으로 초안을 만들어요. 날짜는 저장한 뒤 정할 수 있어요.</p>
             )}
             <Button disabled={busy || products.loading} onClick={create}>
-              {busy ? '초안 요청 중…' : '초안 만들기'}
+              {busy ? '초안 만드는 중…' : '초안 만들기'}
             </Button>
           </>
         }
       >
+        {recent.length > 0 && (
+          <div className="card">
+            <p className="t-16sb">작성한 SNS 글</p>
+            <div className="col g8">
+              {recent.map((p) => (
+                <div key={p.id} className="row g12">
+                  <p className="t-16r grow">{p.title || 'SNS 글'}</p>
+                  <p className="t-14r c-secondary">{p.status === 'saved' ? (p.task_id ? '저장됨 · 게시할 일 연결' : '저장됨') : '작성 중'}</p>
+                  <Button variant="secondary" size="sm" onClick={() => go(`/chat/sns/edit?id=${p.id}`)}>
+                    열기
+                  </Button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+        {posts.error && <p className="field__error">{`작성한 글을 불러오지 못했어요. ${posts.error.message}`}</p>}
         <div className="col g24">
           <p className="t-16sb">글의 목적</p>
-          <ChipGroup options={['제품 소개', '펀딩 안내', '제작 과정']} value={purpose} onChange={setPurpose} multiple={false} />
+          <ChipGroup options={PURPOSES} value={purpose} onChange={setPurpose} multiple={false} />
         </div>
         <div className="col g24">
           <p className="t-16sb">말투</p>
-          <ChipGroup options={['브랜드 말투 사용', '담백하게', '친근하게']} value={tone} onChange={setTone} multiple={false} />
+          <ChipGroup options={TONES} value={tone} onChange={setTone} multiple={false} />
           <p className="t-14r">브랜드에 기록한 표현과 피할 표현을 참고해요.</p>
         </div>
         <div className="col g24">
           <p className="t-16sb">길이</p>
-          <ChipGroup options={['짧게', '보통', '길게']} value={length} onChange={setLength} multiple={false} />
+          <ChipGroup options={LENGTHS} value={length} onChange={setLength} multiple={false} />
         </div>
         <FormField multiline label="추가 요청" value={extra} onChange={setExtra} />
         <div className="card">
@@ -167,10 +142,15 @@ export function SnsSetup({ query = {} }) {
           {products.error && <p className="field__error">{products.error.message}</p>}
           {products.data && list.length === 0 && (
             <>
-              <p className="t-14r">아직 등록한 제품이 없어요. 제품을 등록하면 사진과 정보를 함께 참고해요. 지금은 프로젝트·브랜드 정보로 초안을 만들어요.</p>
+              <p className="t-14r">
+                {all.length
+                  ? '등록을 마친 제품만 참고할 수 있어요. 제품 정보를 마저 채우면 사진과 정보를 함께 참고해요.'
+                  : '아직 등록한 제품이 없어요. 제품을 등록하면 사진과 정보를 함께 참고해요.'}{' '}
+                지금은 브랜드 정보로 초안을 만들어요.
+              </p>
               <div>
                 <Button variant="secondary" onClick={() => go('/products')}>
-                  제품 등록하러 가기
+                  제품 관리로 가기
                 </Button>
               </div>
             </>
@@ -189,7 +169,7 @@ export function SnsSetup({ query = {} }) {
               {product.photo_ids?.[0] && (
                 <div className="col g8">
                   <img src={photoUrl(product.photo_ids[0])} alt={product.name} style={{ width: 240, height: 112, objectFit: 'cover', borderRadius: 12 }} />
-                  <p className="t-14r">제품에 등록된 사진</p>
+                  <p className="t-14r">제품에 등록된 사진 · 게시 이미지로 먼저 넣어요</p>
                 </div>
               )}
               <p className="t-16r">{productLine(product) || product.name}</p>
@@ -222,7 +202,7 @@ function PhotoSelectDialog({ photos, selected, productId, onApply, onClose }) {
   return (
     <Modal width={720} radius={8} onClose={onClose}>
       <ModalHead title="게시할 사진 선택" onClose={onClose}>
-        제품에 등록된 이미지
+        제품에 등록된 이미지 · 고른 순서대로 게시해요
       </ModalHead>
       {photos.length === 0 && <p className="t-16r">제품에 등록된 사진이 없어요. 제품 정보에서 사진을 추가해주세요.</p>}
       <div className="row wrap g16" style={{ rowGap: 24 }}>
@@ -234,13 +214,13 @@ function PhotoSelectDialog({ photos, selected, productId, onApply, onClose }) {
             </div>
             <div>
               <button type="button" className="chip" aria-pressed={sel.includes(ph.id)} onClick={() => toggle(ph.id)}>
-                {sel.includes(ph.id) ? '게시 이미지로 사용' : '선택'}
+                {sel.includes(ph.id) ? `게시 이미지 ${sel.indexOf(ph.id) + 1}` : '선택'}
               </button>
             </div>
           </div>
         ))}
       </div>
-      <p className="t-13r">선택과 순서는 이 화면의 미리보기에만 반영해요. 제품의 원본 사진은 유지해요.</p>
+      <p className="t-13r">제품의 원본 사진은 그대로 두고, 이 글에 넣을 사진과 순서만 정해요.</p>
       <div className="row g16" style={{ justifyContent: 'flex-end' }}>
         <Button variant="secondary" onClick={() => go(productId ? `/products/${productId}/edit` : '/products')}>
           사진 추가
@@ -260,14 +240,14 @@ function SavedDialog({ title, onClose, onSchedule, backTo }) {
       <ModalHead title="게시 준비를 마쳤어요" onClose={onClose}>
         {`${title} · SNS 글`}
       </ModalHead>
-      <p className="t-16r">공개 캡션과 해시태그를 문서로 저장했어요. 복사해서 게시하거나 게시할 날짜를 정해보세요.</p>
-      <p className="t-13r">게시 준비 완료 · SNS에 직접 게시한 뒤 실행 상태를 기록해요.</p>
+      <p className="t-16r">본문·해시태그·게시 이미지를 저장했어요. 복사해서 게시하거나 게시할 날짜를 정해보세요.</p>
+      <p className="t-13r">게시 준비 완료 · SNS에 직접 게시한 뒤 할 일을 완료로 표시해요.</p>
       <div className="row g12" style={{ justifyContent: 'flex-end' }}>
         <Button variant="secondary" onClick={() => go(backTo)}>
           대화로 돌아가기
         </Button>
-        <Button variant="secondary" onClick={() => go('/docs')}>
-          저장된 글 보기
+        <Button variant="secondary" onClick={() => go('/chat/sns')}>
+          작성한 글 보기
         </Button>
         <Button onClick={onSchedule}>게시할 날짜 정하기</Button>
       </div>
@@ -275,7 +255,7 @@ function SavedDialog({ title, onClose, onSchedule, backTo }) {
   )
 }
 
-function PostDateDialog({ title, onClose, onDone }) {
+function PostDateDialog({ title, postId, onClose, onDone }) {
   const project = useProject()
   const [task, setTask] = useState('SNS 소개글 직접 게시')
   const [date, setDate] = useState(today())
@@ -285,7 +265,7 @@ function PostDateDialog({ title, onClose, onDone }) {
     setBusy(true)
     setError('')
     try {
-      onDone(await createTask(project.id, { title: task.trim(), date, note: `SNS 글 · ${title}` }))
+      onDone(await linkPostTask(project.id, postId, { title: task.trim(), date }))
     } catch (err) {
       setBusy(false)
       setError(err.message)
@@ -298,7 +278,7 @@ function PostDateDialog({ title, onClose, onDone }) {
       </ModalHead>
       <FormField label="할 일 내용" value={task} onChange={setTask} />
       <FormField label="게시할 날짜" type="date" value={date} onChange={setDate} />
-      <p className="t-16r">작업 일정에 날짜를 추가해요. SNS에 자동 게시되지 않으며, 날짜는 나중에 바꿀 수 있어요.</p>
+      <p className="t-16r">작업 일정에 날짜를 추가해요. SNS에 자동 게시되지 않으며, 날짜는 일정에서 바꿀 수 있어요.</p>
       {error && <p className="field__error">{error}</p>}
       <div className="row g16" style={{ justifyContent: 'flex-end' }}>
         <Button variant="text" onClick={onClose}>
@@ -315,12 +295,14 @@ function PostDateDialog({ title, onClose, onDone }) {
 function PostDoneDialog({ task, onClose, backTo }) {
   return (
     <Modal width={480} radius={8} onClose={onClose}>
-      <ModalHead title="작업 일정에 추가했어요" onClose={onClose} />
+      <ModalHead title={task.existing ? '이미 연결된 일정이 있어요' : '작업 일정에 추가했어요'} onClose={onClose} />
       <div className="card card--r8">
         <p className="t-18sb">{task.title}</p>
-        <p className="t-16r">{`${String(task.date || '').replaceAll('-', '.')} · 미완료`}</p>
+        <p className="t-16r">{`${dot(task.date)} · ${task.done ? '완료' : '미완료'}`}</p>
       </div>
-      <p className="t-13r">게시 자료는 준비됐어요. SNS에 직접 게시한 뒤 할 일을 완료로 표시해주세요.</p>
+      <p className="t-13r">
+        {task.existing ? '이 글에는 게시할 일이 하나만 연결돼요. 날짜는 일정에서 바꿀 수 있어요.' : '게시 자료는 준비됐어요. SNS에 직접 게시한 뒤 할 일을 완료로 표시해주세요.'}
+      </p>
       <div className="row g12" style={{ justifyContent: 'flex-end' }}>
         <Button variant="secondary" onClick={() => go(backTo)}>
           대화로 돌아가기
@@ -331,131 +313,114 @@ function PostDoneDialog({ task, onClose, backTo }) {
   )
 }
 
-/* AI-17 ~ AI-22
-   ?run=&conv=  방금 요청한 초안을 받아 편집 · ?key=  저장한 SNS 글을 다시 편집 */
+const saveErrorText = (err) =>
+  err.status === 409 ? '다른 곳에서 이 글을 고쳤어요. 새로고침한 뒤 다시 저장해주세요.' : err.message
+
+/* AI-17 ~ AI-22   ?id=  SNS 글 편집 */
 export function SnsEdit({ query = {} }) {
   const project = useProject()
   const { projectBrand } = useSession()
   const pid = project.id
   const products = useLoad(() => listProducts(pid), [pid])
-  const run = useRun(pid)
-  const [doc, setDoc] = useState(null) // 저장된 글 { key, revision }
-  const [loadState, setLoadState] = useState(query.key ? 'loading' : query.run ? 'generating' : 'ready') // loading · generating · ready · failed
-  const [loadError, setLoadError] = useState('')
+  const [post, setPost] = useState(null)
+  const [loadError, setLoadError] = useState(query.id ? '' : '열 글이 없어요.')
   const [title, setTitle] = useState('')
-  const [caption, setCaption] = useState('')
+  const [body, setBody] = useState('')
   const [tags, setTags] = useState('')
-  const [cutsSel, setCuts] = useState(null)
+  const [images, setImages] = useState([]) // asset id 순서
   const [dialog, setDialog] = useState(null)
   const [task, setTask] = useState(null)
   const [toast, setToast] = useState('')
-  const [saving, setSaving] = useState(false)
+  const [busy, setBusy] = useState('') // saving · regenerating
   const [saveError, setSaveError] = useState('')
+  const [draftError, setDraftError] = useState(query.draft_error ? 'AI 초안을 만들지 못했어요. 본문을 직접 쓰거나 다시 만들어 주세요.' : '')
   const hideToast = useCallback(() => setToast(''), [])
-  const { follow } = run
 
-  const list = products.data || []
-  const product = list.find((p) => p.id === query.product)
-  const photos = list.flatMap((p) => (p.photo_ids || []).map((id, i) => ({ id, label: `${p.name || '제품'} · 사진 ${i + 1}`, productId: p.id })))
-  const cuts = cutsSel ?? (product?.photo_ids || []).slice(0, 2)
-  const shownTitle = title || (product?.name ? `${product.name} 소개` : 'SNS 글')
-  const backTo = query.from ? `/chat/c/${query.from}` : query.conv ? `/chat/c/${query.conv}` : '/chat'
-
-  // 저장한 글 열기
   useEffect(() => {
-    if (!query.key) return
+    if (!query.id) return
     let alive = true
-    getSnsPost(pid, query.key).then(
-      (item) => {
+    getPost(pid, query.id).then(
+      (p) => {
         if (!alive) return
-        const parsed = parsePost(item.content || '')
-        setDoc({ key: item.key, revision: item.revision })
-        setTitle(item.title || '')
-        setCaption(parsed.caption)
-        setTags(parsed.tags)
-        setLoadState('ready')
+        setPost(p)
+        setTitle(p.title || '')
+        setBody(p.body || '')
+        setTags(p.hashtags || '')
+        setImages((p.images || []).map((i) => i.asset_id))
       },
-      (err) => {
-        if (!alive) return
-        setLoadError(err.message)
-        setLoadState('failed')
-      },
+      (err) => alive && setLoadError(err.status === 404 ? '글을 찾지 못했어요. 휴지통으로 옮겨졌거나 다른 프로젝트의 글이에요.' : err.message),
     )
     return () => {
       alive = false
     }
-  }, [pid, query.key])
+  }, [pid, query.id])
 
-  // 방금 요청한 초안 받기
-  useEffect(() => {
-    if (query.key || !query.run) return
-    let alive = true
-    follow(query.run).then(async (r) => {
-      if (!alive || r === null) return
-      try {
-        const msgs = query.conv ? await listMessages(pid, query.conv) : []
-        const answer =
-          msgs.find((m) => m.id === r.assistant_message_id) || [...msgs].reverse().find((m) => m.role === 'ASSISTANT' && m.request_id === query.run)
-        if (!alive) return
-        if (!answer?.content || (r.status !== 'completed' && r.status !== 'stopped')) {
-          setLoadError(r.status === 'stopped' ? '초안 생성을 중지했어요.' : '초안을 만들지 못했어요. 조건을 확인하고 다시 만들어주세요.')
-          setLoadState('failed')
-          return
-        }
-        const parsed = parsePost(answer.content)
-        setCaption(parsed.caption)
-        setTags(parsed.tags)
-        setLoadState('ready')
-      } catch (err) {
-        if (!alive) return
-        setLoadError(err.message)
-        setLoadState('failed')
-      }
-    })
-    return () => {
-      alive = false
-    }
-  }, [pid, query.key, query.run, query.conv, follow])
+  const list = products.data || []
+  const product = list.find((p) => post?.product_ids?.includes(p.id))
+  const photos = uniq([...list.flatMap((p) => p.photo_ids || []), ...images]).map((id) => {
+    const owner = list.find((p) => p.photo_ids?.includes(id))
+    return { id, label: owner ? `${owner.name || '제품'} · 사진 ${owner.photo_ids.indexOf(id) + 1}` : '게시 이미지' }
+  })
+  const label = (id) => photos.find((x) => x.id === id)?.label || '게시 이미지'
+  const shownTitle = title.trim() || post?.title || 'SNS 글'
+  const backTo = post?.conversation_id ? `/chat/c/${post.conversation_id}` : '/chat'
+  const linked = post?.task?.status === 'active' ? post.task : null
+  const memo = (id) => post?.images?.find((i) => i.asset_id === id)?.memo || ''
 
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(tags.trim() ? `${caption}\n\n${tags}` : caption)
+      await navigator.clipboard.writeText(tags.trim() ? `${body.trim()}\n\n${tags.trim()}` : body.trim())
       setToast('복사했어요.')
     } catch {
       setToast('복사하지 못했어요.')
     }
   }
-  const save = async () => {
-    setSaving(true)
+  const regenerate = async () => {
+    setBusy('regenerating')
     setSaveError('')
-    const content = tags.trim() ? `${caption.trim()}\n\n${tags.trim()}` : caption.trim()
     try {
-      const item = doc ? await saveSnsPost(pid, doc.key, shownTitle, content, doc.revision) : await createSnsPost(pid, shownTitle, content)
-      setDoc({ key: item.key, revision: item.revision })
-      // 다시 저장하면 같은 글을 고치도록 주소에 key를 남긴다(화면은 그대로).
-      window.history.replaceState(null, '', `#/chat/sns/edit?${new URLSearchParams({ key: item.key, ...(query.product ? { product: query.product } : {}) })}`)
-      setSaving(false)
+      const p = await regeneratePost(pid, post.id, post.revision)
+      setPost((old) => ({ ...p, task: old.task }))
+      setBody(p.body || '')
+      setTags(p.hashtags || '')
+      setDraftError('')
+      setToast('초안을 다시 만들었어요.')
+    } catch (err) {
+      setSaveError(saveErrorText(err))
+    }
+    setBusy('')
+  }
+  const save = async () => {
+    setBusy('saving')
+    setSaveError('')
+    try {
+      const p = await savePost(pid, post.id, {
+        revision: post.revision,
+        title: shownTitle,
+        body,
+        hashtags: tags,
+        images: images.map((id) => ({ asset_id: id, memo: memo(id) })),
+        status: 'saved',
+      })
+      setPost((old) => ({ ...p, task: old.task }))
+      setTitle(p.title || '')
       setDialog('saved')
     } catch (err) {
-      setSaving(false)
-      setSaveError(err.status === 409 ? '다른 곳에서 이 글을 고쳤어요. 새로고침한 뒤 다시 저장해주세요.' : err.message)
+      setSaveError(saveErrorText(err))
     }
+    setBusy('')
   }
 
-  const condition = query.key
-    ? '저장한 SNS 글'
-    : query.purpose
-      ? `${query.purpose} · ${query.tone === '브랜드 말투 사용' ? '브랜드 말투' : query.tone || '브랜드 말투'}`
-      : '직접 작성'
+  const condition = post ? `${post.purpose} · ${post.tone === '브랜드 말투 사용' ? '브랜드 말투' : post.tone}` : ''
   const overlay =
     dialog === 'photos' ? (
       <PhotoSelectDialog
         photos={photos}
-        selected={cuts}
+        selected={images}
         productId={product?.id}
         onClose={() => setDialog(null)}
         onApply={(sel) => {
-          setCuts(sel)
+          setImages(sel)
           setDialog(null)
         }}
       />
@@ -464,16 +429,42 @@ export function SnsEdit({ query = {} }) {
     ) : dialog === 'date' ? (
       <PostDateDialog
         title={shownTitle}
+        postId={post.id}
         onClose={() => setDialog(null)}
-        onDone={(t) => {
-          setTask(t)
+        onDone={(res) => {
+          setTask(res.task)
+          setPost(res.post)
           setDialog('done')
         }}
       />
     ) : dialog === 'done' ? (
       <PostDoneDialog task={task} backTo={backTo} onClose={() => setDialog(null)} />
     ) : null
-  const ready = loadState === 'ready'
+
+  if (!post) {
+    return (
+      <AppShell scope="project" active="chat">
+        <SnsLayout title="SNS 글" footer={null}>
+          {loadError ? (
+            <div className="card card--r8" style={{ padding: 16, gap: 12 }}>
+              <p className="t-16sb">글을 불러오지 못했어요.</p>
+              <p className="t-14r">{loadError}</p>
+              <div>
+                <Button size="sm" onClick={() => go('/chat/sns')}>
+                  SNS 글 준비로 가기
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <p className="t-16r">{LOADING}</p>
+          )}
+        </SnsLayout>
+      </AppShell>
+    )
+  }
+
+  const saved = post.status === 'saved'
+  const missing = !body.trim() ? '본문을 입력해주세요.' : images.length === 0 ? '게시 이미지를 1개 이상 골라주세요.' : ''
   return (
     <AppShell scope="project" active="chat" overlay={overlay}>
       <SnsLayout
@@ -486,13 +477,18 @@ export function SnsEdit({ query = {} }) {
                 {saveError}
               </p>
             ) : (
-              <p className="t-14r grow">사진·문구·가격·날짜를 확인한 뒤 저장해주세요.</p>
+              <p className="t-14r grow">{missing || '사진·문구·가격·날짜를 확인한 뒤 저장해주세요.'}</p>
             )}
-            <Button variant="secondary" icon="copy" disabled={!caption.trim()} onClick={copy}>
+            <Button variant="secondary" icon="copy" disabled={!body.trim()} onClick={copy}>
               본문·해시태그 복사
             </Button>
-            <Button disabled={!ready || !caption.trim() || saving} onClick={save}>
-              {saving ? '저장하는 중…' : '확인하고 저장'}
+            {saved && (
+              <Button variant="secondary" icon="calendar-plus" disabled={!!busy} onClick={() => setDialog('date')}>
+                {linked ? '게시할 일 보기' : '게시할 날짜 정하기'}
+              </Button>
+            )}
+            <Button disabled={!!missing || !!busy} onClick={save}>
+              {busy === 'saving' ? '저장하는 중…' : '확인하고 저장'}
             </Button>
           </>
         }
@@ -502,91 +498,79 @@ export function SnsEdit({ query = {} }) {
               <p className="t-16sb">게시물 미리보기</p>
               <p className="t-14r c-secondary">이미지 게시물 · 게시 전 확인</p>
             </div>
-            {cuts[0] && <img src={photoUrl(cuts[0])} alt="" style={{ width: '100%', height: 312, objectFit: 'cover' }} />}
+            {images[0] && <img src={photoUrl(images[0])} alt="" style={{ width: '100%', height: 312, objectFit: 'cover' }} />}
             <div className="col g12" style={{ padding: 16 }}>
               <p className="t-16sb">{projectBrand?.name || project.name}</p>
-              <p className="t-16r pre">{caption || '캡션을 입력하면 여기에 보여요.'}</p>
+              <p className="t-16r pre">{body || '본문을 입력하면 여기에 보여요.'}</p>
               <p className="t-14r c-secondary">{tags}</p>
               <p className="t-13r c-secondary">실제 채널에서는 이미지와 글이 다르게 표시될 수 있어요.</p>
               <div className="col g8" style={{ padding: 12, background: 'var(--ax-bg-subtle)', borderRadius: 8 }}>
                 <p className="t-14r c-secondary">작성 조건</p>
                 <p className="t-16r">
                   {condition}
-                  {query.length && (
-                    <>
-                      <br />
-                      {`${query.length} 길이`}
-                    </>
-                  )}
+                  <br />
+                  {`${post.length} 길이${product ? ` · ${product.name}` : ''}`}
                 </p>
                 <p className="t-14r c-secondary">저장한 뒤 게시할 날짜를 정할 수 있어요.</p>
               </div>
-              <p className="t-14r c-secondary">{doc ? '저장됨 → 게시할 날짜 정하기' : '작성 중 → 확인하고 저장 → 게시 준비'}</p>
+              <p className="t-14r c-secondary">
+                {linked
+                  ? `게시할 일 · ${linked.title} · ${dot(linked.date)} · ${linked.done ? '게시 완료' : '미완료'}`
+                  : saved
+                    ? '저장됨 → 게시할 날짜 정하기'
+                    : '작성 중 → 확인하고 저장 → 게시 준비'}
+              </p>
             </div>
           </aside>
         }
       >
-        {loadState === 'loading' && <p className="t-16r">{LOADING}</p>}
-        {loadState === 'generating' && (
+        {draftError && (
           <div className="card card--r8" style={{ padding: 16, gap: 12 }}>
-            <p className="t-16sb row g8">
-              <Icon name="loader" size={20} className="spin" />
-              초안을 만들고 있어요.
-            </p>
-            {run.text && <p className="t-14r pre">{plainText(run.text)}</p>}
-            <div>
-              <Button variant="secondary" size="sm" onClick={run.stop}>
-                생성 중지
-              </Button>
-            </div>
+            <p className="t-16sb">초안을 받지 못했어요.</p>
+            <p className="t-14r">{draftError}</p>
           </div>
         )}
-        {loadState === 'failed' && (
-          <div className="card card--r8" style={{ padding: 16, gap: 12 }}>
-            <p className="t-16sb">{query.key ? '저장한 글을 불러오지 못했어요.' : '초안을 받지 못했어요.'}</p>
-            <p className="t-14r">{loadError}</p>
-            <div className="row g12">
-              <Button size="sm" onClick={() => go(`/chat/sns${query.product ? `?product=${query.product}` : ''}`)}>
-                조건으로 돌아가기
-              </Button>
-              {!query.key && (
-                <Button variant="secondary" size="sm" onClick={() => setLoadState('ready')}>
-                  직접 작성하기
-                </Button>
-              )}
-            </div>
-          </div>
-        )}
+        <div className="row g12">
+          <p className="t-14r grow">
+            {busy === 'regenerating' ? (
+              <span className="row g8">
+                <Icon name="loader" size={16} className="spin" />
+                같은 조건으로 초안을 다시 만들고 있어요.
+              </span>
+            ) : (
+              '같은 작성 조건으로 본문과 해시태그를 다시 만들 수 있어요. 직접 고친 본문은 바뀌어요.'
+            )}
+          </p>
+          <Button variant="secondary" icon="refresh-cw" disabled={!!busy} onClick={regenerate}>
+            다시 만들기
+          </Button>
+        </div>
+        <FormField label="글 제목 · 내부용" value={title} onChange={setTitle} />
         <div className="row between">
-          <p className="t-14r">게시 이미지</p>
+          <p className="t-14r">{`게시 이미지 ${images.length}개`}</p>
           <Button variant="secondary" onClick={() => setDialog('photos')}>
             사진 추가·선택
           </Button>
         </div>
-        <div className="row-top g16">
-          {cuts.map((id) => {
-            const ph = photos.find((x) => x.id === id)
-            return (
-              <div key={id} className="col g8 grow">
-                <img src={photoUrl(id)} alt={ph?.label || '게시 이미지'} style={{ width: '100%', height: 248, objectFit: 'cover', borderRadius: 12 }} />
-                <p className="t-14r">{ph?.label || '게시 이미지'}</p>
+        <div className="row-top g16 wrap">
+          {images.map((id) => (
+            <div key={id} className="col g8" style={{ width: 340 }}>
+              <img src={photoUrl(id)} alt={label(id)} style={{ width: '100%', height: 248, objectFit: 'cover', borderRadius: 12 }} />
+              <div className="row g8">
+                <p className="t-14r grow">{label(id)}</p>
+                <Button variant="text" size="xs" onClick={() => setImages(images.filter((x) => x !== id))}>
+                  제외
+                </Button>
               </div>
-            )
-          })}
-          {products.loading && <p className="t-14r c-secondary">{LOADING}</p>}
-          {products.data && cuts.length === 0 && (
+            </div>
+          ))}
+          {products.loading && images.length === 0 && <p className="t-14r c-secondary">{LOADING}</p>}
+          {!products.loading && images.length === 0 && (
             <p className="t-14r c-secondary">{photos.length ? '게시할 사진을 선택해주세요.' : '제품에 등록된 사진이 없어요. 제품 정보에서 사진을 추가할 수 있어요.'}</p>
           )}
         </div>
-        {cuts.length > 0 && (
-          <div>
-            <Button variant="secondary" onClick={() => setCuts(cuts.slice(0, -1))}>
-              제외
-            </Button>
-          </div>
-        )}
-        <p className="t-14r">사진은 제품에 등록된 원본을 써요. 저장하는 글에는 캡션과 해시태그만 들어가요.</p>
-        <FormField multiline label="게시 캡션 · 공개" value={caption} onChange={setCaption} />
+        <p className="t-14r">사진은 제품에 등록된 원본을 써요. 저장하면 본문·해시태그와 게시 이미지 순서가 함께 남아요.</p>
+        <FormField multiline label="게시 캡션 · 공개" value={body} onChange={setBody} />
         <FormField label="해시태그" value={tags} onChange={setTags} />
       </SnsLayout>
       {toast && <Toast onDone={hideToast}>{toast}</Toast>}

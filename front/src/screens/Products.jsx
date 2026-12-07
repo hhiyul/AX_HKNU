@@ -11,9 +11,14 @@ import {
   formBody,
   getProduct,
   listProducts,
+  listStockRecords,
   num,
+  optionLabel,
+  recordQty,
+  stockOf,
   photoUrl,
   summarize,
+  todayIso,
   toForm,
   updateProduct,
   uploadPhoto,
@@ -23,11 +28,6 @@ import { Button, ChipGroup, FormField, Icon, Modal } from '../components/ui.jsx'
 
 const STATUS_LABEL = { registered: '등록 완료', low: '보충 필요', draft: '입력 필요' }
 const BASIC_FIELDS = ['name', 'intent', 'material', 'process']
-
-function todayIso() {
-  const d = new Date()
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-}
 
 // 상태 문구 (불러오는 중 · 오류 · 비어 있음) — 카드 모양 그대로
 export function StateCard({ title, children, action }) {
@@ -104,11 +104,11 @@ function FilterTabs({ tabs, value, onChange }) {
   )
 }
 
-function ProductRow({ p, raw }) {
+function ProductRow({ p, raw, today }) {
   const low = p.status === 'low'
   const draft = p.status === 'draft'
   const resume = () => {
-    const basicDone = BASIC_FIELDS.every((k) => (raw[k] || '').trim()) && raw.photo_ids?.length
+    const basicDone = BASIC_FIELDS.every((k) => (raw[k] || '').trim())
     go(`/products/new/${basicDone ? 2 : 1}?id=${p.id}`)
   }
   return (
@@ -118,7 +118,7 @@ function ProductRow({ p, raw }) {
         <p className="t-14r">{p.summary}</p>
       </div>
       <p className="t-16r" style={{ width: 104 }}>
-        —
+        {draft ? '—' : `${today || 0}개`}
       </p>
       <p className="t-16r" style={{ width: 120 }}>
         {draft ? '—' : `${p.sold}개`}
@@ -140,10 +140,17 @@ function ProductRow({ p, raw }) {
 
 export function ProductList() {
   const project = useProject()
-  const { data, error, loading } = useLoad(() => listProducts(project.id), [project.id])
+  const { data, error, loading } = useLoad(async () => {
+    const [products, sales] = await Promise.all([listProducts(project.id), listStockRecords(project.id, { type: 'sale' })])
+    // 오늘 날짜 판매 기록의 수량을 제품별로 더한다.
+    const day = todayIso()
+    const today = {}
+    for (const r of sales) if (r.date === day) today[r.product_id] = (today[r.product_id] || 0) + recordQty(r)
+    return { products, today }
+  }, [project.id])
   const [tab, setTab] = useState('all')
   const [q, setQ] = useState('')
-  const items = (data || []).map((raw) => ({ raw, p: summarize(raw) }))
+  const items = (data?.products || []).map((raw) => ({ raw, p: summarize(raw) }))
   const count = (f) => items.filter(({ p }) => f(p.status)).length
   const tabs = [
     ['all', `전체 ${items.length}`],
@@ -176,7 +183,7 @@ export function ProductList() {
           <div className="alert">
             <p className="t-14m">
               {`재고 보충이 필요해요 · ${lows
-                .map(({ p }) => p.low.map((o) => `${p.name}${o.color || o.size ? ` ${[o.color, o.size].filter(Boolean).join(' / ')}` : ''} ${o.inventory ?? 0}개 / 보충 기준 ${o.replenishment_threshold}개`).join(', '))
+                .map(({ p }) => p.low.map((o) => `${p.name} ${optionLabel(o)} ${stockOf(o)}개 / 보충 기준 ${o.replenishment_threshold}개`).join(', '))
                 .join(', ')}`}
             </p>
           </div>
@@ -207,13 +214,13 @@ export function ProductList() {
               </p>
             )}
             {shown.map(({ raw, p }) => (
-              <ProductRow key={p.id} p={p} raw={raw} />
+              <ProductRow key={p.id} p={p} raw={raw} today={data.today[p.id]} />
             ))}
           </div>
         )}
         {!loading && !error && !empty && (
           <div className="col g24">
-            <p className="t-13r">누적 판매량과 재고는 제품 등록 때 입력한 수량이에요. 날짜별 판매 기록(오늘 판매량)은 아직 지원하지 않아요.</p>
+            <p className="t-13r">판매를 기록하면 판매량과 재고가 함께 갱신돼요. 오늘 판매량은 오늘 날짜의 판매 기록으로 집계해요.</p>
             {count((s) => s === 'draft') > 0 && <p className="t-13r">입력 중인 제품은 판매·재고 집계에서 제외돼요.</p>}
           </div>
         )}
@@ -427,8 +434,8 @@ function BasicForm({ product }) {
   const d = useDraft(product)
   const { f, set } = d
   const [dialog, setDialog] = useState(false)
-  const LABELS = { name: '제품명', intent: '제작 의도', material: '소재', process: '제작 과정', photo_ids: '제품 사진' }
-  const missing = Object.keys(LABELS).filter((k) => (k === 'photo_ids' ? !f.photo_ids.length : !f[k].trim()))
+  const LABELS = { name: '제품명', intent: '제작 의도', material: '소재', process: '제작 과정' }
+  const missing = Object.keys(LABELS).filter((k) => !f[k].trim())
   const blocked = missing.length > 0
   const josa = (k) => (k === 'process' || k === 'intent' ? '을' : '를')
   const hintOf = (k, base) => (blocked && !f[k].trim() ? `입력 필요 · ${LABELS[k]}${josa(k)} 적어주세요.` : base)
@@ -457,7 +464,7 @@ function BasicForm({ product }) {
     >
       <div className="col g24">
         <div className="col g16">
-          <p className="t-14m">제품 사진(필수)</p>
+          <p className="t-14m">제품 사진</p>
           <PhotoTiles ids={f.photo_ids} onRemove={(pid) => set('photo_ids')(f.photo_ids.filter((x) => x !== pid))} />
           <div>
             <Button variant="secondary" icon="image-plus" onClick={() => setDialog(true)}>

@@ -21,6 +21,29 @@ class DocCreate(RequestModel):
     product_ids: IdList = []
 
 
+Slider = Annotated[int, Field(ge=-100, le=100)]
+SliderName = Literal["노출", "대비", "채도", "온도", "색조", "하이라이트", "그림자", "명도"]
+
+
+class ImageEdit(RequestModel):
+    # 원본 파일은 그대로 두고 편집값만 저장한다. 화면과 미리보기가 이 값으로 편집본을 보여준다.
+    preset: Literal["원본", "따뜻한", "흑백", ""] = "원본"
+    values: dict[SliderName, Slider] = {}
+    rotate: Annotated[int, Field(ge=-270, le=270, multiple_of=90)] = 0
+    crop: bool = False
+    ratio: Literal["원본 비율", "1:1", "4:3"] = "원본 비율"
+
+
+class DocImage(RequestModel):
+    asset_id: str
+    edit: ImageEdit = ImageEdit()
+
+
+class DocImagesSave(RequestModel):
+    images: Annotated[list[DocImage], Field(max_length=30)]
+    revision: Revision
+
+
 class DocRename(RequestModel):
     title: DocTitle
     revision: Revision
@@ -89,6 +112,8 @@ class DocOut(DocSummaryOut):
     origin_conversation_id: str | None = None
     product_snapshots: list[dict] = []
     purpose_ids: list[str] = []
+    # 문서에 쓰는 이미지와 편집값 [{asset_id, edit}]
+    images: list[dict] = []
 
 
 class PreviewOut(BaseModel):
@@ -100,9 +125,9 @@ class PreviewOut(BaseModel):
 
 
 class Reference(RequestModel):
-    # plan 기획 항목(ck_01~ck_06), section 같은 문서의 다른 항목, brand 연결 브랜드,
-    # record AI와 함께 정리한 내용, message 대화 메시지, note 사용자가 적은 발췌
-    type: Literal["plan", "section", "brand", "record", "message", "note", "file", "product", "contact"]
+    # section 같은 문서의 다른 항목, brand 연결 브랜드, product 제품(상품기획), record AI와 함께 정리한 내용,
+    # message 대화 메시지, note 사용자가 적은 발췌, file 내 파일, contact 거래처
+    type: Literal["section", "brand", "record", "message", "note", "file", "product", "contact"]
     id: str | None = None
     text: Annotated[str, StringConstraints(max_length=5000)] | None = None
 

@@ -100,7 +100,7 @@ async def test_reference_rules(setup, use_runtime):
 
 async def test_document_sources_and_changes(setup, use_runtime, db):
     client, url = setup["client"], setup["url"]
-    await client.put(f"{url}/items/plan/ck_01", json={"content": "칠보 팔찌", "revision": 1})
+    product = (await client.post(f"{url}/products", json={"name": "칠보 팔찌"})).json()
     record = await make_record(setup)
     reference = await make_document(setup)
     file_res = await client.post(
@@ -119,7 +119,7 @@ async def test_document_sources_and_changes(setup, use_runtime, db):
     await start(setup, use_runtime(provider), mode="document", reference_document=reference["key"])
     message = await db.messages.find_one({"role": "ASSISTANT"})
     sources = {(s["type"], s["id"]): s for s in message["doc"]["sources"]}
-    assert sources[("plan", "ck_01")]["revision"] == 2
+    assert sources[("product", product["id"])]["revision"] == 1
     assert sources[("record", record["key"])]["revision"] == 1
     assert sources[("reference_document", reference["key"])]["source"] == "saved"
     assert ("attachment", file_id) in sources and ("web", "https://example.com/a") in sources
@@ -127,14 +127,15 @@ async def test_document_sources_and_changes(setup, use_runtime, db):
     saved = (await client.post(f"{url}/items/document", json={"message_id": str(message["_id"])})).json()
     changes_url = f"{url}/items/document/{saved['key']}/changes"
     status = {(c["type"], c["id"]): c["status"] for c in (await client.get(changes_url)).json()["changes"]}
-    assert status[("plan", "ck_01")] == "unchanged" and status[("record", record["key"])] == "unchanged"
+    assert status[("product", product["id"])] == "unchanged" and status[("record", record["key"])] == "unchanged"
     assert status[("attachment", file_id)] == "unchanged" and status[("web", "https://example.com/a")] == "unavailable"
 
-    await client.put(f"{url}/items/plan/ck_01", json={"content": "칠보 팔찌 2", "revision": 2})
+    res = await client.put(f"{url}/products/{product['id']}", json={"name": "칠보 팔찌 2", "revision": 1})
+    assert res.status_code == 200, res.text
     await client.delete(f"{url}/items/record/{record['key']}", params={"revision": 1})
     await client.delete(f"/assets/{file_id}")
     status = {(c["type"], c["id"]): c["status"] for c in (await client.get(changes_url)).json()["changes"]}
-    assert status[("plan", "ck_01")] == "changed"
+    assert status[("product", product["id"])] == "changed"
     assert status[("record", record["key"])] == "unavailable"
     assert status[("attachment", file_id)] == "unavailable"
 

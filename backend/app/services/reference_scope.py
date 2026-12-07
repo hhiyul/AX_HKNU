@@ -3,7 +3,7 @@ from copy import deepcopy
 
 from pymongo import ReturnDocument
 
-from app.schemas.ai_scope import ReferenceScope
+from app.schemas.ai_scope import RETIRED_KINDS, ReferenceScope
 from app.services import conversations
 from app.services.store import conflict, utcnow
 
@@ -11,15 +11,24 @@ from app.services.store import conflict, utcnow
 def kind_of(key: str) -> str:
     if key.startswith("ref:"):
         return kind_of(key.split(":", 2)[-1])
-    if key.startswith("ck_"):
-        return "plan"
     head = key.split(":", 1)[0]
-    return {"project_basic": "project", "linked_brand": "brand", "doc": "document", "tasks": "task",
+    return {"project_basic": "project", "linked_brand": "brand", "products": "product", "doc": "document", "tasks": "task",
             "project_memo": "memo", "reference_document": "document", "attachments_not_read": "file"}.get(head, head)
 
 
+def retired(key: str) -> bool:
+    """예전 상품기획 6단계(ck_01~ck_06)와 원가 계산(economics) 출처. 지금은 제품 정보가 맡는다."""
+    return key.startswith("ck_") or key == "economics" or key.startswith("ref:") and key.split(":", 2)[-1].startswith("ck_")
+
+
 def normalize(scope: dict | None) -> dict:
-    return ReferenceScope.model_validate(scope or {}).model_dump()
+    """저장된 참고 범위를 지금 규칙에 맞춘다. 없어진 종류(plan·economics)와 그 출처 제외 목록은 버린다."""
+    scope = dict(scope or {})
+    if "kinds" in scope:
+        scope["kinds"] = [kind for kind in scope["kinds"] if kind not in RETIRED_KINDS]
+    if "excluded" in scope:
+        scope["excluded"] = [key for key in scope["excluded"] if not retired(key)]
+    return ReferenceScope.model_validate(scope).model_dump()
 
 
 def allows(scope: dict, key: str) -> bool:

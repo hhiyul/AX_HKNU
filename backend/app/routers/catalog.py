@@ -1,10 +1,21 @@
 from fastapi import APIRouter, Depends
-from app.deps import Workspace, Once
+from pymongo.asynchronous.database import AsyncDatabase
+from app.db import get_db
+from app.deps import Workspace, Once, current_user
+from app.services.store import get_owned_brand
 from app.schemas import catalog as schema
 from app.schemas.common import to_api
 from app.services import catalog
 
 router = APIRouter(prefix="/projects/{project_id}", tags=["catalog"])
+account_router = APIRouter(prefix="/products", tags=["catalog"])
+
+
+@account_router.get("")
+async def account_products(brand_id: str | None = None, user: dict = Depends(current_user), db: AsyncDatabase = Depends(get_db)):
+    """여러 프로젝트의 등록 완료 제품(문서 라인업). brand_id를 주면 그 브랜드의 프로젝트만. 각 제품에 project_name이 붙는다."""
+    brand = (await get_owned_brand(db, user["_id"], brand_id))["_id"] if brand_id else None
+    return to_api(await catalog.account_products(db, user["_id"], brand))
 
 
 @router.get("/products")

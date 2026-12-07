@@ -1,19 +1,43 @@
 // AU-01 ~ AU-08 · AU-04R 로그인 · 회원가입 · 비밀번호 재설정
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { go } from '../lib/router.js'
-import { Button, Field, GoogleG, Notice, TextInput } from '../components/ui.jsx'
-import { googleLoginUrl, login, signup } from '../api/auth.js'
+import { Button, Field, Notice, TextInput } from '../components/ui.jsx'
+import { fetchGoogleConfig, googleLogin, login, signup } from '../api/auth.js'
 import { useSession } from '../lib/session.jsx'
 
-// 서버가 /#/login?error=... 로 돌려보낸 Google 로그인 오류
-const GOOGLE_ERRORS = {
-  google_config: 'Google 로그인이 아직 준비되지 않았어요. 이메일로 로그인해 주세요.',
-  google_cancelled: 'Google 로그인을 취소했어요.',
-  google_state: 'Google 로그인 시간이 지났어요. 다시 시도해 주세요.',
-  google_denied: 'Google 계정을 확인하지 못했어요. 다시 시도해 주세요.',
-  google_email: '이메일 인증이 끝난 Google 계정으로 로그인해 주세요.',
-  google_unavailable: 'Google에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.',
-  google_server: '서버 설정 문제로 로그인하지 못했어요. 잠시 후 다시 시도해 주세요.',
+const GSI_SRC = 'https://accounts.google.com/gsi/client'
+let gsiScript = null
+function loadGsi() {
+  if (window.google?.accounts?.id) return Promise.resolve()
+  if (!gsiScript) {
+    gsiScript = new Promise((resolve, reject) => {
+      const script = document.createElement('script')
+      script.src = GSI_SRC
+      script.async = true
+      script.onload = () => resolve()
+      script.onerror = () => {
+        gsiScript = null
+        reject(new Error('GSI_LOAD_FAILED'))
+      }
+      document.head.appendChild(script)
+    })
+  }
+  return gsiScript
+}
+
+// 서버에 GOOGLE_CLIENT_ID가 있으면 그 값을, 없으면 null(버튼을 숨긴다).
+function useGoogleClientId() {
+  const [clientId, setClientId] = useState(null)
+  useEffect(() => {
+    let alive = true
+    fetchGoogleConfig()
+      .then((config) => alive && setClientId(config?.client_id || null))
+      .catch(() => {}) // 설정을 못 읽으면 버튼만 숨기고 이메일 로그인은 그대로 쓴다.
+    return () => {
+      alive = false
+    }
+  }, [])
+  return clientId
 }
 
 function AuthLayout({ height = 594, centered, children }) {
@@ -65,14 +89,46 @@ function AuthActions({ primary, onPrimary, links = [], type = 'button', disabled
   )
 }
 
-function GoogleButton() {
-  return (
-    <button type="button" className="auth__google" onClick={() => window.location.assign(googleLoginUrl())}>
-      <GoogleG />
-      <span className="grow center t-14m">Google로 로그인</span>
-      <span style={{ width: 20 }} />
-    </button>
-  )
+// Google 공식 버튼(Google Identity Services). 받은 ID 토큰을 서버 /auth/google 로 보내 로그인한다.
+function GoogleButton({ clientId, onSignedIn, onError }) {
+  const box = useRef(null)
+  const handlers = useRef({ onSignedIn, onError })
+  useEffect(() => {
+    handlers.current = { onSignedIn, onError }
+  })
+  useEffect(() => {
+    let alive = true
+    loadGsi()
+      .then(() => {
+        if (!alive || !box.current) return
+        window.google.accounts.id.initialize({
+          client_id: clientId,
+          ux_mode: 'popup',
+          callback: async ({ credential }) => {
+            try {
+              await handlers.current.onSignedIn(await googleLogin(credential))
+            } catch (err) {
+              handlers.current.onError(err.message)
+            }
+          },
+        })
+        window.google.accounts.id.renderButton(box.current, {
+          type: 'standard',
+          size: 'large',
+          shape: 'rectangular',
+          theme: 'outline',
+          text: 'signin_with',
+          locale: 'ko',
+          logo_alignment: 'center',
+          width: Math.min(400, box.current.offsetWidth || 400),
+        })
+      })
+      .catch(() => alive && handlers.current.onError('Google 로그인을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.'))
+    return () => {
+      alive = false
+    }
+  }, [clientId])
+  return <div ref={box} className="auth__google-gsi" />
 }
 
 function MethodDivider() {
@@ -86,13 +142,18 @@ function MethodDivider() {
 }
 
 /* AU-01 · AU-02 */
-export function SignIn({ query = {} }) {
+export function SignIn() {
   const { signedIn } = useSession()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [failed, setFailed] = useState(null)
   const [busy, setBusy] = useState(false)
-  const googleError = GOOGLE_ERRORS[query.error]
+  const clientId = useGoogleClientId()
+  const [googleError, setGoogleError] = useState(null)
+  const googleSignedIn = async (user) => {
+    await signedIn(user)
+    go('/workspace')
+  }
 
   const submit = async (e) => {
     e.preventDefault()
@@ -114,13 +175,13 @@ export function SignIn({ query = {} }) {
   return (
     <AuthLayout height={failed || googleError ? 689 : 594}>
       <Title>{failed ? '로그인 정보를 확인해주세요.' : '작업을 이어가세요.'}</Title>
-      <GoogleButton />
+      {clientId && <GoogleButton clientId={clientId} onSignedIn={googleSignedIn} onError={setGoogleError} />}
       {googleError && !failed && (
         <Notice tone="brand" title="Google 로그인" className="wfull">
           {googleError}
         </Notice>
       )}
-      <MethodDivider />
+      {clientId && <MethodDivider />}
       {failed && (
         <Notice tone="brand" title="이메일 또는 비밀번호를 확인해주세요." className="wfull">
           {failed}

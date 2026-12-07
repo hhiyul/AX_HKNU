@@ -9,12 +9,6 @@ from app.schemas.brands import BrandCreate, BrandUpdate
 from app.services.store import get_owned_brand, not_found, parse_object_id, remove_jobs
 from app.storage import delete_file
 
-# AI가 참고하는 브랜드 정보
-BRAND_AI_FIELDS = (
-    "name", "description", "target_customer", "keywords", "colors", "artist_name", "categories", "story",
-    "tones", "tone_example", "avoid_phrases",
-)
-
 
 def ensure_completable(brand: dict, changes: dict) -> None:
     merged = {**brand, **changes}

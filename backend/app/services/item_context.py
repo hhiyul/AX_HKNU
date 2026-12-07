@@ -12,7 +12,9 @@ async def get(db, project_id, doc_id, section_id):
     section = await db.doc_sections.find_one({"doc_id": doc["_id"], "section_id": section_id})
     context = section.get("assist_context") or {}
     default_refs = [{"type": "message", "id": str(doc["origin_message_id"])}] if doc.get("origin_message_id") and section_id == doc.get("origin_section_id") else []
-    return {"references": context.get("references", default_refs),
+    # 예전 기획 6단계(plan) 참고는 없어졌다. 저장된 값에 남아 있으면 빼고 돌려준다.
+    references = [r for r in context.get("references", default_refs) if r.get("type") != "plan"]
+    return {"references": references,
             "scope": reference_scope.normalize(context.get("scope", doc.get("origin_scope"))),
             "revision": context.get("revision", 0)}
 

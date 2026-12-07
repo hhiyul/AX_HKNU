@@ -19,6 +19,15 @@ class LoginRequest(RequestModel):
     password: str = Field(max_length=128)
 
 
+class GoogleLoginRequest(RequestModel):
+    # 구글이 화면에 준 ID 토큰(JWT)
+    credential: str = Field(min_length=1, max_length=4096)
+
+
+class GoogleConfigOut(BaseModel):
+    client_id: str | None
+
+
 Theme = Literal["light", "dark", "system"]
 
 
@@ -27,6 +36,12 @@ class ProfileUpdate(RequestModel):
     creator_name: CreatorName | None = None
     # 화면 테마. system은 기기 설정을 따른다.
     theme: Theme | None = None
+
+
+class EmailChange(RequestModel):
+    # 지금 비밀번호를 확인한 뒤 바꾼다. 이메일 인증은 아직 없다.
+    email: NormalizedEmail
+    password: str = Field(max_length=128)
 
 
 class UserOut(BaseModel):

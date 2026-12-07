@@ -79,16 +79,3 @@ async def test_deleting_project_removes_ledger_and_conversations(client, url, db
     assert res.status_code == 204, res.text
     assert await db.ledger_entries.count_documents({"project_id": project_id}) == 0
     assert await db.conversations.count_documents({"project_id": project_id}) == 0
-
-
-async def test_income_can_point_to_a_product_of_the_project(client, url):
-    product = (await client.post(f"{url}/products", json={"name": "칠보 팔찌"})).json()
-    entry = await add(client, url, product_id=product["id"])
-    assert entry["product_id"] == product["id"]
-    assert (await client.get(f"{url}/ledger")).json()["entries"][0]["product_id"] == product["id"]
-    assert (await add(client, url))["product_id"] is None
-    other = (await client.post("/projects", json={"name": "다른 프로젝트"})).json()
-    res = await client.post(f"/projects/{other['id']}/ledger", json={
-        "type": "income", "title": "판매", "amount": 1000, "date": "2026-11-20", "product_id": product["id"],
-    })
-    assert res.status_code == 404

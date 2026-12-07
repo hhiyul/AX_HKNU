@@ -45,6 +45,12 @@ async def get_asset(asset_id: str, user: dict = Depends(current_user), db: Async
     return to_api(await get_owned_asset(db, user["_id"], asset_id))
 
 
+@router.get("/{asset_id}/links")
+async def asset_links(asset_id: str, user: dict = Depends(current_user), db: AsyncDatabase = Depends(get_db)):
+    """이 파일을 쓰는 문서·SNS 글·정산 내역."""
+    return to_api(await service.asset_links(db, user["_id"], asset_id))
+
+
 @router.get("/{asset_id}/file")
 async def download_asset(asset_id: str, user: dict = Depends(current_user), db: AsyncDatabase = Depends(get_db)):
     asset = await get_owned_asset(db, user["_id"], asset_id)

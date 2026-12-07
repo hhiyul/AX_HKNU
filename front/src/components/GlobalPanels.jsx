@@ -63,7 +63,7 @@ const settingsFor = ({ brand, user, projects }) => ({
         '브랜드 정보',
         [
           ['기본 정보', brand ? [brand.name || '이름 없음', ...(brand.categories || [])].join(' · ') : '아직 만든 브랜드가 없어요.', '', brand ? '수정' : '', '/brand/basic'],
-          ['이야기와 표현 기준', '작업 이야기·말투·로고·채널', brand?.story || brand?.tones?.length ? '일부 입력' : '', brand ? '수정' : '', '/brand/extra'],
+          ['이야기와 표현 기준', '작업 이야기·말투·로고·채널', brand?.value || brand?.tones?.length ? '일부 입력' : '', brand ? '수정' : '', '/brand/extra'],
           ['새 브랜드', '다른 브랜드의 작업 공간을 만들어요.', '', '추가', '/brands/new'],
         ],
       ],

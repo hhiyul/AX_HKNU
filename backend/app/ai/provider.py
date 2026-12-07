@@ -274,16 +274,7 @@ class DemoProvider:
         return " / ".join(m["content"][:100] for m in messages)[:1000]
 
     async def stream(self, wire):
-        tools = wire.get("tools", [])
-        inputs = [item for item in wire.get("input", []) if isinstance(item, dict)]
-        already = any(item.get("type") == "function_call" and item.get("name") == "suggest_tasks" for item in inputs)
-        users = [item.get("content") for item in inputs if item.get("role") == "user"]
-        last_user = users[-1] if users else ""
-        if isinstance(last_user, list):
-            last_user = " ".join(part.get("text", "") for part in last_user if isinstance(part, dict))
-        # 할 일 제안 전용 실행이거나 채팅에서 할 일을 물었을 때 한 번만 후보를 낸다(도구 호출이 되풀이되지 않게).
-        wants = len(tools) == 1 or "할 일" in str(last_user)
-        if not already and wants and any(tool.get("name") == "suggest_tasks" for tool in tools):
+        if any(tool.get("name") == "suggest_tasks" for tool in wire.get("tools", [])):
             # 시연용 할 일 후보 하나(날짜 미정). 실제 일정은 사용자가 확인해야 생긴다.
             sample = {"tasks": [{"title": "제작처에 견적·가능 일정 확인", "date": None, "note": "시연용 후보"}]}
             yield {"type": "tool", "name": "suggest_tasks", "call_id": "demo-tasks",

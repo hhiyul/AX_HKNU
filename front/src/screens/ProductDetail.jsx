@@ -4,22 +4,38 @@ import { useState } from 'react'
 import { go } from '../lib/router.js'
 import { useProject, useSession } from '../lib/session.jsx'
 import { useLoad } from '../api/client.js'
-import { comma, getProduct, madeOf, num, optionLabel, stockOf, summarize, toBody, updateProduct, won } from '../api/products.js'
+import {
+  comma,
+  createRecord,
+  getProduct,
+  listStockRecords,
+  madeOf,
+  num,
+  optionLabel,
+  payState,
+  recordQty,
+  soldOf,
+  stockOf,
+  summarize,
+  toBody,
+  todayIso,
+  updateProduct,
+  won,
+} from '../api/products.js'
 import { AppShell, Page } from '../components/Shell.jsx'
-import { Button, ChipGroup, FormField, Icon, Modal } from '../components/ui.jsx'
+import { Button, ChipGroup, Choice, FormField, Icon, Modal } from '../components/ui.jsx'
 import { PhotoDialog, PhotoTiles, StateCard } from './Products.jsx'
 
 const dot = (iso) => (iso ? iso.replaceAll('-', '.') : '미정')
-const todayDot = () => {
-  const d = new Date()
-  return `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}`
-}
 const priceOf = (p, o) => o.sale_price ?? p.sale_price
 
-// 제품을 불러와 children(product, setProduct) 로 넘긴다. 불러오는 중·오류는 같은 틀 안에서 보여준다.
+// 제품과 그 제작·판매·조정 기록을 불러와 children(product, records, setProduct) 로 넘긴다. 불러오는 중·오류는 같은 틀 안에서 보여준다.
 function ProductLoader({ id, title = '제품 정보', children }) {
   const project = useProject()
-  const { data, error, loading, setData } = useLoad(() => getProduct(project.id, id), [project.id, id])
+  const { data, error, loading, setData } = useLoad(async () => {
+    const [product, records] = await Promise.all([getProduct(project.id, id), listStockRecords(project.id, { productId: id })])
+    return { product, records }
+  }, [project.id, id])
   if (loading || error) {
     return (
       <AppShell scope="project" active="products">
@@ -35,7 +51,7 @@ function ProductLoader({ id, title = '제품 정보', children }) {
       </AppShell>
     )
   }
-  return children(data, setData)
+  return children(data.product, data.records, (product) => setData((d) => ({ ...d, product })))
 }
 
 function Metrics({ items }) {
@@ -52,9 +68,13 @@ function Metrics({ items }) {
   )
 }
 
-function productMetrics(p, first = ['오늘 판매량', '—', '날짜별 판매 기록은 아직 지원하지 않아요']) {
+// 오늘 날짜의 판매 기록 수량
+const todaySold = (records) => records.filter((r) => r.type === 'sale' && r.date === todayIso()).reduce((n, r) => n + recordQty(r), 0)
+
+function productMetrics(p, records, first = ['오늘 판매량', `${todaySold(records)}개`, '오늘 날짜의 판매 기록']) {
   const s = summarize(p)
-  return [first, ['누적 판매량', `${s.sold}개`, '등록 때 입력한 판매 수량'], ['현재 재고', `${s.stock}개`, `제작 ${s.made} − 판매 ${s.sold}`]]
+  const adjusted = s.adjusted ? ` ${s.adjusted > 0 ? '+' : '−'} 조정 ${Math.abs(s.adjusted)}` : ''
+  return [first, ['누적 판매량', `${s.sold}개`, '기존 판매 수량 + 판매 기록'], ['현재 재고', `${s.stock}개`, `제작 ${s.made} − 판매 ${s.sold}${adjusted}`]]
 }
 
 function PriceTable({ product }) {
@@ -91,23 +111,57 @@ function PriceTable({ product }) {
 /* ── PRD-11 · 12 · 13 기록 대화상자 ── */
 // 날짜별 기록을 저장할 곳이 아직 없어서, 현재 수량만 보여주고 저장은 막아 둔다.
 const RECORD = {
-  production: { title: '제작 수량 기록', date: '제작일(필수)', qtyLabel: '추가 제작 수량', sign: 1, save: '제작 기록 저장' },
-  sale: { title: '판매 기록', date: '판매일(필수)', qtyLabel: '판매 수량', sign: -1, save: '판매 기록 저장' },
-  adjust: { title: '재고 조정', date: '조정일(필수)', qtyLabel: '감소 수량', sign: -1, save: '조정 기록 저장' },
+  production: { title: '제작 수량 기록', date: '제작일(필수)', qtyLabel: '추가 제작 수량', save: '제작 기록 저장' },
+  sale: { title: '판매 기록', date: '판매일(필수)', qtyLabel: '판매 수량', save: '판매 기록 저장' },
+  adjust: { title: '재고 조정', date: '조정일(필수)', qtyLabel: '조정 수량', save: '조정 기록 저장' },
+}
+const RECORD_ERRORS = {
+  NOT_ENOUGH_STOCK: '재고보다 많이 줄일 수 없어요. 수량을 확인해 주세요.',
+  STOCK_CHANGED: '그 사이 재고가 바뀌었어요. 화면을 새로 고친 뒤 다시 기록해 주세요.',
 }
 
-function RecordDialog({ kind, product, onClose }) {
+function RecordDialog({ kind, product, projectId, onClose }) {
   const c = RECORD[kind]
   const options = product.options || []
   const [qty, setQty] = useState(() => options.map(() => 0))
+  const [date, setDate] = useState(todayIso)
+  const [direction, setDirection] = useState('decrease')
+  const [reason, setReason] = useState('')
+  const [note, setNote] = useState('')
+  const [contact, setContact] = useState('')
+  const [paid, setPaid] = useState('')
+  const [paidDate, setPaidDate] = useState(todayIso)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
   const total = qty.reduce((s, q) => s + q, 0)
   const stock = options.reduce((s, o) => s + stockOf(o), 0)
   const sale = kind === 'sale'
+  const sign = kind === 'production' || (kind === 'adjust' && direction === 'increase') ? 1 : -1
   const setQ = (i) => (e) => {
     const v = Number(e.target.value.replace(/[^0-9]/g, '')) || 0
     setQty((a) => a.map((x, j) => (j === i ? v : x)))
   }
   const saleAmount = options.reduce((s, o, i) => s + qty[i] * (priceOf(product, o) || 0), 0)
+  const paidAmount = num(paid) || 0
+  const save = async () => {
+    const lines = qty.map((quantity, option_index) => ({ option_index, quantity })).filter((l) => l.quantity > 0)
+    if (!date) return setError(`${c.date.replace('(필수)', '')}을 입력해 주세요.`)
+    if (!lines.length) return setError('수량을 1개 이상 입력해 주세요.')
+    if (kind === 'adjust' && !reason.trim()) return setError('조정 사유를 입력해 주세요.')
+    if (sale && paidAmount > saleAmount) return setError('받은 금액이 판매 금액보다 많아요.')
+    const body = { type: kind, date, lines, note: note.trim() }
+    if (kind === 'adjust') Object.assign(body, { direction, reason: reason.trim() })
+    if (sale) Object.assign(body, { contact_name: contact.trim(), paid_amount: paidAmount, paid_date: paidAmount ? paidDate || date : null })
+    setSaving(true)
+    setError('')
+    try {
+      const { record } = await createRecord(projectId, product.id, body)
+      go(`/products/${product.id}/saved?record=${record.id}`)
+    } catch (err) {
+      setError(RECORD_ERRORS[err.code] || err.message)
+      setSaving(false)
+    }
+  }
   return (
     <Modal width={960} radius={8} onClose={onClose} style={{ borderColor: 'var(--ax-border-subtle)' }}>
       <div className="col g8">
@@ -117,22 +171,44 @@ function RecordDialog({ kind, product, onClose }) {
             <Icon name="x" size={20} />
           </button>
         </div>
-        <p className="t-16r">{`${product.name} · 수량을 입력한 옵션만 이번 기록에 반영합니다.`}</p>
+        <p className="t-16r">{`${product.name} · 수량을 입력한 옵션만 이번 기록에 반영합니다. 저장한 기록은 고치거나 지울 수 없어요.`}</p>
       </div>
-      <div className="alert">
-        <p className="t-14m">날짜별 제작·판매·재고 조정 기록은 아직 저장할 수 없어요. 지금은 반영 결과만 미리 계산해 볼 수 있어요.</p>
-      </div>
-      <div className="row g16">
+      <div className="row g16" style={{ alignItems: 'flex-end', flexWrap: 'wrap' }}>
         <label className="field" style={{ width: 288 }}>
           <span className="field__label">{c.date}</span>
-          <input className="input input--r8" defaultValue={todayDot()} />
+          <input className="input input--r8" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
         </label>
+        {kind === 'adjust' && (
+          <div className="col g8">
+            <span className="field__label">증감</span>
+            <div className="row g12" style={{ height: 48, alignItems: 'center' }}>
+              <Choice selected={direction === 'decrease'} onClick={() => setDirection('decrease')}>
+                감소
+              </Choice>
+              <Choice selected={direction === 'increase'} onClick={() => setDirection('increase')}>
+                증가
+              </Choice>
+            </div>
+          </div>
+        )}
+        {kind === 'adjust' && (
+          <label className="field grow">
+            <span className="field__label">조정 사유(필수)</span>
+            <input className="input input--r8" value={reason} maxLength={200} placeholder="예: 파손, 샘플 증정, 실사 차이" onChange={(e) => setReason(e.target.value)} />
+          </label>
+        )}
+        {sale && (
+          <label className="field" style={{ width: 288 }}>
+            <span className="field__label">판매처·구매자(선택)</span>
+            <input className="input input--r8" value={contact} maxLength={200} placeholder="예: 플리마켓 현장 판매" onChange={(e) => setContact(e.target.value)} />
+          </label>
+        )}
       </div>
       <div className="preview-box">
         {sale ? (
           <p className="t-16sb">{`판매 ${total}개 · ${won(saleAmount)} · 재고 ${stock} → ${stock - total}개`}</p>
         ) : (
-          <p className="t-16sb">{`재고 ${stock} → ${stock + c.sign * total}개`}</p>
+          <p className="t-16sb">{`재고 ${stock} → ${stock + sign * total}개`}</p>
         )}
       </div>
       <div className="record-table">
@@ -144,11 +220,12 @@ function RecordDialog({ kind, product, onClose }) {
           <p style={{ width: 136 }}>변경 후 재고</p>
         </div>
         {options.map((o, i) => (
-          <div key={o.name} className="row g16 record-table__row">
+          <div key={o.name + i} className="row g16 record-table__row">
             <p className="t-14r grow">{optionLabel(o)}</p>
             <p className="t-14r" style={{ width: 144 }}>{`${stockOf(o)}개`}</p>
             <input
               className="cell-input cell-input--num"
+              inputMode="numeric"
               aria-label={`${optionLabel(o)} ${c.qtyLabel}`}
               style={{ width: 144, height: 44, background: 'var(--ax-bg-surface)' }}
               value={qty[i]}
@@ -159,16 +236,42 @@ function RecordDialog({ kind, product, onClose }) {
                 {won(qty[i] * (priceOf(product, o) || 0))}
               </p>
             )}
-            <p className="t-14r" style={{ width: 136 }}>{`${stockOf(o) + c.sign * qty[i]}개`}</p>
+            <p className={`t-14r ${stockOf(o) + sign * qty[i] < 0 ? 'c-brand' : ''}`} style={{ width: 136 }}>{`${stockOf(o) + sign * qty[i]}개`}</p>
           </div>
         ))}
       </div>
+      {sale && (
+        <div className="row g16">
+          <label className="field" style={{ width: 288 }}>
+            <span className="field__label">판매하면서 받은 금액(선택)</span>
+            <input className="input input--r8" inputMode="numeric" value={comma(paid)} placeholder="0" onChange={(e) => setPaid(e.target.value)} />
+          </label>
+          {paidAmount > 0 && (
+            <label className="field" style={{ width: 288 }}>
+              <span className="field__label">입금일</span>
+              <input className="input input--r8" type="date" value={paidDate} onChange={(e) => setPaidDate(e.target.value)} />
+            </label>
+          )}
+          <p className="t-13r c-secondary" style={{ alignSelf: 'flex-end', paddingBottom: 14 }}>
+            받은 금액은 정산 수입으로 남고, 나머지는 정산의 ‘아직 받을 금액’에 표시돼요.
+          </p>
+        </div>
+      )}
+      <label className="field">
+        <span className="field__label">메모(선택)</span>
+        <input className="input input--r8" value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} />
+      </label>
+      {error && (
+        <p className="t-14r c-brand" role="alert">
+          {error}
+        </p>
+      )}
       <div className="row g16" style={{ justifyContent: 'flex-end' }}>
-        <Button variant="text" onClick={onClose}>
+        <Button variant="text" disabled={saving} onClick={onClose}>
           닫기
         </Button>
-        <Button disabled title="아직 저장할 수 없어요">
-          {c.save}
+        <Button disabled={saving} onClick={save}>
+          {saving ? '저장하는 중…' : c.save}
         </Button>
       </div>
     </Modal>
@@ -177,10 +280,10 @@ function RecordDialog({ kind, product, onClose }) {
 
 /* ── PRD-10 제품 상세 ── */
 export function ProductDetail({ id, query }) {
-  return <ProductLoader id={id}>{(p) => <DetailView p={p} initialDialog={query?.dialog} />}</ProductLoader>
+  return <ProductLoader id={id}>{(p, records) => <DetailView p={p} records={records} initialDialog={query?.dialog} />}</ProductLoader>
 }
 
-function DetailView({ p, initialDialog }) {
+function DetailView({ p, records, initialDialog }) {
   const { project, projectBrand } = useSession()
   const [dialog, setDialog] = useState(RECORD[initialDialog] ? initialDialog : null)
   const draft = p.status === 'draft'
@@ -188,7 +291,7 @@ function DetailView({ p, initialDialog }) {
   const colors = [...new Set(options.map((o) => o.color).filter(Boolean))]
   const sizes = [...new Set(options.map((o) => o.size).filter(Boolean))]
   return (
-    <AppShell scope="project" active="products" overlay={dialog && <RecordDialog kind={dialog} product={p} onClose={() => setDialog(null)} />}>
+    <AppShell scope="project" active="products" overlay={dialog && <RecordDialog kind={dialog} product={p} projectId={project.id} onClose={() => setDialog(null)} />}>
       <Page
         title={p.name || '이름 없는 제품'}
         sub={[projectBrand?.name, project.name, draft ? '작성 중' : '등록 완료'].filter(Boolean).join(' · ')}
@@ -231,7 +334,7 @@ function DetailView({ p, initialDialog }) {
         }
       >
         <div className="col g16">
-          <Metrics items={productMetrics(p)} />
+          <Metrics items={productMetrics(p, records)} />
           <p className="t-14r">제품별 수량은 옵션별 수량을 합산합니다.</p>
         </div>
         <section className="col g24">
@@ -258,7 +361,7 @@ function DetailView({ p, initialDialog }) {
                   {madeOf(o)}
                 </p>
                 <p className="grow" style={{ paddingLeft: 16 }}>
-                  {o.sold_quantity ?? 0}
+                  {soldOf(o)}
                 </p>
                 <p className={`grow ${o.replenishment_threshold != null && stockOf(o) <= o.replenishment_threshold ? 'c-brand' : ''}`} style={{ paddingLeft: 16 }}>
                   {stockOf(o)}
@@ -336,65 +439,114 @@ function HistoryRow({ date, type, option, delta, after, text, bold }) {
 }
 
 const baseLine = (p) => {
-  const s = summarize(p)
-  return `기초 수량 기준: ${dot(p.quantity_date)} · 제작 ${s.made}개 / 기존 누적 판매 ${s.sold}개 / 재고 ${s.stock}개`
+  const base = (p.options || []).reduce(
+    (t, o) => ({ made: t.made + (o.initial_quantity || 0) + (o.produced_quantity || 0), sold: t.sold + (o.sold_quantity || 0) }),
+    { made: 0, sold: 0 },
+  )
+  return `기초 수량 기준: ${dot(p.quantity_date)} · 제작 ${base.made}개 / 기존 누적 판매 ${base.sold}개 / 재고 ${base.made - base.sold}개`
 }
 
+const TYPE_LABEL = { production: '제작', sale: '판매', adjust: '조정' }
+const recordSign = (r) => (r.type === 'production' || (r.type === 'adjust' && r.direction === 'increase') ? 1 : -1)
+function recordText(r) {
+  const qty = recordQty(r)
+  const parts =
+    r.type === 'sale'
+      ? [`판매 ${qty}개 · ${won(r.amount)}`, payState(r), r.contact_name]
+      : r.type === 'adjust'
+        ? [`${r.direction === 'increase' ? '증가' : '감소'} ${qty}개`, r.reason]
+        : [`추가 제작 ${qty}개`]
+  return [...parts, r.note].filter(Boolean).join(' · ')
+}
+// 기록 한 건을 옵션별 이력 줄로 나눈다.
+const recordRows = (r) =>
+  (r.lines || []).map((l, i) => ({
+    key: `${r.id}-${i}`,
+    date: dot(r.date),
+    type: TYPE_LABEL[r.type],
+    option: l.option_name,
+    delta: `${recordSign(r) > 0 ? '+' : '−'}${l.quantity}개`,
+    after: `${l.stock_after}개`,
+    text: recordText(r),
+  }))
+
 /* ── PRD-11S · PRD-13S 저장 완료 ── */
-// 기록을 저장할 수 없으니, 저장된 기록이 없다는 사실과 현재 수량만 보여준다.
-export function RecordSaved({ id }) {
+export function RecordSaved({ id, query }) {
   return (
     <ProductLoader id={id} title="기록 확인">
-      {(p) => (
-        <AppShell scope="project" active="products">
-          <Page
-            title="저장한 기록이 없어요"
-            sub={p.name}
-            width={1440}
-            actions={
-              <div className="row g12">
-                <Button variant="secondary" size="sm" onClick={() => go(`/products/${p.id}`)}>
-                  제품 정보로 돌아가기
-                </Button>
-                <Button variant="secondary" size="sm" onClick={() => go('/home')}>
-                  프로젝트 홈
-                </Button>
-              </div>
-            }
-          >
-            <Metrics items={productMetrics(p, ['최근 판매량', '—', '날짜별 판매 기록은 아직 지원하지 않아요'])} />
-            <StateCard title="제작·판매·재고 조정 기록은 아직 저장할 수 없어요.">지금 보이는 수량은 제품 등록 때 입력한 기초 수량이에요.</StateCard>
-            <div className="col g12 t-14r">
-              <p>{baseLine(p)}</p>
-            </div>
-          </Page>
-        </AppShell>
-      )}
+      {(p, records) => {
+        const record = records.find((r) => r.id === query?.record)
+        return (
+          <AppShell scope="project" active="products">
+            <Page
+              title={record ? `${TYPE_LABEL[record.type]} 기록을 저장했어요` : '기록을 찾지 못했어요'}
+              sub={p.name}
+              width={1440}
+              actions={
+                <div className="row g12">
+                  <Button variant="secondary" size="sm" onClick={() => go(`/products/${p.id}/history`)}>
+                    변동 이력 보기
+                  </Button>
+                  <Button variant="secondary" size="sm" onClick={() => go(`/products/${p.id}`)}>
+                    제품 정보로 돌아가기
+                  </Button>
+                  <Button variant="secondary" size="sm" onClick={() => go('/home')}>
+                    프로젝트 홈
+                  </Button>
+                </div>
+              }
+            >
+              <Metrics items={productMetrics(p, records)} />
+              {record ? (
+                <div className="card" style={{ padding: 0, gap: 0 }}>
+                  <HistoryHead />
+                  {recordRows(record).map(({ key, ...h }) => (
+                    <HistoryRow key={key} {...h} bold />
+                  ))}
+                  {record.type === 'sale' && (
+                    <p className="t-14r" style={{ padding: 24 }}>
+                      {`판매 금액 ${won(record.amount)} 중 받은 금액 ${won(record.paid_amount)} · 남은 금액 ${won(record.unpaid_amount)}`}
+                      {record.unpaid_amount > 0 && ' — 남은 금액은 정산 관리에서 입금을 추가할 수 있어요.'}
+                    </p>
+                  )}
+                </div>
+              ) : (
+                <StateCard title="이 기록을 찾지 못했어요.">변동 이력에서 저장한 기록을 확인해 주세요.</StateCard>
+              )}
+            </Page>
+          </AppShell>
+        )
+      }}
     </ProductLoader>
   )
 }
 
 /* ── PRD-14 수량 변동 이력 ── */
-// 지금 남아 있는 기록은 등록 때 입력한 기초 수량뿐이다.
 export function ProductHistory({ id }) {
-  return <ProductLoader id={id} title="수량 변동 이력">{(p) => <HistoryView p={p} />}</ProductLoader>
+  return <ProductLoader id={id} title="수량 변동 이력">{(p, records) => <HistoryView p={p} records={records} />}</ProductLoader>
 }
 
-function HistoryView({ p }) {
+const TABS = { 전체: null, 제작: 'production', 판매: 'sale', 조정: 'adjust' }
+
+function HistoryView({ p, records }) {
   const [tab, setTab] = useState('전체')
   const registered = p.status === 'registered'
   const base = registered
-    ? (p.options || []).map((o) => ({
-        key: o.name,
-        date: dot(p.quantity_date),
-        type: '기초',
-        option: optionLabel(o),
-        delta: `+${madeOf(o)}개`,
-        after: `${stockOf(o)}개`,
-        text: `기초 수량 등록 · 제작 ${madeOf(o)}개 / 기존 판매 ${o.sold_quantity ?? 0}개`,
-      }))
+    ? (p.options || []).map((o, i) => {
+        const made = (o.initial_quantity || 0) + (o.produced_quantity || 0)
+        return {
+          key: `base-${i}`,
+          date: dot(p.quantity_date),
+          type: '기초',
+          option: optionLabel(o),
+          delta: `+${made}개`,
+          after: `${made - (o.sold_quantity || 0)}개`,
+          text: `기초 수량 등록 · 제작 ${made}개 / 기존 판매 ${o.sold_quantity ?? 0}개`,
+        }
+      })
     : []
-  const rows = tab === '전체' ? base : []
+  const kind = TABS[tab]
+  const rows = [...records.filter((r) => !kind || r.type === kind).flatMap(recordRows), ...(kind ? [] : base)]
   return (
     <AppShell scope="project" active="products">
       <Page
@@ -409,11 +561,11 @@ function HistoryView({ p }) {
         }
         sub={`${p.name}의 제작·판매·재고 조정 내역을 확인하세요.`}
       >
-        <Metrics items={productMetrics(p, ['최근 판매 수량', '—', '날짜별 판매 기록은 아직 지원하지 않아요'])} />
+        <Metrics items={productMetrics(p, records)} />
         <div className="card" style={{ padding: 0, gap: 0 }}>
           <div className="row between" style={{ padding: '16px 24px' }}>
             <div className="row g8">
-              {['전체', '제작', '판매', '조정'].map((t) => (
+              {Object.keys(TABS).map((t) => (
                 <button key={t} type="button" className="tab-pill" aria-pressed={tab === t} onClick={() => setTab(t)}>
                   {t}
                 </button>
@@ -423,16 +575,17 @@ function HistoryView({ p }) {
           <HistoryHead />
           {rows.length === 0 && (
             <p className="t-14r c-secondary" style={{ padding: 24 }}>
-              {tab === '전체' ? '아직 남은 수량 기록이 없어요.' : '이 유형의 기록이 아직 없어요. 날짜별 기록 저장은 아직 지원하지 않아요.'}
+              {tab === '전체' ? '아직 남은 수량 기록이 없어요.' : '이 유형의 기록이 아직 없어요.'}
             </p>
           )}
           {rows.map(({ key, ...h }) => (
             <HistoryRow key={key} {...h} />
           ))}
-          <div className="col g12 t-13r c-secondary" style={{ padding: 24 }}>
-            {registered && <p>{baseLine(p)}</p>}
-            <p>제작·판매·재고 조정을 날짜별로 기록하는 기능은 준비 중이에요.</p>
-          </div>
+          {registered && (
+            <div className="col g12 t-13r c-secondary" style={{ padding: 24 }}>
+              <p>{baseLine(p)}</p>
+            </div>
+          )}
         </div>
       </Page>
     </AppShell>

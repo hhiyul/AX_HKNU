@@ -67,13 +67,13 @@ async def test_assist_makes_candidate_without_touching_section(doc, use_runtime,
 
 async def test_only_selected_references_are_sent(doc, use_runtime):
     client, url = doc["client"], doc["url"]
-    await client.put(f"{url}/items/plan/ck_01", json={"content": "비밀 기획 메모", "revision": 1})
-    await client.put(f"{url}/items/plan/ck_05", json={"content": "확정가 35,000원", "amount": 35000, "revision": 1})
+    await client.post(f"{url}/products", json={"name": "비밀 반지", "intent": "비밀 기획 메모"})
+    picked = (await client.post(f"{url}/products", json={"name": "칠보 팔찌", "intent": "확정가 35,000원"})).json()
     await client.put(f"{doc['base']}/sections/F01", json={"text": "칠보 팔찌 소개글", "revision": 0})
     await client.post(f"{url}/messages", json={"content": "예전 자유 대화"})
     provider = FakeProvider([answer("후보")])
     references = [
-        {"type": "plan", "id": "ck_05"},
+        {"type": "product", "id": picked["id"]},
         {"type": "section", "id": "F01"},
         {"type": "note", "text": "견적서 발췌: 포장 500원"},
     ]
@@ -87,7 +87,7 @@ async def test_only_selected_references_are_sent(doc, use_runtime):
 
 
 @pytest.mark.parametrize("reference,status", [
-    ({"type": "plan", "id": "ck_09"}, 422),
+    ({"type": "plan", "id": "ck_01"}, 422),
     ({"type": "section", "id": "Z01"}, 404),
     ({"type": "record", "id": "nope"}, 404),
     ({"type": "message", "id": "0" * 24}, 404),
@@ -150,7 +150,7 @@ async def test_failed_assist_leaves_no_candidate(doc, use_runtime):
 
 
 async def test_tool_calls_are_not_allowed_in_assist(doc, use_runtime):
-    runtime = use_runtime(FakeProvider([[tool_call("read_project_sections", {"keys": ["ck_01"]}), COMPLETED]]))
+    runtime = use_runtime(FakeProvider([[tool_call("read_project_sections", {"keys": ["products"]}), COMPLETED]]))
     run_id = await assist(doc, runtime)
     assert (await doc["client"].get(f"{doc['url']}/runs/{run_id}")).json()["error_code"] == "TOOL_NOT_ALLOWED"
 

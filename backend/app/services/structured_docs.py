@@ -225,3 +225,27 @@ async def compose(db: AsyncDatabase, project_id: ObjectId, doc_id: str) -> dict:
         "text": "\n\n".join(chunks),
         "has_unsaved_drafts": any(s.get("draft") is not None for s in stored.values()),
     }
+
+
+IMAGE_TYPES = ("image/png", "image/jpeg", "image/webp")
+
+
+async def save_images(db: AsyncDatabase, user_id: ObjectId, project_id: ObjectId, doc_id: str, images: list, revision: int) -> dict:
+    """문서 이미지 목록과 편집값을 통째로 저장한다. 원본 파일은 바꾸지 않는다."""
+    doc = await get_doc(db, project_id, doc_id, active=True)
+    stored = []
+    for image in images:
+        asset = await db.assets.find_one({"_id": parse_object_id(image.asset_id), "user_id": user_id})
+        if asset is None or asset.get("mime_type") not in IMAGE_TYPES:
+            raise AppError(422, "INVALID_IMAGE", "접근 가능한 이미지를 선택해 주세요.")
+        stored.append({"asset_id": asset["_id"], "edit": {**image.edit.model_dump(), "rotate": image.edit.rotate % 360}})
+    if len({i["asset_id"] for i in stored}) != len(stored):
+        raise AppError(422, "DUPLICATE_IMAGE", "같은 이미지를 두 번 넣을 수 없습니다.")
+    updated = await db.structured_docs.find_one_and_update(
+        {"_id": doc["_id"], "revision": revision},
+        {"$set": {"images": stored, "updated_at": utcnow()}, "$inc": {"revision": 1}},
+        return_document=ReturnDocument.AFTER,
+    )
+    if updated is None:
+        raise conflict()
+    return await doc_view(db, updated)

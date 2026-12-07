@@ -5,12 +5,19 @@ import { useProject } from '../lib/session.jsx'
 import { useLoad } from '../api/client.js'
 import { createTask, deleteTask, listTasks, restoreTask, today, updateTask } from '../api/tasks.js'
 import { AppShell } from '../components/Shell.jsx'
-import { Button, FormField, Icon, Toast } from '../components/ui.jsx'
+import { Button, Choice, FormField, Icon, Toast } from '../components/ui.jsx'
 
 const COLORS = ['#6e0000', '#990000', '#cf8686', '#848484', '#222222']
 const DOW = ['월', '화', '수', '목', '금', '토', '일']
 const DOW_FULL = ['일요일', '월요일', '화요일', '수요일', '목요일', '금요일', '토요일']
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
+// 반복은 만들 때만 고른다. 회차마다 일정이 하나씩 생긴다(매주 12회, 매월 6회).
+const REPEATS = [
+  ['none', '반복 없음'],
+  ['weekly', '매주'],
+  ['monthly', '매월'],
+]
+const repeatLabel = (r) => (REPEATS.find(([k]) => k === r) || REPEATS[0])[1]
 
 const pad = (n) => String(n).padStart(2, '0')
 const key = (y, m, d) => `${y}-${pad(m + 1)}-${pad(d)}`
@@ -28,7 +35,7 @@ const errorText = (e) => (e.status === 409 ? '다른 곳에서 이 할 일이 �
 // 할 일 저장. 수정이면 바뀐 값만 보낸다.
 async function saveTask(projectId, f, original) {
   const body = { title: f.title.trim(), date: f.date, note: f.note.trim() }
-  if (!original) return createTask(projectId, body)
+  if (!original) return createTask(projectId, { ...body, repeat: f.repeat || 'none' })
   return updateTask(projectId, original.id, { ...body, revision: original.revision })
 }
 
@@ -50,6 +57,7 @@ function TaskForm({ initial, projectName, busy, error, onCancel, onSave }) {
         <p className="t-14m">소속</p>
         <p className="t-14r">{projectName}</p>
       </div>
+      <RepeatField value={f.repeat} locked={f.locked} onChange={set('repeat')} />
       <FormField multiline label="메모" placeholder="메모를 입력하세요." value={f.note} onChange={set('note')} />
       {error && <p className="field__error">{error}</p>}
       <div className="row g12">
@@ -68,6 +76,25 @@ function TaskForm({ initial, projectName, busy, error, onCancel, onSave }) {
           {busy ? '저장 중…' : '할 일 저장'}
         </Button>
       </div>
+    </div>
+  )
+}
+
+function RepeatField({ value = 'none', locked, onChange }) {
+  return (
+    <div className="col g8">
+      <p className="t-14m">반복</p>
+      {locked ? (
+        <p className="t-14r">{`${repeatLabel(value)} · 반복은 만들 때만 정할 수 있어요.`}</p>
+      ) : (
+        <div className="row g12">
+          {REPEATS.map(([k, l]) => (
+            <Choice key={k} selected={value === k} onClick={() => onChange(k)}>
+              {l}
+            </Choice>
+          ))}
+        </div>
+      )}
     </div>
   )
 }
@@ -155,7 +182,8 @@ export default function Schedule({ query }) {
   const save = (f) =>
     run(async () => {
       const saved = await saveTask(project.id, f, panel.task)
-      putActive(saved)
+      if (!panel.task && saved.repeat && saved.repeat !== 'none') reload()
+      else putActive(saved)
       pickDate(saved.date)
       setPanel({ mode: 'view', task: saved })
     }, panel.task ? '할 일을 수정했어요.' : '할 일을 추가했어요.')
@@ -236,7 +264,11 @@ export default function Schedule({ query }) {
       {head(dayTitle, `할 일 ${byDate(sel).length}개`)}
       <TaskForm
         key={panel.task?.id || sel}
-        initial={panel.task ? { title: panel.task.title, date: panel.task.date, note: panel.task.note || '' } : { title: '', date: sel, note: '' }}
+        initial={
+          panel.task
+            ? { title: panel.task.title, date: panel.task.date, note: panel.task.note || '', repeat: panel.task.repeat || 'none', locked: true }
+            : { title: '', date: sel, note: '', repeat: 'none' }
+        }
         projectName={project.name}
         busy={busy}
         error={actionError}
@@ -249,6 +281,7 @@ export default function Schedule({ query }) {
       {head(panel.task.title, `${dotted(panel.task.date)} · ${stateOf(panel.task, now)}`)}
       {[
         ['소속', project.name],
+        ['반복', repeatLabel(panel.task.repeat)],
         ['등록 경로', sourceOf(panel.task)],
         ['메모', panel.task.note || '메모 없음'],
       ].map(([l, v]) => (
@@ -540,7 +573,7 @@ export function ScheduleTask({ query }) {
   const { data, error, loading } = useLoad(() => (query.id ? listTasks(project.id) : Promise.resolve(null)), [project.id, query.id])
   const original = query.id ? data?.find((t) => t.id === query.id) : null
   const [f, setF] = useState(
-    () => readDraft(scope) || { title: query.title || '', date: DATE_RE.test(query.date || '') ? query.date : today(), note: query.note || '' },
+    () => readDraft(scope) || { title: query.title || '', date: DATE_RE.test(query.date || '') ? query.date : today(), note: query.note || '', repeat: 'none' },
   )
   const [touched, setTouched] = useState(() => !!readDraft(scope))
   const [err, setErr] = useState(null)
@@ -550,7 +583,7 @@ export function ScheduleTask({ query }) {
   const [filled, setFilled] = useState(null)
   if (original && filled !== original.id) {
     setFilled(original.id)
-    if (!touched) setF({ title: original.title, date: original.date, note: original.note || '' })
+    if (!touched) setF({ title: original.title, date: original.date, note: original.note || '', repeat: original.repeat || 'none' })
   }
   const set = (k) => (v) => {
     setTouched(true)
@@ -604,6 +637,7 @@ export function ScheduleTask({ query }) {
                   <p className="t-14m">소속</p>
                   <p className="t-14r">{project.name}</p>
                 </div>
+                <RepeatField value={f.repeat} locked={!!original} onChange={set('repeat')} />
                 <FormField multiline label="메모" placeholder="메모를 입력하세요." value={f.note} onChange={set('note')} />
               </div>
               <div className="row g12">

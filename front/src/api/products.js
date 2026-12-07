@@ -1,12 +1,27 @@
 // 백엔드 /projects/{id}/products (backend/app/routers/catalog.py, schemas/catalog.py) · /assets
 // 저장은 언제나 제품 전체를 보낸다(PUT). 등록(registered) 후에는 옵션 수량·기준일을 바꿀 수 없다.
-// 날짜별 제작·판매·재고 조정 기록은 백엔드에 아직 없다(제품 정본만 관리).
+// 등록 후 제작·판매·재고 조정은 /projects/{id}/products/{pid}/records 로 남긴다(backend/app/routers/stock.py).
+// 기록은 고치거나 지우지 않는다. 기록이 옵션의 recorded_produced·recorded_sold·adjusted_quantity·inventory 를 바꾼다.
 import { BASE, get, post, put } from './client.js'
 
 export const listProducts = (projectId) => get(`/projects/${projectId}/products`)
 export const getProduct = (projectId, id) => get(`/projects/${projectId}/products/${id}`)
 export const createProduct = (projectId, body) => post(`/projects/${projectId}/products`, body)
 export const updateProduct = (projectId, id, body) => put(`/projects/${projectId}/products/${id}`, body)
+
+// 기록 남기기 → { record, product }. 재고보다 많이 줄이면 422 NOT_ENOUGH_STOCK, 그 사이 바뀌면 409 STOCK_CHANGED.
+export const createRecord = (projectId, productId, body) =>
+  post(`/projects/${projectId}/products/${productId}/records`, body, { headers: { 'Idempotency-Key': crypto.randomUUID() } })
+// 날짜가 늦은 것부터. 판매 기록에는 paid_amount·unpaid_amount 가 붙는다.
+export function listStockRecords(projectId, { productId, type } = {}) {
+  const q = new URLSearchParams()
+  if (productId) q.set('product_id', productId)
+  if (type) q.set('type', type)
+  const qs = q.toString()
+  return get(`/projects/${projectId}/stock-records${qs ? `?${qs}` : ''}`)
+}
+export const addPayment = (projectId, recordId, body) =>
+  post(`/projects/${projectId}/sales/${recordId}/payments`, body, { headers: { 'Idempotency-Key': crypto.randomUUID() } })
 
 export function uploadPhoto(file, { projectId, brandId }) {
   const form = new FormData()
@@ -36,9 +51,13 @@ export const comma = (v) => (digits(v) === '' ? '' : Number(digits(v)).toLocaleS
 export const won = (n) => `${Number(n || 0).toLocaleString('ko-KR')}원`
 const uniq = (a) => [...new Set(a.filter(Boolean))]
 
-// 옵션 수량 계산
-export const madeOf = (o) => (o.initial_quantity || 0) + (o.produced_quantity || 0)
-export const stockOf = (o) => o.inventory ?? madeOf(o) - (o.sold_quantity || 0)
+// 옵션 수량 계산. base* 는 등록 때 입력한 기초 수량, 나머지는 이후 기록까지 더한 값.
+export const baseMadeOf = (o) => (o.initial_quantity || 0) + (o.produced_quantity || 0)
+export const baseSoldOf = (o) => o.sold_quantity || 0
+export const madeOf = (o) => baseMadeOf(o) + (o.recorded_produced || 0)
+export const soldOf = (o) => baseSoldOf(o) + (o.recorded_sold || 0)
+export const adjustedOf = (o) => o.adjusted_quantity || 0
+export const stockOf = (o) => o.inventory ?? madeOf(o) - soldOf(o) + adjustedOf(o)
 export const optionLabel = (o) => [o.color, o.size].filter(Boolean).join(' / ') || o.name || '기본'
 
 /* ── 등록 단계의 입력 상태 ── */
@@ -65,7 +84,7 @@ export function toForm(p) {
       options.map((o) => [
         optionKey(o.color, o.size),
         {
-          made: o.initial_quantity == null && o.produced_quantity == null ? '' : String(madeOf(o)),
+          made: o.initial_quantity == null && o.produced_quantity == null ? '' : String(baseMadeOf(o)),
           sold: o.sold_quantity == null ? '' : String(o.sold_quantity),
           min: o.replenishment_threshold == null ? '' : String(o.replenishment_threshold),
         },
@@ -121,7 +140,10 @@ export function summarize(p) {
   const options = p.options || []
   const sum = (f) => options.reduce((s, o) => s + (f(o) || 0), 0)
   const made = sum(madeOf)
-  const sold = sum((o) => o.sold_quantity)
+  const sold = sum(soldOf)
+  const adjusted = sum(adjustedOf)
+  const baseMade = sum(baseMadeOf)
+  const baseSold = sum(baseSoldOf)
   const stock = sum(stockOf)
   const low = p.status === 'registered' ? options.filter((o) => o.replenishment_threshold != null && stockOf(o) <= o.replenishment_threshold) : []
   const price = p.sale_price != null ? ` · 기본 판매가 ${won(p.sale_price)}` : ''
@@ -132,8 +154,20 @@ export function summarize(p) {
     summary: p.status === 'draft' ? '옵션과 가격 입력을 마치면 등록할 수 있어요.' : `${options.length > 1 ? `옵션 ${options.length}개` : '단일 옵션'}${price}`,
     made,
     sold,
+    adjusted,
+    baseMade,
+    baseSold,
     stock,
     low,
     restock: low.reduce((s, o) => s + (o.replenishment_threshold || 0), 0),
   }
+}
+
+// 판매 기록 입금 상태
+export const payState = (r) => (r.unpaid_amount <= 0 ? '입금 완료' : r.paid_amount > 0 ? '일부 입금' : '미입금')
+export const recordQty = (r) => (r.lines || []).reduce((s, l) => s + l.quantity, 0)
+
+export function todayIso() {
+  const d = new Date()
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }

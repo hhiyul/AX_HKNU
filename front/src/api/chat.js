@@ -15,7 +15,8 @@ export const listMessages = (pid, conversationId) =>
 export const getScope = (pid, conversationId) => get(`${p(pid)}/conversations/${conversationId}/scope`)
 export const saveScope = (pid, conversationId, scope, revision) =>
   put(`${p(pid)}/conversations/${conversationId}/scope`, { scope, revision })
-export const SCOPE_KINDS = ['project', 'brand', 'plan', 'record', 'document', 'task', 'economics', 'ledger', 'memo', 'file', 'product', 'contact']
+// 상품기획은 제품(product)이 맡는다. 예전 plan·economics는 서버가 받지 않는다.
+export const SCOPE_KINDS = ['project', 'brand', 'record', 'document', 'task', 'ledger', 'memo', 'file', 'product', 'contact']
 
 export const startRun = (pid, body) => post(`${p(pid)}/runs`, body)
 export const getRun = (pid, runId) => get(`${p(pid)}/runs/${runId}`)
@@ -25,10 +26,18 @@ export const stopRun = (pid, runId) => post(`${p(pid)}/runs/${runId}/stop`)
 export const runError = (err) =>
   err?.code === 'RUN_ACTIVE' ? '이 프로젝트에서 AI가 이미 답변을 만들고 있어요. 끝난 뒤 다시 보내주세요.' : err?.message || '요청을 보내지 못했어요.'
 
-// SNS 글은 프로젝트 산출물(items/document)로 저장한다. 본문 = 캡션 + 빈 줄 + 해시태그
-export const getSnsPost = (pid, key) => get(`${p(pid)}/items/document/${key}`)
-export const createSnsPost = (pid, title, content) => post(`${p(pid)}/items/document`, { title, content })
-export const saveSnsPost = (pid, key, title, content, revision) => put(`${p(pid)}/items/document/${key}`, { title, content, revision })
+// 실패한 실행(run_outcome·실행 결과의 error_code)을 화면 문장으로
+const FAIL_TEXT = {
+  TOOL_BUDGET_EXHAUSTED: 'AI가 자료를 확인하다 정해진 단계 수를 넘겨 답변을 마치지 못했어요. 질문을 조금 더 구체적으로 바꿔 다시 보내주세요.',
+  MODEL_LIMIT_EXCEEDED: '참고할 자료가 너무 많아요. 참고 범위를 줄인 뒤 다시 보내주세요.',
+  RATE_LIMITED: '요청이 많아 잠시 막혔어요. 1분쯤 뒤에 다시 시도해주세요.',
+  CREDIT_EXHAUSTED: 'AI 크레딧이 부족해요. 관리자에게 알려주세요.',
+  PROJECT_NOT_ACTIVE: '프로젝트가 보관함이나 휴지통에 있어 답변을 저장하지 않았어요.',
+  POLICY_BLOCKED: 'AI 안전 정책상 답할 수 없는 요청이에요. 질문을 바꿔 다시 보내주세요.',
+}
+export const failText = (code) => FAIL_TEXT[code] || '입력한 요청과 이전 대화는 유지했어요. 다시 시도하거나 요청을 수정해주세요.'
+// AI가 대화에서 만든 내려받기 파일
+export const fileUrl = (id) => `${BASE}/assets/${id}/file`
 
 // 새 대화를 만들고(참고 범위를 골랐으면 먼저 저장) 첫 메시지 실행을 시작한다. { conversation, runId }
 export async function startConversation(pid, text, { kinds, title, mode } = {}) {

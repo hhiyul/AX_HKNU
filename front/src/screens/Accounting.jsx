@@ -1,11 +1,10 @@
 // AC-01 정산 · AC-02~06 기타 수입·지출 기록(확인·저장 중·저장·실패) · AC-07/11/12 판매 내역 · AC-08~10 입금 추가 · AC-13 수정 완료
-// 정산 내역(/ledger)과 제품(/products)을 실제 데이터로 보여준다. 제품 판매 입금은 product_id가 붙은 수입 내역이다.
+// 정산 내역(/ledger)과 판매 기록(/sales)을 실제 데이터로 보여준다. 판매 입금은 sale_id가 붙은 수입 내역이다.
 import { useState } from 'react'
 import { go } from '../lib/router.js'
 import { useProject } from '../lib/session.jsx'
 import { useLoad } from '../api/client.js'
-import { createEntry, deleteEntry, getLedger, updateEntry } from '../api/ledger.js'
-import { listProducts } from '../api/products.js'
+import { addPayment, createEntry, deleteEntry, getLedger, listSales, updateEntry } from '../api/ledger.js'
 import { today } from '../api/tasks.js'
 import { AppShell } from '../components/Shell.jsx'
 import { Button, Choice, FormField, Toast } from '../components/ui.jsx'
@@ -21,19 +20,10 @@ const amountOk = (s) => Number.isInteger(toAmount(s)) && toAmount(s) >= 1 && toA
 const withCommas = (n) => (n ? n.toLocaleString('ko-KR') : '')
 const errorText = (e) => (e.status === 409 ? '다른 곳에서 이 기록이 바뀌었어요. 새로 불러온 뒤 다시 시도해 주세요.' : e.message)
 
-// 등록 완료 제품의 판매 금액(판매 수량 × 옵션 판매가)과 받은 금액(그 제품에 연결한 수입)
-function salesOf(products, entries) {
-  return products
-    .filter((p) => p.status === 'registered')
-    .map((p) => {
-      const options = p.options || []
-      const sold = options.reduce((s, o) => s + (o.sold_quantity || 0), 0)
-      const total = options.reduce((s, o) => s + (o.sold_quantity || 0) * (o.sale_price ?? p.sale_price ?? 0), 0)
-      const deposits = entries.filter((e) => e.type === 'income' && e.product_id === p.id)
-      const paid = deposits.reduce((s, e) => s + e.amount, 0)
-      return { product: p, sold, total, paid, left: Math.max(0, total - paid), deposits, options: options.filter((o) => o.sold_quantity) }
-    })
-}
+const saleTitle = (sale) => `${sale.product_name || '이름 없는 제품'} 판매`
+const saleLines = (sale) => (sale.lines || []).map((l) => `${l.option_name || '옵션'} ${l.quantity}개`).join(', ')
+const saleCount = (sale) => (sale.lines || []).reduce((s, l) => s + (l.quantity || 0), 0)
+const saleState = (sale) => (sale.unpaid_amount === 0 ? '입금 완료' : sale.paid_amount > 0 ? '일부 입금' : '미입금')
 
 function AcLayout({ title, sub, children, overlay }) {
   return (
@@ -82,7 +72,7 @@ function Failed({ title, message, onRetry }) {
 }
 
 const useAccounting = (projectId) =>
-  useLoad(() => Promise.all([getLedger(projectId), listProducts(projectId)]).then(([ledger, products]) => ({ ledger, products })), [projectId])
+  useLoad(() => Promise.all([getLedger(projectId), listSales(projectId)]).then(([ledger, sales]) => ({ ledger, sales: sales.sales || [], unpaid: sales.unpaid || 0 })), [projectId])
 
 /* AC-01 */
 export function Accounting() {
@@ -91,23 +81,22 @@ export function Accounting() {
   const title = '실제로 오간 금액을 확인해요.'
   if (loading && !data) return <Loading title={title} />
   if (error) return <Failed title={title} message={error.message} onRetry={reload} />
-  const { ledger, products } = data
-  const sales = salesOf(products, ledger.entries).filter((s) => s.total > 0 || s.paid > 0)
-  const saleTotal = sales.reduce((s, x) => s + x.total, 0)
-  const left = sales.reduce((s, x) => s + x.left, 0)
+  const { ledger, sales } = data
+  const saleTotal = sales.reduce((s, x) => s + (x.amount || 0), 0)
+  const salePaid = sales.reduce((s, x) => s + (x.paid_amount || 0), 0)
+  const saleIds = new Set(sales.map((x) => x.id))
   const rows = [
-    ...sales.map((s) => [s.product.id, `${s.product.name} 판매`, `${won(s.paid)} 입금`, `남은 금액 ${plain(s.left)}`, `/accounting/sale?product=${s.product.id}`]),
-    // 판매 행에 묶이지 않은 입금(제품이 지워졌거나 등록 전)은 따로 보여준다.
-    ...ledger.entries.filter((e) => !sales.some((x) => x.product.id === e.product_id)).map((e) => [e.id, e.title, signed(e), dotted(e.date), `/accounting/record?id=${e.id}`]),
+    ...sales.map((x) => [x.id, saleTitle(x), `${won(x.paid_amount)} 입금`, `남은 금액 ${plain(x.unpaid_amount)}`, `/accounting/sale?id=${x.id}`]),
+    // 판매 입금은 판매 행에 모아 보여준다. 이어진 판매 기록이 없는 입금만 따로 둔다.
+    ...ledger.entries.filter((e) => !e.sale_id || !saleIds.has(e.sale_id)).map((e) => [e.id, e.title, signed(e), dotted(e.date), `/accounting/record?id=${e.id}`]),
   ]
-  const firstProduct = products.find((p) => p.status === 'registered')
   return (
     <AcLayout title={title} sub="제품 판매는 판매 내역과 연결해 집계해요. 그 외 거래만 기타 수입·지출로 추가해주세요.">
       <div className="row g16">
         {[
-          ['받은 금액', won(ledger.income), saleTotal ? `판매금액 ${plain(saleTotal)}을 포함한 전체 수입` : '기록한 수입 합계', false],
+          ['받은 금액', won(ledger.income), saleTotal ? `판매금액 ${plain(saleTotal)} 중 받은 ${plain(salePaid)} 포함` : '기록한 수입 합계', false],
           ['지출', won(-ledger.expense), '실제로 사용한 금액', true],
-          ['아직 받을 금액', plain(left), '입금 대기 중인 판매금액', false],
+          ['아직 받을 금액', plain(data.unpaid), '입금 대기 중인 판매금액', false],
         ].map(([t, n, b, red]) => (
           <div key={t} className="metric" style={{ minHeight: 132, gap: 12 }}>
             <p className="t-13r">{t}</p>
@@ -137,7 +126,7 @@ export function Accounting() {
         <Button size="sm" onClick={() => go('/accounting/new')}>
           기타 수입·지출 추가
         </Button>
-        <Button variant="secondary" size="sm" onClick={() => go(firstProduct ? `/products/${firstProduct.id}?dialog=sale` : '/products')}>
+        <Button variant="secondary" size="sm" onClick={() => go('/products')}>
           제품 판매 기록
         </Button>
       </div>
@@ -281,10 +270,10 @@ export function AccountingNew() {
   )
 }
 
-/* AC-07 · 08 · 09 · 10 · 11 · 12 · 13 판매 내역과 입금 · /accounting/sale?product=제품id */
+/* AC-07 · 08 · 09 · 10 · 11 · 12 · 13 판매 내역과 입금 · /accounting/sale?id=판매기록id */
 export function AccountingSale({ query }) {
   const project = useProject()
-  const { data, error, loading, reload, setData } = useAccounting(project.id)
+  const { data, error, loading, reload } = useAccounting(project.id)
   const [adding, setAdding] = useState(query.add === '1')
   const [amount, setAmount] = useState('')
   const [date, setDate] = useState(today)
@@ -294,29 +283,31 @@ export function AccountingSale({ query }) {
   const title = '판매 내역'
   if (loading && !data) return <Loading title={title} />
   if (error) return <Failed title={title} message={error.message} onRetry={reload} />
-  const sale = salesOf(data.products, data.ledger.entries).find((s) => s.product.id === query.product)
-  if (!sale) return <Failed title={title} message="판매 내역을 찾을 수 없어요. 등록을 완료한 제품의 판매만 볼 수 있어요." />
-  const { product, total, paid, left } = sale
+  const sale = data.sales.find((x) => x.id === query.id)
+  if (!sale) return <Failed title={title} message="판매 기록을 찾을 수 없어요. 제품 관리에서 판매를 기록하면 여기에 보여요." />
+  const total = sale.amount || 0
+  const paid = sale.paid_amount || 0
+  const left = sale.unpaid_amount || 0
+  const deposits = data.ledger.entries.filter((e) => e.sale_id === sale.id)
   const n = toAmount(amount)
-  const over = !amountOk(amount) || (total > 0 && n > left)
+  const over = !amountOk(amount) || n > left
   const saveDeposit = async () => {
     setBusy(true)
     setSaveError(null)
     try {
-      const entry = await createEntry(project.id, { type: 'income', title: `${product.name} 판매 입금`, amount: n, date, note: '', product_id: product.id })
-      setData((d) => ({ ...d, ledger: { ...d.ledger, income: d.ledger.income + entry.amount, entries: [entry, ...d.ledger.entries] } }))
+      await addPayment(project.id, sale.id, { amount: n, date, note: '' })
       setAdding(false)
       setAmount('')
       setToast('입금을 저장했어요.')
+      reload()
     } catch (e) {
       setSaveError(e.message)
     } finally {
       setBusy(false)
     }
   }
-  const optionText = sale.options.map((o) => `${[o.color, o.size].filter(Boolean).join(' / ') || o.name} ${o.sold_quantity}개`).join(', ')
   return (
-    <AcLayout title={`${product.name} 판매`} sub="판매 금액은 제품에 기록한 판매 수량과 판매가로 계산해요. 입금을 추가해도 판매 수량은 다시 차감하지 않아요.">
+    <AcLayout title={saleTitle(sale)} sub="입금을 추가하면 정산 수입으로 함께 남아요. 판매 수량은 다시 차감하지 않아요.">
       <div className="row g16">
         {[
           ['판매 금액', plain(total)],
@@ -331,11 +322,13 @@ export function AccountingSale({ query }) {
       </div>
       <div className="card" style={{ padding: 0, gap: 0 }}>
         {[
-          ['판매 수량', `${sale.sold}개${optionText ? ` · ${optionText}` : ''}`],
-          ['입금 상태', total > 0 && left === 0 ? '입금 완료' : paid > 0 ? '일부 입금' : '미입금'],
-          ...sale.deposits.map((e) => [`입금 ${dotted(e.date)}`, `${won(e.amount)}${e.note ? ` · ${e.note}` : ''}`]),
-        ].map(([l, v], i) => (
-          <div key={`${l}-${i}`} className="row g24" style={{ padding: '16px 24px', borderBottom: '1px solid var(--ax-border-subtle)' }}>
+          ['판매일', dotted(sale.date)],
+          ['판매 수량', `${saleCount(sale)}개${saleLines(sale) ? ` · ${saleLines(sale)}` : ''}`],
+          ['거래처', sale.contact_name || '직접 판매'],
+          ['입금 상태', saleState(sale)],
+          ...(sale.note ? [['메모', sale.note]] : []),
+        ].map(([l, v]) => (
+          <div key={l} className="row g24" style={{ padding: '16px 24px', borderBottom: '1px solid var(--ax-border-subtle)' }}>
             <p className="t-14r c-secondary" style={{ width: 120 }}>
               {l}
             </p>
@@ -343,6 +336,18 @@ export function AccountingSale({ query }) {
           </div>
         ))}
       </div>
+      {deposits.map((e) => (
+        <button key={e.id} type="button" className="ac-row" onClick={() => go(`/accounting/record?id=${e.id}`)}>
+          <span className="t-14m grow">{e.title}</span>
+          <span className="t-14r" style={{ width: 216 }}>
+            {signed(e)}
+          </span>
+          <span className="t-14r" style={{ width: 200 }}>
+            {dotted(e.date)}
+          </span>
+          <span className="t-13r">내역 보기</span>
+        </button>
+      ))}
       {adding ? (
         <div className="card">
           <p className="t-18sb">입금 추가</p>
@@ -354,7 +359,7 @@ export function AccountingSale({ query }) {
               value={amount}
               onChange={setAmount}
               invalid={!!amount && over}
-              hint={amount && over ? (total > 0 ? `1원 이상, 남은 금액 ${plain(left)} 이하로 입력해주세요.` : '1원 이상, 숫자로 된 금액을 입력해주세요.') : undefined}
+              hint={amount && over ? `1원 이상, 남은 금액 ${plain(left)} 이하로 입력해주세요.` : undefined}
               style={{ flex: 1 }}
             />
             <FormField label="입금일(필수)" type="date" value={date} onChange={setDate} style={{ flex: 1 }} />
@@ -370,10 +375,10 @@ export function AccountingSale({ query }) {
         </div>
       ) : (
         <div className="row g12">
-          <Button size="sm" disabled={total > 0 && left === 0} onClick={() => setAdding(true)}>
+          <Button size="sm" disabled={left === 0} onClick={() => setAdding(true)}>
             입금 추가
           </Button>
-          <Button variant="secondary" size="sm" onClick={() => go(`/products/${product.id}/history`)}>
+          <Button variant="secondary" size="sm" onClick={() => go(`/products/${sale.product_id}/history`)}>
             판매 기록 보기
           </Button>
           <Button variant="text" size="sm" onClick={() => go('/accounting')}>
@@ -402,6 +407,7 @@ export function AccountingRecord({ query }) {
   if (error) return <Failed title={title} message={error.message} onRetry={reload} />
   const entry = data.entries.find((e) => e.id === query.id)
   if (!entry) return <Failed title={title} message="기록을 찾을 수 없어요. 이미 삭제됐을 수 있어요." />
+  const back = entry.sale_id ? `/accounting/sale?id=${entry.sale_id}` : '/accounting'
   const form = edit && f ? f : { item: entry.title, amount: withCommas(entry.amount), date: entry.date, memo: entry.note || '' }
   const bad = !form.item.trim() ? '내역을 입력해주세요.' : !amountOk(form.amount) ? '1원 이상, 숫자로 된 금액을 입력해주세요.' : !DATE_RE.test(form.date) ? '날짜를 골라주세요.' : null
   const save = async () => {
@@ -411,7 +417,8 @@ export function AccountingRecord({ query }) {
     try {
       const updated = await updateEntry(project.id, entry.id, {
         title: form.item.trim(),
-        amount: toAmount(form.amount),
+        // 판매 입금은 금액을 바꿀 수 없다(삭제 후 다시 입금).
+        ...(entry.sale_id ? {} : { amount: toAmount(form.amount) }),
         date: form.date,
         note: form.memo.trim(),
         revision: entry.revision,
@@ -430,18 +437,23 @@ export function AccountingRecord({ query }) {
     setSaveError(null)
     try {
       await deleteEntry(project.id, entry.id)
-      go(entry.product_id ? `/accounting/sale?product=${entry.product_id}` : '/accounting')
+      go(back)
     } catch (e) {
       setSaveError(errorText(e))
       setBusy(false)
     }
   }
-  const kind = entry.type === 'expense' ? '지출' : entry.product_id ? '판매 입금' : '수입'
+  const kind = entry.type === 'expense' ? '지출' : entry.sale_id ? '판매 입금' : '수입'
   return (
     <AcLayout title={entry.title} sub={`${kind} · ${dotted(entry.date)} · ${signed(entry)}`}>
       <div key={edit ? 'edit' : 'view'} className="col g16" style={{ width: '100%', maxWidth: 900 }}>
         <FormField label="내역" value={form.item} onChange={edit ? set('item') : undefined} />
-        <FormField label="금액" value={form.amount} onChange={edit ? set('amount') : undefined} />
+        <FormField
+          label="금액"
+          value={form.amount}
+          onChange={edit && !entry.sale_id ? set('amount') : undefined}
+          hint={edit && entry.sale_id ? '판매 입금은 금액을 바꿀 수 없어요. 삭제한 뒤 다시 입금을 기록해 주세요.' : undefined}
+        />
         <FormField label="날짜" type={edit ? 'date' : 'text'} value={edit ? form.date : dotted(form.date)} onChange={edit ? set('date') : undefined} />
         <FormField label="메모" value={form.memo} onChange={edit ? set('memo') : undefined} />
         {saveError && <p className="field__error">{saveError}</p>}
@@ -493,8 +505,8 @@ export function AccountingRecord({ query }) {
               </Button>
             </>
           )}
-          <Button variant="text" size="sm" onClick={() => go(entry.product_id ? `/accounting/sale?product=${entry.product_id}` : '/accounting')}>
-            {entry.product_id ? '판매 내역으로 돌아가기' : '정산으로 돌아가기'}
+          <Button variant="text" size="sm" onClick={() => go(back)}>
+            {entry.sale_id ? '판매 내역으로 돌아가기' : '정산으로 돌아가기'}
           </Button>
         </div>
       </div>
