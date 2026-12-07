@@ -1,0 +1,837 @@
+/* 공통(global): 설정 창 · 알림함 · 프로필 이미지 · 브랜드 설정 화면 */
+
+.gl-behind {
+  pointer-events: none;
+}
+
+/* ── 설정 창 (Figma 'Settings dialog' 960×652) ── */
+.gl-dim {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgb(0 0 0 / 0.4);
+}
+.gl-dim--fade {
+  animation: gl-fade 0.15s ease-out;
+}
+@keyframes gl-fade {
+  from {
+    opacity: 0;
+  }
+}
+.gl-set {
+  width: min(960px, 100%);
+  height: min(652px, calc(100vh - 48px));
+  display: flex;
+  overflow: hidden;
+  background: var(--ax-bg-surface);
+  border: 1px solid var(--ax-border-subtle);
+  border-radius: 12px;
+}
+.gl-set__nav {
+  flex: 0 0 208px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 32px 12px;
+  background: var(--ax-bg-subtle);
+}
+.gl-set__heading {
+  height: 44px;
+  display: flex;
+  align-items: center;
+  padding: 0 12px;
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 24px;
+  color: var(--ax-text-primary);
+}
+.gl-set__tab {
+  height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  font-size: 16px;
+  line-height: 19px;
+  color: var(--ax-text-primary);
+  text-align: left;
+}
+.gl-set__tab svg {
+  flex: none;
+  color: var(--ax-icon-primary);
+}
+.gl-set__tab:hover,
+.gl-set__tab[aria-current='page'] {
+  background: var(--ax-button-bg-selected);
+}
+.gl-set__tab[aria-current='page'] {
+  color: var(--ax-button-fg-accent);
+}
+.gl-set__body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  padding: 32px;
+  background: var(--ax-bg-surface);
+}
+.gl-set__head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 44px;
+}
+.gl-set__title {
+  flex: 1;
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 32px;
+  color: var(--ax-text-primary);
+}
+.gl-close:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 2px var(--ax-icon-brand);
+}
+.gl-set__scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+.gl-set__foot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 16px;
+}
+
+/* 설정 항목 (Figma 'Setting / *' · 'Section / *') */
+.gl-pane {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 24px;
+  word-break: keep-all;
+}
+.gl-desc {
+  font-size: 16px;
+  line-height: 22px;
+  color: var(--ax-text-secondary);
+}
+.gl-sec {
+  padding: 24px 0 8px;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 19px;
+  color: var(--ax-text-primary);
+}
+.gl-row {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 20px 0;
+  border-bottom: 1px solid var(--ax-border-subtle);
+}
+.gl-row__head {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  min-height: 17px;
+}
+.gl-row--tall .gl-row__head {
+  min-height: 44px;
+}
+.gl-row__label {
+  flex: 0 0 160px;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 17px;
+  color: var(--ax-text-primary);
+}
+.gl-row__value {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 24px;
+}
+.gl-row__text {
+  flex: 1;
+  min-width: 0;
+  font-size: 14px;
+  line-height: 17px;
+  color: var(--ax-text-primary);
+}
+.gl-row__desc {
+  font-size: 14px;
+  line-height: 17px;
+  color: var(--ax-text-secondary);
+}
+.gl-btn {
+  padding: 0 12px;
+}
+.gl-btn--32 {
+  height: 32px;
+  padding: 0 12px;
+}
+.gl-theme {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+
+/* 알림 켜짐/꺼짐 줄 (Figma 'Notification / *') */
+.gl-noti {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--ax-border-subtle);
+}
+.gl-noti__head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.gl-noti__title {
+  flex: 1;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 19px;
+  color: var(--ax-text-primary);
+}
+.gl-toggle[aria-pressed='true'] {
+  border-color: var(--ax-button-bg-default);
+}
+
+/* ── 계정 ── */
+.gl-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.gl-card {
+  background: var(--ax-bg-surface);
+  border: 1px solid var(--ax-border-subtle);
+  border-radius: 12px;
+  padding: 20px;
+}
+.gl-profile {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.gl-profile__id {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.gl-profile__name {
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 24px;
+  color: var(--ax-text-primary);
+}
+.gl-sub {
+  font-size: 14px;
+  line-height: 17px;
+  color: var(--ax-text-tertiary);
+}
+.gl-info {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.gl-info__head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 32px;
+}
+.gl-info__title {
+  flex: 1;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 19px;
+  color: var(--ax-text-primary);
+}
+.gl-info__grid {
+  display: flex;
+  gap: 24px;
+}
+.gl-info__grid--col {
+  flex-direction: column;
+}
+.gl-kv {
+  width: 276px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.gl-kv__k {
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 17px;
+  color: var(--ax-text-secondary);
+}
+.gl-kv__v {
+  font-size: 14px;
+  line-height: 17px;
+  color: var(--ax-text-primary);
+  overflow-wrap: anywhere;
+}
+.gl-name-input {
+  width: 276px;
+  height: 44px;
+  line-height: 22px;
+}
+.gl-note {
+  font-size: 14px;
+  line-height: 17px;
+  color: var(--ax-text-secondary);
+}
+.gl-edit-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.gl-status {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  line-height: 22px;
+  color: var(--ax-text-primary);
+}
+.gl-status--error {
+  color: var(--ax-button-fg-accent);
+}
+.gl-field-error {
+  font-size: 13px;
+  line-height: 16px;
+  color: var(--ax-color-brand-500);
+}
+
+/* ── 프로필 이미지 고르기 (Figma 'Profile image dialog' 640) ── */
+.gl-pick-dim {
+  z-index: 60;
+}
+.gl-pick {
+  width: min(640px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  padding: 32px;
+  background: var(--ax-bg-surface);
+  border: 1px solid var(--ax-border-subtle);
+  border-radius: 12px;
+}
+.gl-pick__intro {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.gl-pick__head {
+  display: flex;
+  align-items: center;
+  min-height: 32px;
+}
+.gl-pick__close {
+  width: 32px;
+  height: 32px;
+}
+.gl-pick__grid {
+  display: grid;
+  grid-template-columns: repeat(6, 80px);
+  gap: 8px 16px;
+  padding: 0 16px;
+}
+.gl-pick__choice {
+  width: 80px;
+  height: 80px;
+  display: grid;
+  place-items: center;
+  padding: 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+}
+.gl-pick__choice:hover,
+.gl-pick__choice[aria-pressed='true'] {
+  background: var(--ax-button-bg-selected);
+}
+
+/* ── 알림함 (Figma 'Notification drawer' 520) ── */
+.gl-noti-drawer {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 24px;
+  overflow: hidden;
+}
+.gl-noti-drawer__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+}
+.gl-noti-drawer__title {
+  flex: 1;
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 24px;
+  color: var(--ax-text-primary);
+}
+.gl-count {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 17px;
+  color: var(--ax-button-fg-accent);
+}
+.gl-filters {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+}
+.gl-filter {
+  height: 40px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 17px;
+  color: var(--ax-text-primary);
+}
+.gl-filter:hover {
+  background: var(--ax-bg-subtle);
+}
+.gl-filter[aria-selected='true'] {
+  color: var(--ax-button-fg-accent);
+}
+.gl-filters__spacer {
+  flex: 1;
+}
+.gl-readall {
+  height: 40px;
+  padding: 0 16px;
+}
+.gl-divider {
+  height: 1px;
+  flex: none;
+  background: var(--ax-border-subtle);
+}
+.gl-noti-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.gl-noti-item {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--ax-bg-surface);
+  text-align: left;
+  word-break: keep-all;
+}
+.gl-noti-item--unread {
+  background: var(--ax-button-bg-selected);
+}
+.gl-noti-item:hover {
+  background: var(--ax-bg-hover);
+}
+.gl-noti-item__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.gl-noti-item__dot {
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--ax-button-bg-default);
+}
+.gl-noti-item__title {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 19px;
+  color: var(--ax-text-primary);
+}
+.gl-noti-item__body {
+  font-size: 14px;
+  line-height: 22px;
+  color: var(--ax-text-tertiary);
+}
+.gl-noti-item__time {
+  font-size: 14px;
+  line-height: 22px;
+  color: var(--ax-text-disabled);
+}
+.gl-noti-empty {
+  padding: 24px 0;
+  font-size: 14px;
+  line-height: 22px;
+  color: var(--ax-text-tertiary);
+}
+
+/* ── 프로필 메뉴 (Figma 'Profile popover' 280) ── */
+.gl-pm {
+  position: fixed;
+  left: 12px;
+  bottom: 79px;
+  z-index: 45;
+  width: 280px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px;
+  background: var(--ax-bg-surface);
+  border: 1px solid var(--ax-border-subtle);
+  border-radius: 12px;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.08);
+}
+.gl-pm__open {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 45px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  text-align: left;
+}
+.gl-pm__open:hover,
+.gl-pm__item:hover {
+  background: var(--ax-button-bg-selected);
+}
+.gl-pm__id {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.gl-pm__name {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 19px;
+  color: var(--ax-text-primary);
+}
+.gl-pm__email {
+  font-size: 14px;
+  line-height: 22px;
+  color: var(--ax-text-tertiary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gl-pm__row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.gl-pm__item {
+  flex: 1;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 17px;
+  color: var(--ax-text-primary);
+  text-align: left;
+}
+.gl-pm__item svg {
+  color: var(--ax-icon-primary);
+  flex: none;
+}
+.gl-pm__item--plain {
+  padding-left: 40px;
+}
+.gl-pm__badge {
+  font-size: 14px;
+  line-height: 17px;
+  color: var(--ax-button-fg-accent);
+}
+.gl-pm__me {
+  position: fixed;
+  left: 10px;
+  bottom: 20px;
+  z-index: 45;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+}
+
+/* ── 브랜드 설정 화면 (Figma 'GLOBAL / 공통 / 브랜드 설정 · *') ── */
+.gl-bform {
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+  padding-bottom: 48px;
+  word-break: keep-all;
+}
+.gl-bform__fields {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+.gl-bform__group {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+.gl-bform__title {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 19px;
+  color: var(--ax-text-primary);
+}
+.gl-bform .hf-input {
+  height: 56px;
+  border-radius: 12px;
+}
+.gl-bform textarea.hf-input {
+  height: 104px;
+  min-height: 104px;
+  resize: vertical;
+}
+.gl-bform .hf-hint {
+  color: var(--ax-text-secondary);
+}
+.gl-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+.gl-choice {
+  height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--ax-border-subtle);
+  border-radius: 6px;
+  background: var(--ax-bg-surface);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 17px;
+  color: var(--ax-text-primary);
+}
+.gl-choice:hover {
+  background: var(--ax-bg-subtle);
+}
+.gl-choice[aria-pressed='true'] {
+  border-color: var(--ax-button-bg-default);
+  background: var(--ax-button-bg-selected);
+  color: var(--ax-button-fg-accent);
+}
+.gl-bform__divider {
+  height: 1px;
+  background: var(--ax-bg-subtle);
+}
+.gl-body {
+  font-size: 14px;
+  line-height: 17px;
+  color: var(--ax-text-primary);
+}
+.gl-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 24px;
+  background: var(--ax-bg-surface);
+  border: 1px solid var(--ax-border-subtle);
+  border-radius: 8px;
+}
+.gl-preview__name {
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 24px;
+}
+.gl-preview__intro {
+  font-size: 16px;
+  line-height: 22px;
+}
+.gl-uploads {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+.gl-upload {
+  min-height: 200px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 24px;
+  background: var(--ax-bg-surface);
+  border: 1px dashed var(--ax-border-subtle);
+  border-radius: 12px;
+  text-align: center;
+}
+.gl-upload__title {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 19px;
+  color: var(--ax-button-fg-accent);
+}
+.gl-upload__desc {
+  font-size: 13px;
+  line-height: 16px;
+  color: var(--ax-text-secondary);
+  white-space: pre-line;
+}
+.gl-upload__thumbs {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+.gl-thumb {
+  position: relative;
+  width: 64px;
+  height: 64px;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid var(--ax-border-subtle);
+  background: var(--ax-bg-subtle);
+}
+.gl-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.gl-thumb button {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 20px;
+  height: 20px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgb(0 0 0 / 0.55);
+  color: #fff;
+}
+.gl-colors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.gl-color {
+  width: 160px;
+  height: 56px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 16px;
+  border: 1px solid var(--ax-border-subtle);
+  border-radius: 8px;
+  background: var(--ax-bg-surface);
+  font-size: 14px;
+  line-height: 17px;
+  color: var(--ax-text-primary);
+}
+.gl-color[aria-pressed='true'] {
+  border: 2px solid var(--ax-button-bg-default);
+  padding: 0 15px;
+}
+.gl-color__swatch {
+  width: 24px;
+  height: 24px;
+  flex: none;
+  border-radius: 50%;
+  border: 1px solid var(--ax-border-subtle);
+}
+.gl-footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  margin-top: auto;
+  margin-inline: max(-180px, min(0px, calc((100% - (100vw - 480px)) / 2)));
+  padding: 16px max(0px, min(180px, calc(((100vw - 480px) - 100%) / 2)));
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 16px;
+  min-height: 88px;
+  background: var(--ax-bg-canvas);
+  border-top: 1px solid var(--ax-border-subtle);
+}
+.gl-footer__note {
+  flex: 1;
+  font-size: 14px;
+  line-height: 17px;
+  color: var(--ax-text-primary);
+}
+.gl-bform__fields--groups {
+  gap: 24px;
+}
+.gl-hint--strong {
+  color: var(--ax-text-primary);
+}
+.gl-custom {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.gl-bform .gl-custom__input {
+  width: 200px;
+  height: 44px;
+  border-radius: 6px;
+}
+.gl-upload--over {
+  border-color: var(--ax-button-bg-default);
+  background: var(--ax-button-bg-selected);
+}
+.gl-noti-item:not(.gl-noti-item--unread) {
+  box-shadow: inset 0 0 0 1px var(--ax-border-subtle);
+}
+.gl-readall:disabled {
+  color: var(--ax-text-disabled);
+  background: transparent;
+}
+.gl-set:focus,
+.gl-noti-drawer:focus {
+  outline: none;
+}
+.gl-pm > .gl-pm__item {
+  flex: none;
+}

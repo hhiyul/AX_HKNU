@@ -28,6 +28,24 @@ export function go(path) {
   window.location.hash = `#${path}`
 }
 
-export function back() {
-  window.history.back()
+export function replace(path) {
+  window.location.replace(`#${path}`)
+}
+
+export function back(fallback) {
+  if (fallback && window.history.length <= 1) go(fallback)
+  else window.history.back()
+}
+
+// '/products/:id' 같은 패턴과 경로를 맞춰 본다. 맞으면 { id } 를, 아니면 null.
+export function match(pattern, path) {
+  const a = pattern.split('/').filter(Boolean)
+  const b = path.split('/').filter(Boolean)
+  if (a.length !== b.length) return null
+  const params = {}
+  for (let i = 0; i < a.length; i++) {
+    if (a[i].startsWith(':')) params[a[i].slice(1)] = decodeURIComponent(b[i])
+    else if (a[i] !== b[i]) return null
+  }
+  return params
 }

@@ -1,0 +1,83 @@
+// 설정 · 데이터 관리 (Figma 'GL / 데이터 관리'). 아래 '시연 도구'는 Figma에 없는 시연용 기능이다.
+import { go } from '../../../lib/router.js'
+import { getState, resetDemo, update, useStore } from '../../../data/store.js'
+import { applyTheme } from '../../../lib/theme.js'
+import { confirmDialog, toast } from '../../../ui/overlay.jsx'
+import { Act, Row, Sec, SwitchRow } from '../parts.jsx'
+
+function download() {
+  const blob = new Blob([JSON.stringify(getState(), null, 2)], { type: 'application/json' })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = `ax-studio-${new Date().toISOString().slice(0, 10)}.json`
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+  toast('작업 데이터를 내려받았어요.')
+}
+
+async function backToDemo() {
+  const ok = await confirmDialog({
+    title: '예시 데이터로 되돌릴까요?',
+    body: '온결 공방 예시 계정의 처음 상태로 돌아가요. 지금까지 이 브라우저에서 바꾼 내용은 모두 사라져요.',
+    confirm: '되돌리기',
+    danger: true,
+  })
+  if (!ok) return
+  resetDemo()
+  // 예시 데이터는 로그아웃 상태로 시작하므로 지금 계정은 그대로 로그인해 둔다
+  update((d) => {
+    d.session = { ...d.session, signedIn: true }
+  })
+  applyTheme(getState().settings?.theme || 'system')
+  toast('예시 데이터로 되돌렸어요.')
+}
+
+export default function Data() {
+  const failNext = useStore((s) => !!s.demo?.failNext)
+  return (
+    <div className="gl-set__scroll">
+      <div className="gl-pane">
+        <p className="gl-desc">자료의 저장 위치를 확인하고 필요한 관리 화면으로 이동해요.</p>
+        <Sec>저장 안내</Sec>
+        <Row label="저장 위치" value="현재 브라우저" desc="다른 기기나 브라우저에서는 저장한 내용이 보이지 않을 수 있어요." />
+        <Row label="작업 저장" value="자동 저장" desc="작성한 정보는 해당 프로젝트와 문서에서 다시 확인할 수 있어요." />
+        <Sec>자료 관리</Sec>
+        <Row label="제품과 사진" desc="등록한 제품 정보와 원본 사진을 함께 관리해요.">
+          <Act onClick={() => go('/products')}>보기</Act>
+        </Row>
+        <Row label="문서와 참고 자료" desc="작성한 문서와 연결된 파일·기록·거래처 정보를 찾아봐요.">
+          <Act onClick={() => go('/docs/refs')}>보기</Act>
+        </Row>
+        <Row label="프로젝트별 정보" desc="프로젝트를 골라 제품·사진·문서를 확인해요.">
+          <Act onClick={() => go('/projects')}>보기</Act>
+        </Row>
+        <Row label="문서 내보내기" desc="문서를 선택한 뒤 제공되는 형식으로 내보낼 수 있어요.">
+          <Act onClick={() => go('/docs')}>문서 선택</Act>
+        </Row>
+        <Row label="삭제한 일정" desc="삭제한 할 일을 확인하고 필요한 일정을 다시 가져와요.">
+          <Act onClick={() => go('/schedule/trash')}>보기</Act>
+        </Row>
+        <Sec>시연 도구</Sec>
+        <Row label="작업 데이터 내보내기" desc="이 브라우저에 저장된 작업 정보를 JSON 파일 하나로 내려받아요.">
+          <Act onClick={download}>내려받기</Act>
+        </Row>
+        <Row label="예시 데이터" desc="온결 공방 예시 계정의 처음 상태로 되돌려요. 바꾼 내용은 사라져요.">
+          <Act onClick={backToDemo}>예시 데이터로 되돌리기</Act>
+        </Row>
+        <SwitchRow
+          title="다음 저장 한 번 실패시키기"
+          desc="시연용이에요. 켜 두면 다음 저장 한 번이 실패해서, 저장하지 못했을 때의 안내와 다시 시도 화면을 미리 볼 수 있어요."
+          on={failNext}
+          onChange={(v) =>
+            update((d) => {
+              d.demo = { ...(d.demo || {}), failNext: v }
+            })
+          }
+        />
+      </div>
+    </div>
+  )
+}

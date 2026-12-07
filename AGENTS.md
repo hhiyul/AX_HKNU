@@ -28,3 +28,44 @@ AX STUDIO: 1인 창작자가 브랜드·프로젝트·제품·문서·일정·�
 - 사용자 요청으로 main 대상 PR을 만듦.
 - AI 채팅 입력창은 높이를 고정하지 않음(사진을 붙이면 입력창이 위로 커지고 대화 영역이 줄어듦). 브랜치 fix/chat-composer-layout.
 - 로컬 테스트: 백엔드 테스트는 test-mongo 호스트만 허용. Word/PDF 내보내기 테스트 등 13개는 main에서도 실패(일부는 pandoc 필요).
+
+### HF 재구축 (브랜치 feature/figma-hf-front, 2026-12-07)
+- Figma `2김도경_AX`의 HF Prototype 기준으로 프론트를 처음부터 다시 만듦. Figma는 읽기만 함. 사용자 요청: PR 없이 브랜치만 GitHub에 올림.
+- 이 브랜치는 백엔드에 연결하지 않음. 데이터는 브라우저 저장(front/src/data/store.js, 예시 '온결 공방 · 칠보 팔찌 컬렉션'), AI는 Figma 예시 답변. 기존 api/·session.jsx는 남겨 두었지만 쓰지 않음.
+- 구조: 공통 틀·부품은 front/src/ui, 화면은 front/src/pages/<섹션>(start·products·ai·docs·editor·schedule·accounting·global), 경로는 각 섹션 routes.jsx를 front/src/routes.jsx가 모음. 데이터 모양은 front/src/data/README.md.
+- 설정 > 데이터 관리에 '예시 데이터로 되돌리기', '다음 저장 한 번 실패시키기'(실패 화면 시연용)가 있음.
+- 전체 정렬은 바꾸지 않음(가운데 정렬할 곳은 사용자가 따로 지정 예정).
+
+### HF 재구축 · 일정(schedule)
+- 경로: /schedule(?view=month|week|list&date=), /schedule/task/:id, /schedule/undated, /schedule/brand, /schedule/trash. 화면 전용 저장소(tasks)를 씀.
+- 반복은 주간 4회·월간 3회로 같은 할 일을 만든다. 삭제는 휴지통으로 가고 '삭제한 일정'에서 복원.
+
+### HF 재구축 · 문서 작성(editor)
+- 경로: /docs/:id/edit/:step(1~8), /docs/:id/image/:imageId(이미지 편집 창). SNS 글은 /sns/:id로 넘긴다.
+- 머리의 '작성 완료 n/8'(사업계획서는 '확인 완료')은 작성하고 '항목 저장'으로 직접 확인한 단계 수. 예시 doc-1은 2/8, doc-2는 7/8(Figma와 같음).
+- AI 어시는 실제 모델을 부르지 않고 Figma 예시 답변을 잠시 뒤 보여준다. 수정안은 비교 창에서 확인 후 반영, 반영 뒤엔 직접 저장해야 저장된다.
+
+### HF 재구축 · 홈·제품(products)
+- 경로: /home, /products, /products/trash, /products/new/1~3(?draft=), /products/:id, /products/:id/edit, /products/:id/record/make|sell|adjust, /products/:id/history.
+- 수량(제작·판매·재고)은 제품 기록(productRecords)을 합산해 계산한다. 기록은 고치지 않고 재고 조정으로 바로잡는다.
+- 등록은 단계마다 초안을 저장하고, 3단계에서 등록하면 '등록 완료'가 된다. 목록은 등록 완료 제품을 먼저, 그다음 작성 중.
+- 홈: 등록 제품이 2개 이상이면 제목이 프로젝트 목표가 되고 다음 할 일 줄·프로젝트 정보 상자는 숨김(Figma PRD-03A).
+- 아래 고정 줄은 왼쪽 메뉴 오른쪽 전체 폭.
+
+### HF 재구축 · 문서 관리(docs)
+- 경로: /docs(?kind=), /docs/new(양식 고르기), /docs/new/:kind(제품 선택), /docs/refs(?tab=), /docs/refs/:id, /docs/:id(문서 관리), /docs/:id/review, /docs/:id/done, /docs/:id/preview.
+- 검토: 단계마다 '직접 확인'을 doc.review에 저장. '미정·미확정' 같은 말이 남은 항목은 미확정 정보로 막고, 필수 미작성은 '작성하기'. 다 되면 남은 할 일(제안 2개)을 일정에 등록하고 완료(status 'done').
+- 내려받기: Word는 .doc, PDF는 인쇄 창, 텍스트는 .md. 작성 중 문서는 초안 미리보기만(내려받기 잠금).
+- 원본 정보 차이·일정·금액 불일치는 아직 판단 기준이 없어 0으로 둔다.
+
+### HF 재구축 · 시작(start)
+- 경로: /login /signup /verify /reset(/sent·/new·/done) /onboarding/1~3 /workspace /projects /brand/new/1·2·review /brand/more/1~4·review /project/new /project/edit.
+- 로그인 안 된 채 다른 화면을 열면 /login?next=원래경로 로 가고, 로그인하면 그 경로로 돌아간다. 로그인된 채 /login을 열면 /workspace.
+- 브랜드 확인(BR-01C)은 항목별 '수정'으로 그 자리에서 고치고 '브랜드 등록 완료'만 둔다(Figma). 추가 정보는 워크스페이스 '브랜드 정보 정리'나 설정에서.
+- 프로젝트 폼 순서: 이름 → 하려는 작업(outputs) → 목표 → 설명 → 목표일. '필요한 결과물'은 results 필드에 따로 둔다. 온보딩 선택값은 session.onboarding.
+
+### HF 재구축 · AI 어시(ai)
+- 경로: /chat(새 대화), /chat/:id, /chat/history(?q= 전체 대화 검색), /sns/:id(new면 작성 조건부터, ?from=대화). 대화는 conversations에 저장.
+- 실제 AI는 부르지 않고 1~2초 뒤 Figma 예시 답변을 글자 단위로 보여 준다. 생성 중지는 보인 만큼 저장하고 요청은 입력창에 남긴다. demo.failNext면 '답변을 불러오지 못했어요' → 다시 시도.
+- '할 일로 정리' → 날짜 확인 → 할 일 등록(tasks, source.kind 'ai'). SNS 글은 docs(kind 'sns', convId로 원본 대화 연결), 저장 뒤 게시할 날짜를 할 일로 추가(source.kind 'doc'). SNS에 자동 게시는 없음.
+- 다른 화면의 'AI 도움' 옆 패널(ui/ContextAi.jsx)은 요청 → 비교 → (실패·다시 시도) → 반영. 반영 뒤에는 그 화면에서 저장해야 남는다.
