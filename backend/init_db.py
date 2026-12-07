@@ -339,6 +339,7 @@ INDEXES = {
     "stock_records": [([("project_id", ASCENDING), ("product_id", ASCENDING), ("date", DESCENDING)], {}),
                       ([("project_id", ASCENDING), ("type", ASCENDING), ("date", DESCENDING)], {})],
     "sns_posts": [([("project_id", ASCENDING), ("updated_at", DESCENDING)], {})],
+    "ui_meta": [([("user_id", ASCENDING), ("coll", ASCENDING), ("key", ASCENDING)], UNIQUE)],
     "users": [
         ([("email", ASCENDING)], UNIQUE),
         ([("google_sub", ASCENDING)], {"unique": True, "partialFilterExpression": {"google_sub": {"$type": "string"}}}),

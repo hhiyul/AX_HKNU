@@ -1,0 +1,398 @@
+/* 정산 관리 (Figma HF / 12 ACCOUNTING) */
+.ac-page {
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+  margin-top: 8px;
+  padding-bottom: 48px;
+}
+
+/* 요약 카드 */
+.ac-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 24px;
+}
+.ac-metric {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 136px;
+  padding: 24px;
+  background: var(--ax-bg-surface);
+  border: 1px solid var(--ax-border-subtle);
+  border-radius: 8px;
+}
+.ac-metric__label,
+.ac-metric__note {
+  font-size: 14px;
+  line-height: 17px;
+  color: var(--ax-text-secondary);
+}
+.ac-metric__value {
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 32px;
+  color: var(--ax-text-primary);
+  letter-spacing: -0.01em;
+}
+
+/* 목록 */
+.ac-ledger {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.ac-filters {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  height: 44px;
+}
+.ac-filter {
+  height: 44px;
+  padding: 0 16px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 6px 6px 0 0;
+  background: transparent;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 17px;
+  color: var(--ax-text-primary);
+}
+.ac-filter:hover {
+  background: var(--ax-bg-subtle);
+}
+.ac-filter[aria-selected='true'] {
+  border-bottom-color: var(--ax-button-bg-default);
+}
+.ac-month {
+  flex: 1;
+  text-align: right;
+  font-size: 14px;
+  line-height: 17px;
+  color: var(--ax-text-secondary);
+}
+.ac-table {
+  border: 1px solid var(--ax-border-subtle);
+  background: var(--ax-bg-surface);
+}
+.ac-tr {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 96px 160px 144px 136px;
+  column-gap: 20px;
+  align-items: center;
+  padding: 0 24px;
+}
+.ac-tr--head {
+  height: 44px;
+  background: var(--ax-bg-canvas);
+  font-size: 14px;
+  line-height: 17px;
+  color: var(--ax-text-secondary);
+}
+.ac-tr--row {
+  width: 100%;
+  min-height: 88px;
+  border: 0;
+  border-top: 1px solid var(--ax-border-subtle);
+  background: var(--ax-bg-surface);
+  text-align: left;
+  font-size: 14px;
+  line-height: 17px;
+  color: var(--ax-text-secondary);
+  cursor: pointer;
+}
+.ac-tr--row:hover {
+  background: var(--ax-bg-subtle);
+}
+.ac-tr--row:focus-visible {
+  outline: 2px solid var(--ax-button-bg-default);
+  outline-offset: -2px;
+}
+.ac-right {
+  text-align: right;
+}
+.ac-id {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.ac-id__title {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 19px;
+  color: var(--ax-text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ac-id__sub {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ac-amount {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 19px;
+  color: var(--ax-text-primary);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.ac-state {
+  color: var(--ax-text-primary);
+}
+.ac-state--due {
+  color: var(--ax-text-accent);
+}
+.ac-table__empty {
+  padding: 32px 24px;
+  border-top: 1px solid var(--ax-border-subtle);
+  font-size: 14px;
+  line-height: 17px;
+  color: var(--ax-text-secondary);
+}
+.ac-actions {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+}
+.ac-actions p {
+  font-size: 14px;
+  line-height: 17px;
+  color: var(--ax-text-secondary);
+}
+
+/* 상세 */
+.ac-box {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 24px;
+  background: var(--ax-bg-surface);
+  border: 1px solid var(--ax-border-subtle);
+  border-radius: 8px;
+}
+.ac-box--square {
+  border-radius: 0;
+}
+.ac-box__title {
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 24px;
+  color: var(--ax-text-primary);
+}
+.ac-box__label {
+  font-size: 14px;
+  line-height: 17px;
+  color: var(--ax-text-secondary);
+}
+.ac-box__big {
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 36px;
+  color: var(--ax-text-primary);
+}
+.ac-datum {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  min-height: 64px;
+  border-bottom: 1px solid var(--ax-border-subtle);
+}
+.ac-datum__label {
+  width: 160px;
+  flex: none;
+  font-size: 14px;
+  line-height: 17px;
+  color: var(--ax-text-secondary);
+}
+.ac-datum__value {
+  flex: 1;
+  min-width: 0;
+  font-size: 16px;
+  line-height: 22px;
+  color: var(--ax-text-primary);
+  word-break: keep-all;
+}
+
+/* 모달 */
+.ac-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.ac-status {
+  padding: 16px;
+  background: var(--ax-bg-surface);
+  border: 1px solid var(--ax-border-subtle);
+  border-radius: 8px;
+  font-size: 14px;
+  line-height: 17px;
+  color: var(--ax-text-secondary);
+}
+.ac-status--error {
+  color: var(--ax-text-accent);
+}
+.ac-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ac-field__label,
+.ac-type__label {
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 17px;
+  color: var(--ax-text-primary);
+}
+.ac-type__label {
+  font-weight: 400;
+}
+.ac-field .hf-input {
+  height: 56px;
+  border-radius: 12px;
+}
+.ac-field .hf-input[aria-invalid='true'] {
+  border-color: var(--ax-button-bg-default);
+}
+.ac-field__error {
+  font-size: 13px;
+  line-height: 16px;
+  color: var(--ax-text-secondary);
+}
+.ac-type {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.ac-type__choices {
+  display: flex;
+  gap: 8px;
+}
+.ac-type__btn {
+  width: 112px;
+  height: 44px;
+  border: 1px solid var(--ax-border-subtle);
+  border-radius: 6px;
+  background: var(--ax-bg-surface);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 17px;
+  color: var(--ax-text-primary);
+}
+.ac-type__btn[aria-checked='true'] {
+  border: 2px solid var(--ax-button-bg-default);
+}
+.ac-type__btn:disabled {
+  cursor: default;
+}
+.ac-sale {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 16px;
+  border: 1px solid var(--ax-border-subtle);
+  border-radius: 8px;
+  background: var(--ax-bg-surface);
+}
+.ac-sale__title {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 19px;
+  color: var(--ax-text-primary);
+}
+.ac-sale__meta {
+  font-size: 14px;
+  line-height: 17px;
+  color: var(--ax-text-secondary);
+}
+.ac-sale__due {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 19px;
+  color: var(--ax-text-accent);
+}
+.ac-modal .hf-modal__actions .hf-btn--primary {
+  min-width: 144px;
+}
+.ac-modal .hf-modal__actions .hf-btn--secondary {
+  min-width: 88px;
+}
+
+/* 정산 화면의 제목 줄: Figma는 제목-설명 간격 8, 버튼이 제목 줄 가운데(위에서 8) */
+.ac-main .hf-head__text {
+  gap: 8px;
+}
+.ac-main .hf-head__sub {
+  color: var(--ax-text-secondary);
+}
+.ac-main .hf-head__actions {
+  margin-top: 8px;
+  gap: 24px;
+}
+.ac-data {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* ── 좁은 화면(모바일) ── */
+@media (max-width: 900px) {
+  .ac-metrics {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  .ac-metric,
+  .ac-box {
+    padding: 16px;
+  }
+  .ac-filters {
+    flex-wrap: wrap;
+    gap: 4px 8px;
+  }
+  .ac-filter {
+    padding: 0 10px;
+  }
+  .ac-month {
+    flex-basis: 100%;
+    text-align: left;
+  }
+  .ac-table {
+    overflow-x: auto;
+  }
+  .ac-tr {
+    min-width: 760px;
+    padding: 0 16px;
+  }
+  .ac-actions {
+    flex-wrap: wrap;
+  }
+  .ac-datum {
+    flex-direction: column;
+    align-items: flex-start;
+    text-align: left;
+    gap: 4px;
+    padding: 12px 0;
+    min-height: 0;
+  }
+  .ac-datum__value {
+    text-align: left;
+  }
+  .ac-metric {
+    min-height: 0;
+  }
+  .ac-datum__label {
+    width: auto;
+  }
+  .ac-type__choices {
+    flex-wrap: wrap;
+  }
+  .ac-type__btn {
+    flex: 1 1 calc(33% - 8px);
+    width: auto;
+  }
+}

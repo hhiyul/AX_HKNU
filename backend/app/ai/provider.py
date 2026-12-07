@@ -274,7 +274,9 @@ class DemoProvider:
         return " / ".join(m["content"][:100] for m in messages)[:1000]
 
     async def stream(self, wire):
-        if any(tool.get("name") == "suggest_tasks" for tool in wire.get("tools", [])):
+        # 채팅은 할 일 도구를 늘 함께 받는다. 도구 결과를 받은 뒤에는 글로 답해야 실행이 끝난다.
+        answered = any(item.get("type") == "function_call_output" for item in wire.get("input", []) if isinstance(item, dict))
+        if not answered and any(tool.get("name") == "suggest_tasks" for tool in wire.get("tools", [])):
             # 시연용 할 일 후보 하나(날짜 미정). 실제 일정은 사용자가 확인해야 생긴다.
             sample = {"tasks": [{"title": "제작처에 견적·가능 일정 확인", "date": None, "note": "시연용 후보"}]}
             yield {"type": "tool", "name": "suggest_tasks", "call_id": "demo-tasks",

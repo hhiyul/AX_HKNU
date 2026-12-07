@@ -1,0 +1,1295 @@
+/* AI 어시 섹션 (Figma HF / 03 AI CHAT · 03 AI OVERLAYS) */
+
+/* AI 화면의 꾸밈 없는 버튼: 브라우저 기본 테두리·배경을 지운다 (아래 규칙이 덮어씀) */
+.ai-mini-btn,
+.ai-hist__item,
+.ai-pos__mark,
+.ai-link-btn,
+.ai-drawer__item,
+.ai-sns__img,
+.ai-sns__task {
+  background: none;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+
+/* ── 대화 화면 틀: 제목 줄 100 + 대화(1008) | 오른쪽 안내(408) ── */
+.ai-chat {
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.ai-chat__head {
+  flex: none;
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 32px 0 24px;
+}
+.ai-chat__title {
+  flex: 1;
+  min-width: 0;
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 36px;
+  letter-spacing: -0.01em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ai-chat__actions {
+  display: flex;
+  gap: 16px;
+  flex: none;
+}
+.ai-chat__actions .hf-btn {
+  padding: 0 12px;
+}
+.ai-chat__actions .hf-btn:first-child {
+  padding: 0 16px;
+}
+.ai-chat__body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1008px) 408px;
+  gap: 24px;
+}
+.ai-chat__main {
+  position: relative;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.ai-viewport {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.ai-viewport--center {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+.ai-stream {
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+  padding: 32px;
+}
+
+/* ── 새 대화 안내 ── */
+.ai-welcome {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 32px;
+  padding: 0 32px;
+  text-align: center;
+}
+.ai-welcome__title {
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 32px;
+}
+.ai-welcome__sub {
+  margin-top: 8px;
+  font-size: 16px;
+  line-height: 22px;
+}
+.ai-welcome__presets {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+.ai-welcome__presets .ai-preset {
+  margin-top: 0;
+}
+.ai-preset {
+  border-radius: 8px;
+  background: var(--ax-bg-subtle);
+}
+
+/* AI-01 제품 등록 후 시작 */
+.ai-start {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  padding: 48px 48px 24px;
+}
+.ai-start__title {
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 38px;
+  letter-spacing: -0.01em;
+}
+.ai-start__cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+.ai-start__card {
+  min-height: 144px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px;
+  background: var(--ax-bg-surface);
+  border: 1px solid var(--ax-border-subtle);
+  border-radius: 8px;
+}
+.ai-link-btn {
+  align-self: flex-end;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 6px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 17px;
+  color: var(--ax-icon-brand);
+}
+.ai-link-btn:hover {
+  background: var(--ax-bg-subtle);
+}
+
+/* ── 메시지 ── */
+.ai-turn {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  scroll-margin-top: 24px;
+}
+.ai-date {
+  font-size: 13px;
+  line-height: 16px;
+  text-align: center;
+  color: var(--ax-text-secondary);
+}
+.ai-q {
+  align-self: flex-end;
+  max-width: 600px;
+  padding: 16px 24px;
+  background: var(--ax-bg-brand-subtle);
+  border-radius: 12px;
+  font-size: 16px;
+  line-height: 26px;
+  white-space: pre-wrap;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.ai-q__imgs {
+  align-self: flex-end;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  max-width: 600px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ai-q__imgs button {
+  display: block;
+  padding: 0;
+  border: 1px solid var(--ax-border-subtle);
+  border-radius: 12px;
+  overflow: hidden;
+  background: #fff;
+  cursor: zoom-in;
+}
+.ai-q__imgs img {
+  display: block;
+  width: 144px;
+  height: 144px;
+  object-fit: contain;
+}
+.ai-q__imgs.is-one img {
+  width: auto;
+  height: auto;
+  max-width: 320px;
+  max-height: 280px;
+}
+.ai-imgview img {
+  display: block;
+  width: 100%;
+  max-height: 70vh;
+  object-fit: contain;
+  background: #fff;
+  border-radius: 8px;
+}
+.ai-imgview__nav {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
+}
+.ai-a {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 24px;
+  background: var(--ax-bg-surface);
+  border-radius: 12px;
+  font-size: 16px;
+  line-height: 22px;
+}
+.ai-a--short {
+  padding: 16px;
+  border-radius: 8px;
+  line-height: 26px;
+}
+.ai-a__copy {
+  align-self: flex-start;
+}
+.ai-mini-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 8px;
+  border-radius: 6px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 17px;
+  color: var(--ax-text-primary);
+  white-space: nowrap;
+}
+.ai-mini-btn:hover {
+  background: var(--ax-bg-subtle);
+}
+.ai-mini-btn--muted {
+  padding: 0;
+  font-weight: 500;
+  color: var(--ax-text-secondary);
+}
+.ai-mini-btn--muted:hover {
+  background: none;
+  text-decoration: underline;
+}
+.ai-mini-btn--wide {
+  padding: 0 16px;
+}
+.ai-rich {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.ai-a--short .ai-rich {
+  gap: 26px;
+}
+.ai-rich__block {
+  display: flex;
+  flex-direction: column;
+}
+.ai-rich__line {
+  display: block;
+}
+.ai-rich strong {
+  font-weight: 600;
+}
+.ai-rich ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.ai-rich li {
+  position: relative;
+  padding-left: 14px;
+}
+.ai-rich li::before {
+  content: '•';
+  position: absolute;
+  left: 0;
+}
+.ai-cursor::after {
+  content: '';
+  display: inline-block;
+  width: 2px;
+  height: 1em;
+  margin-left: 2px;
+  vertical-align: -2px;
+  background: var(--ax-text-secondary);
+  animation: ai-blink 1s steps(2) infinite;
+}
+@keyframes ai-blink {
+  50% { opacity: 0; }
+}
+.ai-note {
+  font-size: 14px;
+  line-height: 17px;
+  color: var(--ax-text-primary);
+}
+.ai-note--sm {
+  font-size: 13px;
+  line-height: 16px;
+}
+.ai-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+}
+.ai-row--8 {
+  gap: 8px;
+}
+.ai-btn-36 {
+  height: 36px;
+}
+.ai-box {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 24px;
+  background: var(--ax-bg-surface);
+  border: 1px solid var(--ax-border-subtle);
+  border-radius: 8px;
+}
+.ai-box--16 {
+  padding: 16px;
+}
+.ai-box__title {
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 21px;
+}
+.ai-box__title--20 {
+  font-size: 20px;
+  line-height: 24px;
+}
+.ai-box__text {
+  font-size: 16px;
+  line-height: 22px;
+  white-space: pre-line;
+}
+.ai-old {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: flex-start;
+}
+
+/* ── 위치 탐색 (AI-26~28) ── */
+.ai-pos {
+  position: absolute;
+  left: -72px;
+  top: calc((100% - 210px) / 2);
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  z-index: 3;
+}
+.ai-pos__marks {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.ai-pos__mark {
+  width: 40px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border-radius: 6px;
+}
+.ai-pos__mark span {
+  width: 16px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--ax-border-strong);
+  transition: width 0.15s;
+}
+.ai-pos__mark[aria-current='true'] span,
+.ai-pos__mark:hover span,
+.ai-pos__mark:focus-visible span {
+  width: 24px;
+  background: var(--ax-color-brand-700);
+}
+.ai-pos__preview {
+  position: absolute;
+  left: 48px;
+  width: 300px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px;
+  background: var(--ax-bg-surface);
+  border: 1px solid var(--ax-border-subtle);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.06);
+  pointer-events: none;
+}
+.ai-pos__preview p:last-child {
+  white-space: pre-line;
+  color: var(--ax-text-secondary);
+}
+.ai-latest {
+  position: absolute;
+  left: 50%;
+  bottom: 226px;
+  transform: translateX(-50%);
+  height: 40px;
+  padding: 0 16px;
+  background: var(--ax-bg-surface);
+  border: 1px solid var(--ax-border-subtle);
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 17px;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.06);
+  z-index: 3;
+}
+
+/* ── 입력창 ── */
+.ai-dock {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 24px 0 20px;
+  position: relative;
+}
+.ai-dock__label {
+  font-size: 14px;
+  line-height: 17px;
+  position: absolute;
+  top: 0;
+}
+.ai-composer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px 24px;
+  background: var(--ax-bg-surface);
+  border: 1px solid var(--ax-border-subtle);
+  border-radius: 14px;
+}
+.ai-composer:focus-within {
+  border-color: var(--ax-border-strong);
+}
+.ai-composer.is-over {
+  border-color: var(--ax-border-focus);
+  background: var(--ax-bg-brand-subtle);
+}
+.ai-composer__imgs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ai-composer__imgs li {
+  position: relative;
+}
+.ai-composer__imgs img {
+  display: block;
+  width: 72px;
+  height: 72px;
+  object-fit: contain;
+  background: #fff;
+  border: 1px solid var(--ax-border-subtle);
+  border-radius: 8px;
+}
+.ai-composer__imgx.hf-icon-btn,
+.ai-composer__imgx.hf-icon-btn:hover {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  width: 24px;
+  height: 24px;
+  min-width: 0;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--ax-bg-inverse);
+  color: var(--ax-bg-surface);
+}
+
+.ai-composer__input {
+  width: 100%;
+  min-height: 42px;
+  max-height: 240px;
+  padding: 8px 0;
+  border: 0;
+  outline: none;
+  resize: none;
+  background: transparent;
+  font: inherit;
+  font-size: 16px;
+  line-height: 26px;
+  color: var(--ax-text-primary);
+}
+.ai-composer__input::placeholder {
+  color: var(--ax-text-primary);
+}
+.ai-composer__input:disabled {
+  cursor: default;
+}
+.ai-composer__bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ai-composer__scope {
+  flex: 1;
+  min-width: 0;
+  font-size: 14px;
+  line-height: 17px;
+}
+.ai-send:disabled {
+  opacity: 1;
+  background: var(--ax-bg-muted);
+  border-color: var(--ax-bg-muted);
+  color: var(--ax-text-disabled);
+}
+.ai-dock__note {
+  font-size: 14px;
+  line-height: 17px;
+  color: var(--ax-text-brand);
+}
+.ai-dock__hint {
+  font-size: 13px;
+  line-height: 16px;
+}
+
+/* ── 오른쪽 안내 (참고 정보 · 지난 대화) ── */
+.ai-aside {
+  align-self: start;
+  margin-top: 20px;
+  min-height: 671px;
+  max-height: calc(100vh - 140px);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  padding: 24px;
+  background: var(--ax-bg-subtle);
+  border: 1px solid var(--ax-border-subtle);
+  border-radius: 12px;
+}
+.ai-aside__grow {
+  flex: 1;
+}
+.ai-aside hr {
+  border: 0;
+  border-top: 1px solid var(--ax-border-subtle);
+  margin: 0;
+}
+.ai-cap {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.ai-cap__row {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ai-hist {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ai-hist__item {
+  display: block;
+  width: 100%;
+  padding: 8px 12px;
+  border-radius: 8px;
+  text-align: left;
+  font-size: 16px;
+  line-height: 26px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ai-hist__item:hover {
+  background: var(--ax-bg-hover);
+}
+.ai-hist__item[aria-current='page'] {
+  font-weight: 600;
+}
+.ai-hist__head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 44px;
+}
+.ai-hist__head .hf-btn {
+  height: 32px;
+  padding: 0 12px;
+}
+
+/* ── 모달 공통 ── */
+.ai-modal-sub {
+  margin-top: -16px;
+  font-size: 16px;
+  line-height: 22px;
+  white-space: pre-line;
+}
+.ai-modal .hf-modal__actions {
+  padding-top: 0;
+}
+.ai-scope-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ai-scope-group > p {
+  font-size: 16px;
+  line-height: 22px;
+}
+.ai-scope {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 52px;
+  padding: 0 8px 0 20px;
+  border-radius: 4px;
+  font-size: 16px;
+  line-height: 22px;
+  cursor: pointer;
+}
+.ai-scope:has(input:checked) {
+  background: var(--ax-button-bg-selected);
+}
+.ai-scope .hf-check {
+  min-height: 44px;
+  gap: 20px;
+  font-size: 16px;
+}
+.ai-task-row {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 160px;
+  align-items: end;
+  gap: 8px;
+}
+.ai-task-row .hf-check {
+  height: 56px;
+  justify-content: center;
+}
+.ai-task-row .hf-input {
+  height: 56px;
+  border-radius: 12px;
+}
+.ai-next {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 24px;
+  border: 1px solid var(--ax-border-subtle);
+  border-radius: 8px;
+}
+.ai-next p {
+  max-width: 300px;
+}
+.ai-next .ai-link-btn {
+  margin-top: 8px;
+}
+.ai-prev-q,
+.ai-prev-a {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px;
+  border-radius: 8px;
+  font-size: 14px;
+  line-height: 22px;
+}
+.ai-prev-q {
+  margin-left: 96px;
+  background: var(--ax-bg-brand-subtle);
+}
+.ai-prev-a {
+  background: var(--ax-bg-subtle);
+}
+
+/* ── 지난 대화 패널 (GLOBAL / 지난 대화 패널) ── */
+.ai-drawer {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 24px;
+  gap: 16px;
+}
+.ai-drawer__head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.ai-drawer__list {
+  flex: 1;
+  overflow-y: auto;
+  margin: 0 -4px;
+}
+.ai-drawer__item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px 16px;
+  width: 100%;
+  padding: 16px 4px;
+  text-align: left;
+  border-bottom: 1px solid var(--ax-border-subtle);
+}
+.ai-drawer__item:hover {
+  background: var(--ax-bg-subtle);
+}
+.ai-drawer__item:last-child {
+  border-bottom: 0;
+}
+.ai-topics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* ── 전체 대화 (AI-12) ── */
+.ai-all__search {
+  display: flex;
+  align-items: flex-end;
+  gap: 16px;
+  padding-bottom: 24px;
+}
+.ai-all__search .hf-field {
+  flex: 1;
+  max-width: 1005px;
+}
+.ai-all__search .hf-input {
+  height: 56px;
+  border-radius: 12px;
+}
+.ai-all__search > .hf-btn {
+  margin-left: auto;
+}
+.ai-all__row {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  min-height: 96px;
+  padding: 16px;
+  border-bottom: 1px solid var(--ax-border-subtle);
+}
+.ai-all__info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ai-all__date {
+  width: 130px;
+  text-align: right;
+  font-size: 14px;
+  line-height: 17px;
+}
+.ai-all mark {
+  background: var(--ax-bg-brand-muted);
+  color: inherit;
+}
+
+/* ── 선택 버튼 (SNS 조건) ── */
+.ai-choice[aria-pressed='true'] {
+  background: var(--ax-button-bg-selected);
+  border-color: var(--ax-button-bg-default);
+  color: var(--ax-text-accent);
+}
+
+
+/* ── 지난 대화 전체 보기 (AI-25) ── */
+.ai-full {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-height: 360px;
+  overflow-y: auto;
+}
+.ai-modal--actions3 .hf-modal__actions {
+  flex-wrap: wrap;
+}
+
+/* ── SNS 글 (AI-16 · AI-17) ── */
+.ai-sns {
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.ai-sns__head {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 32px 0 24px;
+}
+.ai-sns__title {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.ai-sns__title h1 {
+  flex: 1;
+  min-width: 0;
+  letter-spacing: -0.01em;
+}
+.ai-sns__scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding-bottom: 32px;
+}
+.ai-sns__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1080px) 336px;
+  gap: 24px;
+  align-items: start;
+}
+.ai-sns__form {
+  max-width: 1080px;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+.ai-sns__sec {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+.ai-sns__sec > h2 {
+  line-height: 19px;
+}
+.ai-sns__label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
+}
+.ai-sns__input,
+.ai-sns .hf-input.ai-sns__input {
+  height: 56px;
+  border-radius: 12px;
+}
+.ai-sns__area {
+  min-height: 104px;
+  border-radius: 12px;
+  padding: 16px;
+  line-height: 17px;
+}
+.ai-sns__box {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 24px;
+  background: var(--ax-bg-surface);
+  border: 1px solid var(--ax-border-subtle);
+  border-radius: 12px;
+}
+.ai-sns__origin {
+  flex-direction: row;
+  gap: 24px;
+  padding: 16px 24px;
+}
+.ai-sns__origin > .t-16s {
+  width: 160px;
+  flex: none;
+}
+.ai-sns__product {
+  display: flex;
+  gap: 24px;
+  align-items: flex-start;
+}
+.ai-sns__product .ai-cap__row {
+  gap: 16px;
+}
+.ai-sns__product figure {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 240px;
+  flex: none;
+}
+.ai-sns__product img,
+.ai-sns__noimg {
+  width: 240px;
+  height: 112px;
+  object-fit: cover;
+  border-radius: 8px;
+  background: var(--ax-bg-subtle);
+}
+.ai-sns__product img {
+  object-fit: contain;
+  background: #fff;
+  border: 1px solid var(--ax-border-subtle);
+  box-sizing: border-box;
+}
+.ai-sns__noimg {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  color: var(--ax-text-secondary);
+}
+.ai-sns__images {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.ai-sns__img {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  text-align: left;
+  border-radius: 12px;
+}
+.ai-sns__img img {
+  width: 100%;
+  height: 248px;
+  object-fit: cover;
+  border-radius: 12px;
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+}
+.ai-sns__img[aria-pressed='true'] img {
+  outline-color: var(--ax-button-bg-default);
+}
+.ai-sns__empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 160px;
+  border: 1px dashed var(--ax-border-subtle);
+  border-radius: 12px;
+  background: var(--ax-bg-surface);
+}
+.ai-sns__memos {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.ai-sns__preview {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  background: var(--ax-bg-surface);
+  border: 1px solid var(--ax-border-subtle);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.ai-sns__pv-head {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px 16px 0;
+}
+.ai-sns__pv-img {
+  width: 100%;
+  aspect-ratio: 1;
+  height: auto;
+  object-fit: cover;
+  border-radius: 0;
+}
+.ai-sns__pv-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 0 16px 16px;
+  word-break: keep-all;
+}
+.ai-sns__cond {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 8px;
+  background: var(--ax-bg-subtle);
+}
+.ai-sns__foot {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 0;
+  padding: 16px 0 22px;
+}
+.ai-sns__task {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 24px;
+  text-align: left;
+  border: 1px solid var(--ax-border-subtle);
+  border-radius: 8px;
+}
+.ai-sns__task:hover {
+  background: var(--ax-bg-subtle);
+}
+.ai-pick {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  max-height: 420px;
+  overflow-y: auto;
+}
+.ai-pick__item {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ai-pick__item img {
+  width: 240px;
+  max-width: 100%;
+  height: 112px;
+  object-fit: cover;
+  border: 1px solid var(--ax-border-subtle);
+  border-radius: 14px;
+}
+.ai-pick__use {
+  align-self: flex-start;
+  color: var(--ax-text-accent);
+  padding: 0 16px;
+  border: 1px solid var(--ax-border-subtle);
+  height: 44px;
+}
+.ai-pick__use[aria-pressed='true'] {
+  background: var(--ax-button-bg-selected);
+  border-color: var(--ax-button-bg-default);
+}
+
+/* ── 좁은 화면 ── */
+@media (max-width: 1360px) {
+  .ai-chat__body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ai-aside {
+    display: none;
+  }
+  .ai-sns__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ai-sns__preview {
+    position: static;
+    max-width: 336px;
+  }
+}
+@media (max-width: 900px) {
+  /* 대화창은 위쪽 메뉴 줄(56)을 뺀 화면 높이 안에서 대화만 스크롤하고 입력창은 아래에 둔다 */
+  .ai-chat {
+    height: calc(100dvh - 56px);
+  }
+  .ai-chat__head {
+    flex-wrap: wrap;
+    gap: 12px;
+    padding: 16px 0 12px;
+  }
+  .ai-chat__title {
+    flex-basis: 100%;
+    font-size: 22px;
+    line-height: 28px;
+  }
+  .ai-chat__actions .hf-btn,
+  .ai-chat__actions .hf-btn:first-child {
+    height: 40px;
+    padding: 0 10px;
+  }
+  .ai-welcome {
+    padding: 0;
+  }
+  .ai-welcome__presets .ai-preset {
+    max-width: 100%;
+    height: auto;
+    min-height: 40px;
+    white-space: normal;
+  }
+  .ai-dock {
+    padding: 24px 0 12px;
+  }
+  .ai-composer {
+    padding: 10px 12px;
+  }
+  .ai-composer__input {
+    max-height: 160px;
+  }
+  .ai-composer__bar {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .ai-composer__scope {
+    order: -1;
+    flex-basis: 100%;
+    font-size: 13px;
+  }
+  .ai-composer__bar .hf-btn {
+    height: 40px;
+    padding: 0 10px;
+  }
+  .ai-composer__bar .ai-send {
+    margin-left: auto;
+  }
+  .ai-latest {
+    bottom: 180px;
+  }
+  .ai-all__search {
+    flex-wrap: wrap;
+    gap: 8px;
+    padding-bottom: 16px;
+  }
+  .ai-all__search .hf-field {
+    flex-basis: 100%;
+  }
+  .ai-all__search > .hf-btn {
+    margin-left: 0;
+  }
+  .ai-all__row {
+    flex-wrap: wrap;
+    gap: 8px 12px;
+    min-height: 0;
+    padding: 16px 4px;
+  }
+  .ai-all__info {
+    flex-basis: 100%;
+  }
+  .ai-all__date {
+    width: auto;
+    flex: 1;
+    text-align: left;
+  }
+  .ai-task-row {
+    grid-template-columns: 44px minmax(0, 1fr);
+  }
+  .ai-task-row > :last-child {
+    grid-column: 2;
+  }
+  .ai-next {
+    padding: 16px;
+  }
+  .ai-pos__preview {
+    width: min(300px, calc(100vw - 64px));
+  }
+  /* SNS 글 */
+  .ai-sns {
+    height: auto;
+  }
+  .ai-sns__head {
+    padding: 16px 0 12px;
+  }
+  .ai-sns__title {
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .ai-sns__title h1 {
+    flex-basis: 100%;
+    font-size: 22px;
+    line-height: 28px;
+  }
+  .ai-sns__scroll {
+    overflow: visible;
+  }
+  .ai-sns__label-row {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .ai-sns__preview {
+    max-width: none;
+  }
+  .ai-sns__foot {
+    position: sticky;
+    bottom: 0;
+    z-index: 6;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 12px 0;
+    background: var(--ax-bg-canvas);
+    border-top: 1px solid var(--ax-border-subtle);
+  }
+  .ai-sns__foot > * {
+    flex: 1 1 auto;
+  }
+  .ai-sns__foot > p {
+    flex: 1 1 100% !important;
+  }
+  .ai-sns__images {
+    gap: 8px;
+  }
+  .ai-sns__img img {
+    height: auto;
+    aspect-ratio: 1;
+  }
+  .ai-sns__task {
+    padding: 16px;
+  }
+  .ai-chat__actions {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .ai-pos {
+    display: none;
+  }
+  .ai-stream {
+    padding: 16px 0;
+  }
+  .ai-start {
+    padding: 24px 0;
+  }
+  .ai-start__cards {
+    grid-template-columns: 1fr;
+  }
+  .ai-q {
+    max-width: 90%;
+  }
+}
+
+/* ── 옆 AI 패널 (03A CONTEXTUAL AI · ui/ContextAi.jsx) ── */
+.cai {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+.cai__head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  height: 64px;
+  padding: 0 24px;
+}
+.cai__body {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  padding: 32px 24px 24px;
+  word-break: keep-all;
+}
+.cai__compare {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.ai-files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ai-files a {
+  display: inline-block;
+  padding: 8px 12px;
+  border: 1px solid var(--ax-border-subtle);
+  border-radius: 6px;
+  color: var(--ax-text-primary);
+  font-size: 14px;
+  text-decoration: none;
+}

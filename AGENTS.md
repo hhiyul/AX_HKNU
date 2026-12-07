@@ -26,4 +26,53 @@ AX STUDIO: 1인 창작자가 브랜드·프로젝트·제품·문서·일정·�
 - 제품 제작·판매·재고 조정 기록, 오늘 판매량, 판매 입금(정산의 입금 추가), SNS 게시물 저장이 main의 기록 API로 동작한다. 기록은 고치거나 지울 수 없다.
 - 아직 비활성: 옵션별 원가, 온보딩 선택값 저장, 항목별 AI 도움(일정·정산).
 - 사용자 요청으로 main 대상 PR을 만듦.
+- AI 채팅 입력창은 높이를 고정하지 않음(사진을 붙이면 입력창이 위로 커지고 대화 영역이 줄어듦). 브랜치 fix/chat-composer-layout.
 - 로컬 테스트: 백엔드 테스트는 test-mongo 호스트만 허용. Word/PDF 내보내기 테스트 등 13개는 main에서도 실패(일부는 pandoc 필요).
+
+### HF 재구축 (브랜치 feature/figma-hf-front, 2026-12-07)
+- Figma `2김도경_AX`의 HF Prototype 기준으로 프론트를 처음부터 다시 만듦. Figma는 읽기만 함. 사용자 요청: PR 없이 브랜치만 GitHub에 올림.
+- (2026-12-07 이후) 이 브랜치도 기존 백엔드에 연결함. 화면은 store만 바꾸고 front/src/data/sync.js가 바뀐 것을 백엔드에 보냄, 모음별 대응은 data/backend.js. 백엔드에 자리가 없는 값(일정 색, 날짜 미정 할 일, 문서 단계 입력값, 대화 내용, 메모 등)은 새 백엔드 '/ui-meta' 보조 저장소에 계정별로 둠.
+- 브라우저 저장·예시 데이터는 VITE_DATA_MODE=demo 일 때만. 기본은 로그인(이메일·Google) 후 계정 데이터.
+- AI 채팅은 실제 서버 AI(/runs + 스트림)로 답한다(2026-12-07 복구, pages/ai/remote.js). demo 모드에서만 Figma 예시 답변. 제품 삭제는 백엔드에 없어 보조 저장소에만 휴지통 표시.
+- 새로 만든 항목은 화면 id(tmp_…)로 시작하고, 새로고침하면 주소의 tmp_ id를 백엔드 id로 바꿔 같은 화면을 연다.
+- 구조: 공통 틀·부품은 front/src/ui, 화면은 front/src/pages/<섹션>(start·products·ai·docs·editor·schedule·accounting·global), 경로는 각 섹션 routes.jsx를 front/src/routes.jsx가 모음. 데이터 모양은 front/src/data/README.md.
+- 설정 > 데이터 관리에 '예시 데이터로 되돌리기', '다음 저장 한 번 실패시키기'(실패 화면 시연용)가 있음.
+- 전체 정렬은 바꾸지 않음(가운데 정렬할 곳은 사용자가 따로 지정 예정).
+
+### HF 재구축 · 일정(schedule)
+- 경로: /schedule(?view=month|week|list&date=), /schedule/task/:id, /schedule/undated, /schedule/brand, /schedule/trash. 화면 전용 저장소(tasks)를 씀.
+- 반복은 주간 4회·월간 3회로 같은 할 일을 만든다. 삭제는 휴지통으로 가고 '삭제한 일정'에서 복원.
+
+### HF 재구축 · 문서 작성(editor)
+- 경로: /docs/:id/edit/:step(1~8), /docs/:id/image/:imageId(이미지 편집 창). SNS 글은 /sns/:id로 넘긴다.
+- 머리의 '작성 완료 n/8'(사업계획서는 '확인 완료')은 작성하고 '항목 저장'으로 직접 확인한 단계 수. 예시 doc-1은 2/8, doc-2는 7/8(Figma와 같음).
+- AI 어시는 실제 모델을 부르지 않고 Figma 예시 답변을 잠시 뒤 보여준다. 수정안은 비교 창에서 확인 후 반영, 반영 뒤엔 직접 저장해야 저장된다.
+
+### HF 재구축 · 홈·제품(products)
+- 경로: /home, /products, /products/trash, /products/new/1~3(?draft=), /products/:id, /products/:id/edit, /products/:id/record/make|sell|adjust, /products/:id/history.
+- 수량(제작·판매·재고)은 제품 기록(productRecords)을 합산해 계산한다. 기록은 고치지 않고 재고 조정으로 바로잡는다.
+- 등록은 단계마다 초안을 저장하고, 3단계에서 등록하면 '등록 완료'가 된다. 목록은 등록 완료 제품을 먼저, 그다음 작성 중.
+- 홈: 등록 제품이 2개 이상이면 제목이 프로젝트 목표가 되고 다음 할 일 줄·프로젝트 정보 상자는 숨김(Figma PRD-03A).
+- 아래 고정 줄은 왼쪽 메뉴 오른쪽 전체 폭.
+
+### HF 재구축 · 문서 관리(docs)
+- 경로: /docs(?kind=), /docs/new(양식 고르기), /docs/new/:kind(제품 선택), /docs/refs(?tab=), /docs/refs/:id, /docs/:id(문서 관리), /docs/:id/review, /docs/:id/done, /docs/:id/preview.
+- 검토: 단계마다 '직접 확인'을 doc.review에 저장. '미정·미확정' 같은 말이 남은 항목은 미확정 정보로 막고, 필수 미작성은 '작성하기'. 다 되면 남은 할 일(제안 2개)을 일정에 등록하고 완료(status 'done').
+- 내려받기: Word는 .doc, PDF는 인쇄 창, 텍스트는 .md. 작성 중 문서는 초안 미리보기만(내려받기 잠금).
+- 원본 정보 차이·일정·금액 불일치는 아직 판단 기준이 없어 0으로 둔다.
+
+### HF 재구축 · 시작(start)
+- 경로: /login /signup /verify /reset(/sent·/new·/done) /onboarding/1~3 /workspace /projects /brand/new/1·2·review /brand/more/1~4·review /project/new /project/edit.
+- 로그인 안 된 채 다른 화면을 열면 /login?next=원래경로 로 가고, 로그인하면 그 경로로 돌아간다. 로그인된 채 /login을 열면 /workspace.
+- 브랜드 확인(BR-01C)은 항목별 '수정'으로 그 자리에서 고치고 '브랜드 등록 완료'만 둔다(Figma). 추가 정보는 워크스페이스 '브랜드 정보 정리'나 설정에서.
+- 프로젝트 폼 순서: 이름 → 하려는 작업(outputs) → 목표 → 설명 → 목표일. '필요한 결과물'은 results 필드에 따로 둔다. 온보딩 선택값은 session.onboarding.
+
+### HF 재구축 · AI 어시(ai)
+- 경로: /chat(새 대화), /chat/:id, /chat/history(?q= 전체 대화 검색), /sns/:id(new면 작성 조건부터, ?from=대화). 대화는 conversations에 저장.
+- 채팅은 서버 AI 실행에 연결: 사진은 프로젝트 파일로 올려 AI가 읽고, 중지는 서버 실행도 멈추고, 실패하면 이유 문구와 다시 시도. 대화를 열면 서버 메시지(예전 main 대화 포함)를 화면 메시지와 합친다. 할 일 후보·AI가 만든 파일도 표시. 로컬 백엔드는 AI_PROVIDER=demo라 합성 답변만 나옴(실제 답은 서버 .env의 AI_PROVIDER=openai·키 필요).
+- '할 일로 정리' → 날짜 확인 → 할 일 등록(tasks, source.kind 'ai'). SNS 글은 docs(kind 'sns', convId로 원본 대화 연결), 저장 뒤 게시할 날짜를 할 일로 추가(source.kind 'doc'). SNS에 자동 게시는 없음.
+- 다른 화면의 'AI 도움' 옆 패널(ui/ContextAi.jsx)은 요청 → 비교 → (실패·다시 시도) → 반영. 반영 뒤에는 그 화면에서 저장해야 남는다.
+- 채팅 사진 첨부: '사진 첨부' 버튼·붙여넣기·끌어놓기로 한 번에 4장. 사진은 줄여서 대화 내용과 함께 보조 저장소에 둠(프로젝트 파일 20개 한도를 쓰지 않게). 대화 하나에 약 2.4MB까지, 넘으면 새 대화 안내.
+- 제품 사진은 잘리지 않게 원본 비율로 보여주고 남는 칸은 흰 바탕(다크 모드에서도 흰색).
+- 다크 모드: 선택된 메뉴·항목 바탕은 --ax-bg-current, 강조 글자는 --ax-text-accent/--ax-text-brand를 씀(고정 색 #f3f3f3·#fff 버튼이 흰 글자와 겹치던 문제).
+
