@@ -678,8 +678,13 @@ export async function signIn(email, password) {
   await startSession(me)
   return me
 }
-export async function signUp({ name, email, password }) {
-  const me = await api('/auth/signup', { method: 'POST', body: { email, password, creator_name: name } })
+// 가입 전에 이메일로 6자리 인증번호를 보낸다(60초에 한 번).
+export async function sendSignupCode(email) {
+  await api('/auth/signup/code', { method: 'POST', body: { email } })
+}
+// 인증번호가 맞아야 계정이 만들어진다.
+export async function signUp({ name, email, password, code }) {
+  const me = await api('/auth/signup', { method: 'POST', body: { email, password, creator_name: name, code } })
   await startSession(me)
   return me
 }

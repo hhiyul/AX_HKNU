@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { go } from '../../lib/router.js'
 import { MODE, resetDemo, resetEmpty, update } from '../../data/store.js'
-import { signIn, signInGoogle, signUp } from '../../data/sync.js'
+import { sendSignupCode, signIn, signInGoogle, signUp } from '../../data/sync.js'
 import { fetchGoogleConfig } from '../../api/auth.js'
 import { toast } from '../../ui/overlay.jsx'
 import { Button, Notice } from '../../ui/kit.jsx'
@@ -204,6 +204,16 @@ export function Login({ query }) {
   )
 }
 
+// 가입 정보 중 비밀번호는 저장소에 남기지 않고 메모리에만 둔다(새로고침하면 가입 화면부터 다시).
+let pendingPassword = null
+
+function codeMessage(err) {
+  if (err.code === 'CODE_INVALID') return '인증번호가 맞지 않아요. 메일을 다시 확인해 주세요.'
+  if (err.code === 'CODE_EXPIRED') return '인증번호가 만료되었어요. 새 번호를 받아 주세요.'
+  if (err.code === 'EMAIL_TAKEN' || err.status === 409) return '이미 가입한 이메일이에요. 로그인해 주세요.'
+  return err.message
+}
+
 export function Signup() {
   const [v, setV] = useState({ name: '', email: '', pw: '', pw2: '', agree: false })
   const [tried, setTried] = useState(false)
@@ -212,7 +222,8 @@ export function Signup() {
   const err = {
     name: !v.name.trim() && '이름을 입력해 주세요.',
     email: !v.email.trim() && '이메일을 입력해 주세요.',
-    pw: !v.pw && '비밀번호를 입력해 주세요.',
+    // 인증번호를 보낼 때는 서버가 비밀번호를 보지 않으므로 여기서 길이를 확인한다.
+    pw: !v.pw ? '비밀번호를 입력해 주세요.' : v.pw.length < 8 && '비밀번호는 8자 이상으로 입력해 주세요.',
     pw2: !v.pw2 ? '비밀번호를 한 번 더 입력해 주세요.' : v.pw2 !== v.pw && '비밀번호가 같지 않아요.',
     agree: !v.agree && '약관에 동의해야 가입할 수 있어요.',
   }
@@ -229,12 +240,13 @@ export function Signup() {
     setBusy(true)
     setServerErr(null)
     try {
-      await signUp({ name: v.name.trim(), email: v.email.trim(), password: v.pw })
+      await sendSignupCode(v.email.trim())
+      pendingPassword = v.pw
       go('/verify')
     } catch (err) {
       setBusy(false)
       if (err.code === 'EMAIL_TAKEN' || err.status === 409) setServerErr({ email: '이미 가입한 이메일이에요. 로그인해 주세요.' })
-      else if (err.status === 422 && v.pw.length < 8) setServerErr({ pw: '비밀번호는 8자 이상으로 입력해 주세요.' })
+      else if (err.code === 'CODE_TOO_SOON') toast(err.message, { tone: 'error' })
       else if (err.status === 422) setServerErr({ email: '이메일 형식을 확인해 주세요.' })
       else toast(err.message, { tone: 'error' })
     }
@@ -274,34 +286,80 @@ export function Signup() {
 
 export function Verify() {
   const [resent, setResent] = useState(false)
+  const [code, setCode] = useState('')
+  const [error, setError] = useState(null)
+  const [busy, setBusy] = useState(false)
   const info = temp.get('signup', { name: '', email: 'maker@example.com' })
-  const start = () => {
-    if (MODE === 'demo') resetEmpty({ name: info.name, email: info.email })
+
+  const finish = () => {
+    pendingPassword = null
     temp.clear('signup')
     go('/onboarding/1')
   }
+
+  const submit = async (e) => {
+    e.preventDefault()
+    if (MODE === 'demo') {
+      resetEmpty({ name: info.name, email: info.email })
+      return finish()
+    }
+    if (!/^\d{6}$/.test(code)) return setError('메일로 받은 6자리 숫자를 입력해 주세요.')
+    if (!pendingPassword) return setError('가입 정보가 사라졌어요. 가입 화면에서 다시 입력해 주세요.')
+    setBusy(true)
+    setError(null)
+    try {
+      await signUp({ name: info.name, email: info.email, password: pendingPassword, code })
+      finish()
+    } catch (err) {
+      setBusy(false)
+      setError(codeMessage(err))
+    }
+  }
+
+  const resend = async () => {
+    if (MODE === 'demo') return setResent(true)
+    setError(null)
+    try {
+      await sendSignupCode(info.email)
+      setResent(true)
+      setCode('')
+    } catch (err) {
+      setError(codeMessage(err))
+    }
+  }
+
   return (
-    <AuthLayout title={resent ? '인증 메일을 다시 보냈어요.' : '이메일을 확인해 주세요.'}>
-      <Notice title="인증 안내">{info.email}으로 보낸 메일에서 인증 링크를 확인해 주세요.</Notice>
-      <div className="st-actions">
-        <Button variant="primary" block onClick={start}>
-          인증 완료 후 시작
-        </Button>
-        {resent ? (
-          <Button variant="ghost" block onClick={() => go('/login')}>
-            로그인으로
+    <AuthLayout title={resent ? '인증번호를 다시 보냈어요.' : '이메일을 확인해 주세요.'}>
+      <Notice title="인증 안내">
+        {info.email}으로 보낸 6자리 인증번호를 입력해 주세요. 번호는 10분 동안 쓸 수 있어요. 메일이 안 보이면 스팸함도 확인해 주세요.
+      </Notice>
+      <form className="st-form" onSubmit={submit} noValidate>
+        <TextField
+          label="인증번호(필수)"
+          required
+          inputMode="numeric"
+          autoComplete="one-time-code"
+          maxLength={6}
+          placeholder="6자리 숫자"
+          value={code}
+          onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
+          error={error || undefined}
+          autoFocus
+        />
+        <div className="st-actions">
+          <Button variant="primary" type="submit" block disabled={busy}>
+            {busy ? '확인하는 중…' : '인증하고 시작하기'}
           </Button>
-        ) : (
           <div className="st-links">
-            <Button variant="ghost" onClick={() => setResent(true)}>
-              인증 메일 다시 받기
+            <Button variant="ghost" onClick={resend} disabled={busy}>
+              인증번호 다시 받기
             </Button>
-            <Button variant="ghost" onClick={() => go('/login')}>
-              로그인으로
+            <Button variant="ghost" onClick={() => go('/signup')}>
+              가입 정보 고치기
             </Button>
           </div>
-        )}
-      </div>
+        </div>
+      </form>
     </AuthLayout>
   )
 }

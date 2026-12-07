@@ -10,6 +10,14 @@ class Settings(BaseSettings):
     cookie_secure: bool = False
     # 구글 로그인 OAuth 클라이언트 ID. 비우면 구글 로그인 버튼이 숨는다.
     google_client_id: str = ""
+    # 가입 인증번호 메일(Gmail SMTP). SMTP_USER가 비면 메일 대신 서버 로그에 번호를 남긴다.
+    smtp_host: str = "smtp.gmail.com"
+    smtp_port: int = 587
+    smtp_user: str = ""
+    # Gmail 앱 비밀번호(16자리). 구글 계정 비밀번호가 아니다.
+    smtp_password: str = ""
+    # 보내는 사람 표시. 비우면 SMTP_USER
+    smtp_from: str = ""
     upload_dir: str = "/data/uploads"
     # AI 채팅. demo는 실제 호출 없는 모의 응답이고, openai로 바꾸면 비용이 든다.
     ai_provider: Literal["demo", "openai"] = "demo"
