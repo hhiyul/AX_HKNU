@@ -320,7 +320,7 @@
 .gl-field-error {
   font-size: 13px;
   line-height: 16px;
-  color: var(--ax-color-brand-500);
+  color: var(--ax-text-brand);
 }
 
 /* ── 프로필 이미지 고르기 (Figma 'Profile image dialog' 640) ── */

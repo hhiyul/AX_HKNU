@@ -4,6 +4,7 @@ import { ImagePlus, X } from 'lucide-react'
 import { Button, IconButton, num } from '../../ui/kit.jsx'
 import { Modal, toast } from '../../ui/overlay.jsx'
 import { go } from '../../lib/router.js'
+import { shrinkImage } from '../../lib/image.js'
 import { STEPS, stepDone, productLine, draftNote, draftLink, allDone } from './model.js'
 
 export function Summary({ title, sub }) {
@@ -136,28 +137,6 @@ export function Photo({ src, alt }) {
 
 export const photoCaption = (i) => (i === 0 ? '대표 이미지' : '상세 이미지')
 
-// 사진 파일을 줄여서 dataURL 로 (브라우저 저장 공간 절약)
-function shrink(file, max = 1200) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader()
-    reader.onerror = () => reject(new Error('read'))
-    reader.onload = () => {
-      const img = new Image()
-      img.onerror = () => reject(new Error('image'))
-      img.onload = () => {
-        const k = Math.min(1, max / Math.max(img.width, img.height))
-        const c = document.createElement('canvas')
-        c.width = Math.round(img.width * k)
-        c.height = Math.round(img.height * k)
-        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height)
-        resolve(c.toDataURL('image/jpeg', 0.82))
-      }
-      img.src = reader.result
-    }
-    reader.readAsDataURL(file)
-  })
-}
-
 // 제품 사진 추가 (GL / ADD PRODUCT PHOTO → PRODUCT PHOTO READY)
 export function PhotoAddModal({ onClose, onAdd }) {
   const input = useRef(null)
@@ -172,7 +151,7 @@ export function PhotoAddModal({ onClose, onAdd }) {
   const add = async () => {
     setBusy(true)
     try {
-      const urls = await Promise.all(files.map((f) => shrink(f)))
+      const urls = await Promise.all(files.map((f) => shrinkImage(f)))
       onAdd(urls)
       onClose()
     } catch {

@@ -36,8 +36,8 @@ export function setDraftScope(scope) {
 }
 
 // 입력창에 글을 넣는다 (요청 수정하기 등)
-export function fillComposer(convId, text) {
-  set({ draft: { convId, text, n: Math.random() } })
+export function fillComposer(convId, text, images = []) {
+  set({ draft: { convId, text, images, n: Math.random() } })
 }
 
 // 입력창이 넘겨받은 글을 비운다 (다시 열 때 또 채워지지 않게)
@@ -52,14 +52,15 @@ export function markCopied(id) {
 
 export function send(convId, text, extra = {}) {
   const body = text.trim()
-  if (!body || state.gen) return convId
+  const images = extra.images || []
+  if ((!body && !images.length) || state.gen) return convId
   const project = getState().projects.find((p) => p.id === getState().currentProjectId)
   let id = convId
   if (!id) {
     const c = add('conversations', {
       projectId: project?.id || null,
-      title: extra.title || titleFor(body),
-      summary: body.length > 28 ? `${body.slice(0, 28)}…` : body,
+      title: extra.title || (body ? titleFor(body) : '사진 질문'),
+      summary: !body ? `사진 ${images.length}장` : body.length > 28 ? `${body.slice(0, 28)}…` : body,
       topic: '',
       scope: state.scope,
       messages: [],
@@ -67,6 +68,7 @@ export function send(convId, text, extra = {}) {
     id = c.id
   }
   const q = { id: uid('msg'), role: 'user', text: body, refs: [], status: 'done', createdAt: now() }
+  if (images.length) q.images = images
   pushMessage(id, q)
   run(id, q)
   return id
@@ -89,7 +91,7 @@ export function editRequest(convId, assistantId) {
   const idx = c.messages.findIndex((m) => m.id === assistantId)
   const q = [...c.messages.slice(0, idx)].reverse().find((m) => m.role === 'user')
   patch('conversations', convId, (x) => ({ messages: x.messages.filter((m) => m.id !== assistantId && m.id !== q?.id) }))
-  if (q) fillComposer(convId, q.text)
+  if (q) fillComposer(convId, q.text, q.images)
 }
 
 let live = null // 지금 만드는 답변(바뀌는 값). state.gen 은 화면용 복사본
@@ -104,7 +106,7 @@ export function stop() {
   clearInterval(g.timer)
   // 입력한 요청은 입력창에 남겨 둔다 (AI-09A)
   const q = conv(g.convId)?.messages?.find((m) => m.id === g.qid)
-  if (q) fillComposer(g.convId, q.text)
+  if (q) fillComposer(g.convId, q.text, q.images)
   pushMessage(g.convId, {
     id: g.id,
     role: 'assistant',
@@ -131,7 +133,7 @@ async function run(convId, q) {
     return
   }
   if (g.cancelled) return
-  const answer = respond(q.text, { projectId: c?.projectId, scope: c?.scope || ALL_SCOPES })
+  const answer = respond(q.text, { projectId: c?.projectId, scope: c?.scope || ALL_SCOPES, images: q.images?.length || 0 })
   g.answer = answer
   g.phase = 'typing'
   const full = answer.text

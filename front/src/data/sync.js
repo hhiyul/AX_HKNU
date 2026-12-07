@@ -212,7 +212,7 @@ function nextOp() {
       const k = keyOf(coll, item)
       const local = isLocal(coll, item, s)
       const url = findDataUrl(item)
-      if (url && !uploadFailed.has(url)) {
+      if (url && !a.keepImages && !uploadFailed.has(url)) {
         const ctx = ctxFor(item, s)
         if (ctx.projectSid || ctx.brandSid || (coll === 'brands' && item._sid)) return { kind: 'upload', coll, item, url }
       }

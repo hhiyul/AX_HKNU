@@ -61,8 +61,16 @@ export function titleFor(text) {
   return t.length > 20 ? `${t.slice(0, 20)}…` : t || '새 대화'
 }
 
-export function respond(text, { projectId, scope = ALL_SCOPES } = {}) {
+export function respond(text, { projectId, scope = ALL_SCOPES, images = 0 } = {}) {
   const q = text.replace(/\s+/g, ' ')
+
+  // 글 없이 사진만 보낸 경우
+  if (images && !q.trim()) {
+    return {
+      text: `사진 ${images}장을 받았어요.\n이 사진으로 무엇을 도와드릴지 적어주세요. 예를 들어 제품 소개 문구 쓰기, SNS 글 초안 만들기, 사진 속 제품 특징 정리하기 같은 요청을 할 수 있어요.`,
+      refs: [],
+    }
+  }
   const product = mainProduct(projectId)
   const pname = product?.name || '칠보 컬러 팔찌'
   const noRefs = scope.length === 0

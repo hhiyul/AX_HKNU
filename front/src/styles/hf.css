@@ -199,7 +199,7 @@ img {
   background: var(--ax-bg-subtle);
 }
 .hf-nav__item[aria-current='page'] {
-  background: #f3f3f3;
+  background: var(--ax-bg-current);
 }
 .hf-nav__badge {
   margin-left: auto;
@@ -425,7 +425,7 @@ select.hf-input {
 .hf-error {
   font-size: 13px;
   line-height: 16px;
-  color: var(--ax-color-brand-500);
+  color: var(--ax-text-brand);
 }
 
 /* ── 상자 ── */
@@ -543,7 +543,7 @@ a.hf-row:hover {
 }
 .hf-tag--brand {
   background: var(--ax-bg-brand-subtle);
-  color: var(--ax-button-bg-default);
+  color: var(--ax-text-accent);
 }
 .hf-seg {
   display: inline-flex;

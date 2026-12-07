@@ -47,7 +47,7 @@
 }
 .dc-choice--44 { height: 44px; }
 .dc-choice:hover { background: var(--ax-bg-hover); }
-.dc-choice[aria-pressed='true'] { color: var(--ax-button-bg-default); }
+.dc-choice[aria-pressed='true'] { color: var(--ax-text-accent); }
 
 /* 테두리 선택(Choice / 선택됨): 옅은 회색 + 진한 테두리 */
 .dc-pick {
@@ -70,9 +70,9 @@
 }
 .dc-pick:hover { background: var(--ax-bg-subtle); }
 .dc-pick[aria-pressed='true'] {
-  background: #f3f3f3;
+  background: var(--ax-bg-current);
   border-color: var(--ax-button-bg-default);
-  color: var(--ax-button-bg-default);
+  color: var(--ax-text-accent);
 }
 .dc-pick--block { width: 100%; }
 
@@ -95,7 +95,7 @@
 .dc-link--brand {
   height: 32px;
   padding: 0 12px;
-  color: var(--ax-button-bg-default);
+  color: var(--ax-text-accent);
   font-weight: 600;
 }
 
@@ -171,7 +171,7 @@
   cursor: pointer;
 }
 .dc-menu button:hover { background: var(--ax-bg-hover); }
-.dc-menu button[aria-pressed='true'] { color: var(--ax-button-bg-default); font-weight: 600; }
+.dc-menu button[aria-pressed='true'] { color: var(--ax-text-accent); font-weight: 600; }
 
 /* 문서 줄 · 참고 자료 줄 */
 .dc-list { display: flex; flex-direction: column; }
@@ -311,7 +311,7 @@
   gap: 8px;
   height: 32px;
   padding: 0 12px;
-  color: var(--ax-button-bg-default);
+  color: var(--ax-text-accent);
   font-size: 14px;
   font-weight: 600;
 }
@@ -338,7 +338,7 @@
   cursor: pointer;
 }
 .dc-product[aria-pressed='true'] {
-  background: #f3f3f3;
+  background: var(--ax-bg-current);
   border-color: var(--ax-button-bg-default);
 }
 .dc-product:disabled {
