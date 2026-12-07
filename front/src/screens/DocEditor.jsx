@@ -617,7 +617,7 @@ function Editor({ initial, query, files }) {
             </nav>
           </header>
           <div className="doc-scroll scroll-y" ref={scroller} onScroll={onScroll}>
-            <div className="col g32" style={{ width: 1000, padding: '32px 0 64px' }}>
+            <div className="col g32" style={{ width: '100%', maxWidth: 1000, padding: '32px 0 64px' }}>
               {sections.map((s, i) => (
                 <SectionCard
                   key={s.section_id}

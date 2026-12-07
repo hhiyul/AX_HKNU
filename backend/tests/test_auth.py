@@ -14,7 +14,7 @@ async def test_signup_sets_httponly_cookie_and_hides_hash(client, db):
     cookie = res.headers["set-cookie"].lower()
     assert "access_token=" in cookie and "httponly" in cookie and "samesite=lax" in cookie
     assert "password_hash" not in res.text and "password123" not in res.text
-    assert set(res.json()) == {"id", "email", "creator_name", "theme", "created_at", "updated_at"}
+    assert set(res.json()) == {"id", "email", "creator_name", "theme", "photo_url", "created_at", "updated_at"}
     saved = await db.users.find_one({"email": "a@test.com"})
     assert saved["password_hash"].startswith("$argon2id$")
 
@@ -117,3 +117,41 @@ async def test_patch_profile_theme(client, login):
     assert res.json()["theme"] == "dark"
     assert res.json()["creator_name"] == me["creator_name"]
     assert (await client.patch("/profile", json={"theme": "blue"})).status_code == 422
+
+
+PNG = b"\x89PNG\r\n\x1a\n" + b"image-data"
+JPEG = b"\xff\xd8\xff" + b"jpeg-data"
+
+
+async def test_profile_photo_upload_replace_delete(client, login, db):
+    await login(client)
+    assert (await client.get("/profile/photo")).status_code == 404
+
+    res = await client.put("/profile/photo", files={"file": ("me.png", PNG, "image/png")})
+    assert res.status_code == 200
+    first = res.json()["photo_url"]
+    assert first.startswith("/profile/photo?v=")
+    assert (await client.get("/auth/me")).json()["photo_url"] == first
+    photo = await client.get("/profile/photo")
+    assert photo.status_code == 200 and photo.content == PNG and photo.headers["content-type"] == "image/png"
+
+    # 바꾸면 새 주소가 되고 이전 파일은 지워진다.
+    old_id = (await db.users.find_one({}))["photo_id"]
+    res = await client.put("/profile/photo", files={"file": ("me.jpg", JPEG, "image/jpeg")})
+    assert res.json()["photo_url"] != first
+    assert (await client.get("/profile/photo")).content == JPEG
+    from app.storage import file_path
+    assert not file_path(old_id).exists()
+
+    res = await client.delete("/profile/photo")
+    assert res.status_code == 200 and res.json()["photo_url"] is None
+    assert (await client.get("/profile/photo")).status_code == 404
+
+
+async def test_profile_photo_rejects_non_image_and_anonymous(client, login):
+    assert (await client.put("/profile/photo", files={"file": ("a.png", PNG, "image/png")})).status_code == 401
+    await login(client)
+    res = await client.put("/profile/photo", files={"file": ("a.txt", b"hello", "text/plain")})
+    assert res.status_code == 422
+    big = PNG + b"0" * (2 * 1024 * 1024)
+    assert (await client.put("/profile/photo", files={"file": ("big.png", big, "image/png")})).status_code == 413

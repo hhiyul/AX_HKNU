@@ -49,5 +49,7 @@ class UserOut(BaseModel):
     email: str
     creator_name: str
     theme: Theme = "system"
+    # 프로필 사진 주소(GET /profile/photo). 없으면 기본 이미지.
+    photo_url: str | None = None
     created_at: datetime
     updated_at: datetime

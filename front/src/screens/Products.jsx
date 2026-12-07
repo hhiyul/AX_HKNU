@@ -374,7 +374,7 @@ export function PhotoDialog({ onClose, onAdd }) {
         <>
           <h2 className="t-24sb">추가할 사진을 확인하세요.</h2>
           <div className="col g8">
-            <img src={file.url} alt="" style={{ width: '100%', height: 248, objectFit: 'cover', borderRadius: 12 }} />
+            <img className="photo-tile" src={file.url} alt="" />
             <p className="t-14r">{`${file.name} · 1개 선택됨`}</p>
             {error && <p className="field__error">{error}</p>}
           </div>

@@ -4,16 +4,19 @@ import { go } from '../lib/router.js'
 import { AppShell, Page, openPanel } from '../components/Shell.jsx'
 import { Avatar, Button, FormField, Toast } from '../components/ui.jsx'
 import { useSession } from '../lib/session.jsx'
-import { updateProfile } from '../api/auth.js'
+import { deleteProfilePhoto, profilePhotoSrc, updateProfile, uploadProfilePhoto } from '../api/auth.js'
 import { WorkspaceHome } from './Workspace.jsx'
 
 export function Account() {
   const { user, setUser } = useSession()
   const [name, setName] = useState(user?.creator_name || '')
   const [saving, setSaving] = useState(false)
+  // 사진 변경은 '저장'을 눌러야 반영된다. null: 그대로 · { file, url }: 새 사진 · 'remove': 기본 이미지로
   const [photo, setPhoto] = useState(null)
   const [toast, setToast] = useState(null)
   const ref = useRef(null)
+  const shown = photo === 'remove' ? null : photo?.url || profilePhotoSrc(user)
+  useEffect(() => () => photo?.url && URL.revokeObjectURL(photo.url), [photo])
   return (
     <AppShell scope="project">
       <Page
@@ -31,7 +34,11 @@ export function Account() {
                 if (!name.trim()) return setToast('이름을 입력해 주세요.')
                 setSaving(true)
                 try {
-                  setUser(await updateProfile(name.trim()))
+                  let saved = await updateProfile(name.trim())
+                  if (photo === 'remove') saved = await deleteProfilePhoto()
+                  else if (photo?.file) saved = await uploadProfilePhoto(photo.file)
+                  setUser(saved)
+                  setPhoto(null)
                   setToast('계정 정보를 저장했어요.')
                 } catch (err) {
                   setToast(err.message)
@@ -48,27 +55,30 @@ export function Account() {
         <section className="card">
           <p className="t-16sb">프로필 이미지</p>
           <div className="row g24">
-            <Avatar size={96} border={1} src={photo} />
+            <Avatar size={96} border={1} src={shown} />
             <div className="col g8">
               <div className="row g8">
                 <Button variant="secondary" size="sm" onClick={() => ref.current?.click()}>
                   이미지 변경
                 </Button>
-                {photo && (
-                  <Button variant="text" size="sm" onClick={() => setPhoto(null)}>
+                {shown && (
+                  <Button variant="text" size="sm" onClick={() => setPhoto('remove')}>
                     기본 이미지로
                   </Button>
                 )}
               </div>
-              <p className="t-13r c-secondary">PNG 또는 JPG · 지금은 이 브라우저에서 미리보기로만 보여요.</p>
+              <p className="t-13r c-secondary">{photo ? '저장을 누르면 프로필 사진이 바뀌어요.' : 'PNG·JPG·WebP · 2MB까지'}</p>
               <input
                 ref={ref}
                 type="file"
-                accept="image/png,image/jpeg"
+                accept="image/png,image/jpeg,image/webp"
                 hidden
                 onChange={(e) => {
                   const f = e.target.files?.[0]
-                  if (f) setPhoto(URL.createObjectURL(f))
+                  e.target.value = ''
+                  if (!f) return
+                  if (f.size > 2 * 1024 * 1024) return setToast('사진은 2MB까지 올릴 수 있어요.')
+                  setPhoto({ file: f, url: URL.createObjectURL(f) })
                 }}
               />
             </div>

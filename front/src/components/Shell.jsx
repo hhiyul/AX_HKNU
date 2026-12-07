@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { go } from '../lib/router.js'
 import { Avatar, Icon } from './ui.jsx'
 import { ProfileMenu } from './ProfileMenu.jsx'
+import { profilePhotoSrc } from '../api/auth.js'
 import { LogoutDialog, NotificationsDrawer, SettingsModal } from './GlobalPanels.jsx'
 import { brandInitial, useSession } from '../lib/session.jsx'
 
@@ -20,7 +21,7 @@ const WORK_MENUS = [
 
 export function BrandRail({ badge }) {
   const [menu, setMenu] = useState(false)
-  const { brand } = useSession()
+  const { brand, user } = useSession()
   if (badge === true) badge = brand ? brandInitial(brand) : null
   return (
     <nav className="rail" aria-label="AX STUDIO">
@@ -40,7 +41,7 @@ export function BrandRail({ badge }) {
       )}
       <div className="rail__profile" onMouseEnter={() => setMenu(true)} onMouseLeave={() => setMenu(false)}>
         <button type="button" aria-label="계정" onClick={() => go('/account')}>
-          <Avatar size={24} />
+          <Avatar size={24} src={profilePhotoSrc(user)} />
         </button>
         {menu && <ProfileMenu />}
       </div>

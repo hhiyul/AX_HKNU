@@ -4,6 +4,7 @@ import { go } from '../lib/router.js'
 import { Avatar, Button, Icon, Modal } from './ui.jsx'
 import { useSession } from '../lib/session.jsx'
 import { getHome } from '../api/home.js'
+import { profilePhotoSrc } from '../api/auth.js'
 
 const TABS = [
   ['일반', 'settings'],
@@ -110,7 +111,7 @@ export function SettingsModal({ onClose, initial = '일반' }) {
         </p>
         {TABS.map(([t, icon]) => (
           <button key={t} type="button" className="settings-nav__item" aria-current={tab === t ? 'true' : undefined} onClick={() => (t === '계정' ? go('/account') : setTab(t))}>
-            {icon ? <Icon name={icon} size={20} /> : <Avatar size={20} border={0} />}
+            {icon ? <Icon name={icon} size={20} /> : <Avatar size={20} border={0} src={profilePhotoSrc(session.user)} />}
             {t}
           </button>
         ))}

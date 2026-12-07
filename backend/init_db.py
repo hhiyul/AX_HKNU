@@ -49,7 +49,9 @@ COLLECTIONS = {
             **TIMESTAMPS,
         },
         # 구글로만 가입한 계정은 password_hash가 없다. google_sub는 구글 계정 고유 번호.
-        optional={"password_hash": ["string"], "google_sub": ["string"]},
+        # photo_*: 프로필 사진(PUT /profile/photo). 파일은 업로드 저장소에 photo_id 이름으로 둔다.
+        optional={"password_hash": ["string"], "google_sub": ["string"],
+                  "photo_id": ["objectId"], "photo_mime": ["string"], "photo_url": ["string"]},
     ),
     "brands": build_schema(
         required={

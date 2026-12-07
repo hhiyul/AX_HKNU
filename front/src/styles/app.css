@@ -769,7 +769,12 @@ textarea.input,
   width: 100%;
   height: 248px;
   border-radius: var(--ax-radius-12);
-  object-fit: cover;
+}
+/* 제품 사진은 자르지 않고 원본 비율 그대로, 남는 칸은 흰 배경 */
+img.photo-tile {
+  object-fit: contain;
+  background: #fff;
+  border: 1px solid var(--ax-border-subtle);
 }
 .table-row {
   display: flex;
@@ -1199,8 +1204,8 @@ textarea.input,
 /* DOC · 편집: 본문 1216 + AI 400 */
 .doc-layout { height: 100%; display: flex; }
 .doc-col {
-  width: 1216px;
-  flex-shrink: 0;
+  flex: 1 1 0;
+  min-width: 0;
   height: 100%;
   display: flex;
   flex-direction: column;
@@ -1209,7 +1214,8 @@ textarea.input,
 .doc-head {
   height: var(--ax-layout-doc-header-height);
   flex-shrink: 0;
-  padding: 32px 60px 0;
+  /* 본문 카드(최대 1000px)와 같은 폭으로 가운데에 맞춘다 */
+  padding: 32px max(60px, calc((100% - 1000px) / 2)) 0;
   display: flex;
   flex-direction: column;
   gap: 16px;

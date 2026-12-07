@@ -2,6 +2,7 @@
 import { go } from '../lib/router.js'
 import { Avatar, Icon } from './ui.jsx'
 import { useSession } from '../lib/session.jsx'
+import { profilePhotoSrc } from '../api/auth.js'
 
 const openPanel = (name) => window.dispatchEvent(new CustomEvent('ax:panel', { detail: name }))
 
@@ -10,7 +11,7 @@ export function ProfileMenu() {
   return (
     <div className="profile-menu" role="menu">
       <button type="button" className="row g12 profile-menu__who" onClick={() => go('/account')}>
-        <Avatar size={40} border={1} />
+        <Avatar size={40} border={1} src={profilePhotoSrc(user)} />
         <span className="col g4 grow">
           <span className="t-16sb" style={{ letterSpacing: '0.32px' }}>
             {user?.creator_name}
