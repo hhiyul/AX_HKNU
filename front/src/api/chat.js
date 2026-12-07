@@ -40,12 +40,17 @@ export const failText = (code) => FAIL_TEXT[code] || '입력한 요청과 이전
 export const fileUrl = (id) => `${BASE}/assets/${id}/file`
 
 // 새 대화를 만들고(참고 범위를 골랐으면 먼저 저장) 첫 메시지 실행을 시작한다. { conversation, runId }
-export async function startConversation(pid, text, { kinds, title, mode } = {}) {
+export async function startConversation(pid, text, { kinds, title, mode, assetIds } = {}) {
   const conversation = await createConversation(pid, title)
   if (kinds && kinds.length !== SCOPE_KINDS.length) {
     await saveScope(pid, conversation.id, { kinds, excluded: [], message_ids: [] }, 0)
   }
-  const { run_id: runId } = await startRun(pid, { text, conversation_id: conversation.id, ...(mode ? { mode } : {}) })
+  const { run_id: runId } = await startRun(pid, {
+    text,
+    conversation_id: conversation.id,
+    ...(mode ? { mode } : {}),
+    ...(assetIds?.length ? { asset_ids: assetIds } : {}),
+  })
   return { conversation, runId }
 }
 

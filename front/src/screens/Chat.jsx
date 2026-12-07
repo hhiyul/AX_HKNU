@@ -7,6 +7,7 @@ import { useProject, useSession } from '../lib/session.jsx'
 import { useLoad } from '../api/client.js'
 import { SCOPE_KINDS, failText, fileUrl, getScope, listConversations, listMessages, runError, saveScope, startConversation, startRun, useRun } from '../api/chat.js'
 import { listProducts } from '../api/products.js'
+import { uploadFile } from '../api/library.js'
 import { createTask, today } from '../api/tasks.js'
 import { inline, lineKind, plainText } from '../lib/aiText.jsx'
 import { AppShell } from '../components/Shell.jsx'
@@ -121,15 +122,71 @@ function HistoryPanel({ convs, current, onPreview }) {
   )
 }
 
+/* ── 사진 첨부: 고르면 바로 올리고(참고 자료에 남는다), 보낼 때 asset_ids로 넘긴다. AI는 한 메시지에 4장까지 본다. ── */
+const MAX_PHOTOS = 4
+const PHOTO_TYPES = ['image/png', 'image/jpeg', 'image/webp']
+function usePhotos(projectId) {
+  const [items, setItems] = useState([]) // { key, url, id?, name, failed? }
+  const [error, setError] = useState('')
+  const add = async (files) => {
+    setError('')
+    const room = MAX_PHOTOS - items.length
+    const picked = [...files].filter((f) => PHOTO_TYPES.includes(f.type))
+    if (picked.length < files.length) setError('사진은 PNG·JPG·WebP만 붙일 수 있어요.')
+    if (picked.length > room) setError(`사진은 한 번에 ${MAX_PHOTOS}장까지 붙일 수 있어요.`)
+    const big = picked.slice(0, room).filter((f) => f.size > 2 * 1024 * 1024)
+    if (big.length) setError('사진은 한 장에 2MB까지 붙일 수 있어요.')
+    const ok = picked.slice(0, room).filter((f) => f.size <= 2 * 1024 * 1024)
+    const fresh = ok.map((f) => ({ key: crypto.randomUUID(), url: URL.createObjectURL(f), name: f.name, file: f }))
+    setItems((cur) => [...cur, ...fresh])
+    for (const it of fresh) {
+      try {
+        const asset = await uploadFile(it.file, { projectId })
+        setItems((cur) => cur.map((x) => (x.key === it.key ? { ...x, id: asset.id } : x)))
+      } catch (err) {
+        setError(err.message)
+        setItems((cur) => cur.filter((x) => x.key !== it.key))
+        URL.revokeObjectURL(it.url)
+      }
+    }
+  }
+  const remove = (key) =>
+    setItems((cur) => {
+      const it = cur.find((x) => x.key === key)
+      if (it) URL.revokeObjectURL(it.url)
+      return cur.filter((x) => x.key !== key)
+    })
+  const clear = () => {
+    items.forEach((x) => URL.revokeObjectURL(x.url))
+    setItems([])
+    setError('')
+  }
+  return { items, ids: items.filter((x) => x.id).map((x) => x.id), uploading: items.some((x) => !x.id), error, add, remove, clear }
+}
+
 /* ── 입력창 (Pinned chat composer) ── */
-function Composer({ placeholder, value, onChange, onSend, onScope, scopeLabel = '모든 자료 참고', busy, disabled, onStop, error }) {
-  const ready = value.trim().length > 0 && !disabled
+function Composer({ placeholder, value, onChange, onSend, onScope, scopeLabel = '모든 자료 참고', busy, disabled, onStop, error, photos, noFiles }) {
+  const fileRef = useRef(null)
+  const ready = value.trim().length > 0 && !disabled && !photos?.uploading
+  const photoError = photos?.error || (photos?.items.length && noFiles ? '참고 범위에서 파일이 빠져 있어 AI가 사진을 보지 않아요. 참고 범위에 파일을 넣어주세요.' : '')
   return (
     <div className="composer-dock">
       <p className="t-14r" style={{ height: 20 }}>
         AI에게 질문하기
       </p>
       <div className="composer">
+        {photos?.items.length > 0 && (
+          <div className="row g8 wrap" aria-label="붙인 사진">
+            {photos.items.map((p) => (
+              <div key={p.key} className="chat-photo">
+                <img src={p.url} alt={p.name} style={p.id ? undefined : { opacity: 0.5 }} />
+                <button type="button" className="chat-photo__remove" aria-label={`${p.name} 빼기`} onClick={() => photos.remove(p.key)}>
+                  <Icon name="x" size={14} />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
         <textarea
           className="composer__input"
           rows={2}
@@ -149,7 +206,26 @@ function Composer({ placeholder, value, onChange, onSend, onScope, scopeLabel = 
           <Button variant="secondary" icon="sliders-horizontal" onClick={onScope}>
             참고 범위
           </Button>
-          <p className="t-14r grow">{scopeLabel}</p>
+          {photos && (
+            <>
+              <Button variant="secondary" icon="image-plus" disabled={photos.items.length >= MAX_PHOTOS} onClick={() => fileRef.current?.click()}>
+                사진
+              </Button>
+              <input
+                ref={fileRef}
+                type="file"
+                accept={PHOTO_TYPES.join(',')}
+                multiple
+                hidden
+                onChange={(e) => {
+                  const files = e.target.files
+                  if (files?.length) photos.add(files)
+                  e.target.value = ''
+                }}
+              />
+            </>
+          )}
+          <p className="t-14r grow">{photos?.uploading ? '사진을 올리는 중이에요…' : scopeLabel}</p>
           {busy ? (
             <Button variant="secondary" onClick={onStop}>
               생성 중지
@@ -161,9 +237,9 @@ function Composer({ placeholder, value, onChange, onSend, onScope, scopeLabel = 
           )}
         </div>
       </div>
-      {error ? (
+      {error || photoError ? (
         <p className="field__error" role="alert">
-          {error}
+          {error || photoError}
         </p>
       ) : (
         <p className="t-13r">AI 답변은 틀릴 수 있어요. 문서나 일정에 반영하기 전에 확인해주세요.</p>
@@ -214,10 +290,19 @@ function Answer({ m, onCopy, onSources }) {
   )
 }
 
-function Question({ text }) {
+function Question({ text, photos = [] }) {
   return (
-    <div className="row" style={{ justifyContent: 'flex-end' }}>
-      <div className="bubble-q t-16r pre">{text}</div>
+    <div className="col g8" style={{ alignItems: 'flex-end' }}>
+      {photos.length > 0 && (
+        <div className="row g8 wrap" style={{ justifyContent: 'flex-end' }}>
+          {photos.map((src) => (
+            <a key={src} className="chat-photo" href={src} target="_blank" rel="noreferrer">
+              <img src={src} alt="붙인 사진" />
+            </a>
+          ))}
+        </div>
+      )}
+      {text && <div className="bubble-q t-16r pre">{text}</div>}
     </div>
   )
 }
@@ -635,6 +720,7 @@ export function ChatNew({ query = {} }) {
   const start = query.from === 'product'
   const [draft, setDraft] = useState(query.q || '')
   const [kinds, setKinds] = useState(SCOPE_KINDS)
+  const photos = usePhotos(project.id)
   const [scope, setScope] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -648,7 +734,7 @@ export function ChatNew({ query = {} }) {
     setBusy(true)
     setError('')
     try {
-      const { conversation, runId } = await startConversation(project.id, t, { kinds })
+      const { conversation, runId } = await startConversation(project.id, t, { kinds, assetIds: photos.ids })
       go(`/chat/c/${conversation.id}?run=${runId}`)
     } catch (err) {
       setBusy(false)
@@ -742,6 +828,8 @@ export function ChatNew({ query = {} }) {
               scopeLabel={scopeLabelOf(kinds)}
               disabled={busy}
               error={error}
+              photos={photos}
+              noFiles={!kinds.includes('file')}
             />
           </div>
           <CapabilityPanel />
@@ -800,6 +888,7 @@ function ConversationView({ id, runId }) {
   const [preview, setPreview] = useState(null)
   const [current, setCurrent] = useState(null)
   const scope = useLoad(() => getScope(pid, id).catch(() => null), [pid, id])
+  const photos = usePhotos(pid)
   const refs = useRef([])
   const bottom = useRef(null)
   const hideToast = useCallback(() => setToast(''), [])
@@ -860,9 +949,11 @@ function ConversationView({ id, runId }) {
     setSending(true)
     setError('')
     try {
-      const { run_id: newRun } = await startRun(pid, { text: t, conversation_id: id })
+      const ids = photos.ids
+      const { run_id: newRun } = await startRun(pid, { text: t, conversation_id: id, ...(ids.length ? { asset_ids: ids } : {}) })
       setDraft('')
-      setPending({ text: t, runId: newRun })
+      setPending({ text: t, runId: newRun, photos: ids.map(fileUrl) })
+      photos.clear()
       setSending(false)
       const r = await follow(newRun)
       if (r !== null) await finish()
@@ -960,7 +1051,7 @@ function ConversationView({ id, runId }) {
                   const qi = turns.slice(0, i + 1).filter((x) => x.q).length - 1
                   return (
                     <div key={t.q?.id || t.a?.id} ref={t.q ? (el) => (refs.current[qi] = el) : undefined} className="col g16 wfull">
-                      {t.q && <Question text={t.q.content} />}
+                      {t.q && <Question text={t.q.content} photos={(t.q.asset_ids || []).map(fileUrl)} />}
                       {t.a && <Answer m={t.a} onCopy={() => copy(t.a.content)} onSources={() => setDialog({ type: 'sources', msg: t.a })} />}
                       {t !== lastTurn && t.q && !t.a && t.q.run_outcome && <p className="t-14r c-secondary">이 질문에는 답변을 받지 못했어요.</p>}
                     </div>
@@ -968,7 +1059,7 @@ function ConversationView({ id, runId }) {
                 })}
                 {live && (
                   <div className="col g16 wfull" aria-live="polite">
-                    {pending.text && !messages.some((m) => m.request_id === pending.runId) && <Question text={pending.text} />}
+                    {pending.text && !messages.some((m) => m.request_id === pending.runId) && <Question text={pending.text} photos={pending.photos} />}
                     <div className="bubble-a">
                       {run.text ? (
                         <RichText text={run.text} />
@@ -1035,6 +1126,8 @@ function ConversationView({ id, runId }) {
               disabled={sending || live}
               onStop={run.stop}
               error={error}
+              photos={photos}
+              noFiles={scope.data?.scope?.kinds ? !scope.data.scope.kinds.includes('file') : false}
             />
           </div>
           <HistoryPanel convs={convs} current={id} onPreview={setPreview} />

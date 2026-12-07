@@ -1491,3 +1491,29 @@ html[data-theme='dark'] .btn--primary:active { background: #64302a; }
 html[data-theme='dark'] .auth { background: var(--ax-bg-canvas); }
 html[data-theme='dark'] .auth__column { background: var(--ax-bg-surface); }
 html[data-theme='dark'] .modal-backdrop { background: rgba(0, 0, 0, 0.6); }
+
+/* AI 채팅 사진 첨부: 입력창 미리보기와 질문 말풍선 위 썸네일 */
+.chat-photo {
+  position: relative;
+  width: 72px;
+  height: 72px;
+  border-radius: var(--ax-radius-8);
+  border: 1px solid var(--ax-border-subtle);
+  background: #fff;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+.chat-photo img { width: 100%; height: 100%; object-fit: contain; display: block; }
+a.chat-photo { width: 120px; height: 120px; }
+.chat-photo__remove {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: rgba(0, 0, 0, 0.55);
+}
+.chat-photo__remove .ax-icon { background-color: #fff; }
