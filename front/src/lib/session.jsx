@@ -2,6 +2,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { fetchMe, logout as apiLogout } from '../api/auth.js'
 import { listBrands, listProjects } from '../api/workspace.js'
+import { applyTheme } from './theme.js'
 
 const Ctx = createContext(null)
 const PROJECT_KEY = 'ax.projectId'
@@ -50,6 +51,12 @@ export function SessionProvider({ children }) {
   useEffect(() => {
     load()
   }, [load])
+
+  // 계정에 저장한 화면 테마를 따른다(로그인·다른 기기에서 바꾼 값 포함).
+  const userTheme = state.user?.theme
+  useEffect(() => {
+    if (userTheme) applyTheme(userTheme)
+  }, [userTheme])
 
   // 다른 화면에서 401을 받으면(로그인 만료) 로그인 화면으로 돌린다.
   useEffect(() => {

@@ -4,7 +4,8 @@ import { go } from '../lib/router.js'
 import { Avatar, Button, Icon, Modal } from './ui.jsx'
 import { useSession } from '../lib/session.jsx'
 import { getHome } from '../api/home.js'
-import { profilePhotoSrc } from '../api/auth.js'
+import { profilePhotoSrc, updateTheme } from '../api/auth.js'
+import { applyTheme } from '../lib/theme.js'
 
 const TABS = [
   ['일반', 'settings'],
@@ -14,7 +15,42 @@ const TABS = [
   ['계정', null],
 ]
 
-function SettingRow({ title, desc, value, action, onAction }) {
+// 설정 › 일반 › 화면 테마. 누르는 즉시 바뀌고 계정에 저장한다(실패하면 되돌린다).
+const THEMES = [
+  ['light', '밝게'],
+  ['dark', '어둡게'],
+  ['system', '기기 설정'],
+]
+function ThemePicker() {
+  const { user, setUser } = useSession()
+  const [error, setError] = useState('')
+  const value = user?.theme || 'system'
+  const pick = async (theme) => {
+    if (theme === value) return
+    setError('')
+    applyTheme(theme)
+    try {
+      setUser(await updateTheme(theme))
+    } catch (err) {
+      applyTheme(value)
+      setError(err.message)
+    }
+  }
+  return (
+    <div className="col g4" style={{ alignItems: 'flex-end' }}>
+      <div className="row g4" role="group" aria-label="화면 테마">
+        {THEMES.map(([k, label]) => (
+          <Button key={k} variant={value === k ? 'primary' : 'secondary'} size="xs" aria-pressed={value === k} onClick={() => pick(k)}>
+            {label}
+          </Button>
+        ))}
+      </div>
+      {error && <p className="t-13r c-brand">{error}</p>}
+    </div>
+  )
+}
+
+function SettingRow({ title, desc, value, action, onAction, control }) {
   return (
     <div className="setting-row">
       <div className="col g8 grow">
@@ -26,6 +62,7 @@ function SettingRow({ title, desc, value, action, onAction }) {
           {value}
         </p>
       )}
+      {control}
       {action && (
         <Button variant="secondary" size="xs" onClick={onAction}>
           {action}
@@ -42,6 +79,7 @@ const settingsFor = ({ brand, user, projects }) => ({
       [
         '작업 환경',
         [
+          ['화면 테마', '밝은 화면과 어두운 화면 중에서 골라요. 기기 설정을 고르면 기기의 다크 모드를 따라가요.', '', '', '', <ThemePicker key="theme" />],
           ['사용 언어', '작업실과 문서 작성 화면에 표시할 언어예요.', '한국어'],
           ['시작 화면', '브랜드 공통 작업과 최근 작업을 한곳에서 확인해요.', '작업실 홈', '열기', '/workspace'],
           ['기본 일정 보기', '프로젝트의 할 일을 월간 캘린더에서 확인해요.', '월간', '일정 열기', '/schedule'],
@@ -129,13 +167,14 @@ export function SettingsModal({ onClose, initial = '일반' }) {
             <p className="t-14sb" style={{ padding: '8px 0' }}>
               {g}
             </p>
-            {rows.map(([t, d, v, a, to]) => (
+            {rows.map(([t, d, v, a, to, control]) => (
               <SettingRow
                 key={t}
                 title={t}
                 desc={d}
                 value={v}
                 action={a}
+                control={control}
                 onAction={() => {
                   onClose()
                   go(to)

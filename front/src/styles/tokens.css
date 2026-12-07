@@ -115,3 +115,57 @@
 
   color-scheme: light;
 }
+
+/* 다크 모드: html[data-theme='dark'] (lib/theme.js가 붙인다). 화면은 의미 변수만 쓰므로 여기 값만 바꾸면 된다. */
+html[data-theme='dark'] {
+  /* 화면에서 직접 쓰는 팔레트 값 */
+  --ax-color-gray-150: #333333;
+  --ax-color-gray-900: #3a3a3a;
+  --ax-color-brand-700: #e59a9a;
+
+  --ax-bg-canvas: #121212;
+  --ax-bg-sidebar: #161616;
+  --ax-bg-surface: #1c1c1c;
+  --ax-bg-inverse: #ffffff;
+  --ax-bg-subtle: #222222;
+  --ax-bg-muted: #282828;
+  --ax-bg-hover: #303030;
+  --ax-bg-pressed: #3a3a3a;
+  --ax-bg-brand-subtle: #3a2222;
+  --ax-bg-brand-muted: #472929;
+  --ax-bg-selected: #3a2222;
+
+  --ax-text-strong: #ffffff;
+  --ax-text-primary: #ececec;
+  --ax-text-secondary: #c8c8c8;
+  --ax-text-tertiary: #a3a3a3;
+  --ax-text-placeholder: #858585;
+  --ax-text-disabled: #666666;
+  --ax-text-inverse: #ffffff;
+  --ax-text-brand: #e59a9a;
+  --ax-text-selected: #e59a9a;
+
+  --ax-border-subtle: #2f2f2f;
+  --ax-border-default: #3a3a3a;
+  --ax-border-strong: #808080;
+  --ax-border-focus: #e59a9a;
+
+  --ax-icon-strong: #ffffff;
+  --ax-icon-primary: #d4d4d4;
+  --ax-icon-secondary: #a3a3a3;
+  --ax-icon-disabled: #666666;
+  --ax-icon-inverse: #ffffff;
+  --ax-icon-brand: #e6b8b0;
+  --ax-icon-selected: #e6b8b0;
+
+  --ax-button-bg-default: #7a3a33;
+  --ax-button-bg-selected: #2c2c2c;
+  --ax-button-fg-accent: #e6b8b0;
+  --ax-button-neutral: #ececec;
+  --ax-button-secondary: #282828;
+  --ax-button-primary: #b94b4b;
+  --ax-avatar-bg-default: #2c2c2c;
+  --ax-avatar-border-default: #e6b8b0;
+
+  color-scheme: dark;
+}
