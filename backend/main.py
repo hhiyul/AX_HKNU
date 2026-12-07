@@ -16,6 +16,7 @@ from app.services import ai_runs
 from app.routers import ai_sources
 from app.routers import catalog
 from app.routers import sns, stock
+from app.routers import ui_meta
 
 
 logger = logging.getLogger(__name__)
@@ -46,7 +47,7 @@ async def ensure_indexes() -> None:
         return
     try:
         db = get_db()
-        for name in ("tasks", "doc_sections", "structured_docs", "products", "contacts", "task_registrations", "stock_records", "sns_posts"):
+        for name in ("tasks", "doc_sections", "structured_docs", "products", "contacts", "task_registrations", "stock_records", "sns_posts", "ui_meta"):
             for keys, options in init_db.INDEXES[name]:
                 await db[name].create_index(keys, **options)
     except Exception:
@@ -87,6 +88,7 @@ app.include_router(ledger.router)
 app.include_router(home.router)
 app.include_router(home.task_router)
 app.include_router(openai_test.router)
+app.include_router(ui_meta.router)
 
 #연결테스트 코드
 #localhost/api/ 프론트 nginx > 백엔드  | localhost:8000/docs swagger | localhost:8000/hello/hknu 백엔드 직접 | localhost 프론트
