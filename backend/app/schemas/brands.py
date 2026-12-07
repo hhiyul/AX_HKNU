@@ -19,6 +19,9 @@ class BrandCreate(RequestModel):
     colors: TextList = []
     # 선택 정보: 차별점·제작 가치, 말투, 표현 예시, 피할 표현, 운영 정보(SNS·웹사이트·문의 연락처)
     value: LongText = None
+    # 작가 활동명과 주요 제품·작업 분야(장신구·생활 소품…)
+    artist_name: ShortText = None
+    categories: TextList = []
     tones: TextList = []
     expression_example: LongText = None
     avoid_expressions: LongText = None
@@ -37,6 +40,8 @@ class BrandUpdate(RequestModel):
     colors: TextList = None
     # 선택 정보: 차별점·제작 가치, 말투, 표현 예시, 피할 표현, 운영 정보(SNS·웹사이트·문의 연락처)
     value: LongText = None
+    artist_name: ShortText = None
+    categories: TextList = None
     tones: TextList = None
     expression_example: LongText = None
     avoid_expressions: LongText = None
@@ -57,6 +62,8 @@ class BrandOut(BaseModel):
     keywords: list[str]
     colors: list[str]
     value: str | None = None
+    artist_name: str | None = None
+    categories: list[str] = []
     tones: list[str] = []
     expression_example: str | None = None
     avoid_expressions: str | None = None

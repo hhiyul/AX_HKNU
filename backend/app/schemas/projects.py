@@ -40,8 +40,10 @@ class ProjectCreate(RequestModel):
     purposes: Purposes = []
     goal: Goal | None = None
     target_date: date | None = None
+    # 필요한 결과물(상세페이지·SNS 글·사업계획서…). 여러 개를 고를 수 있다.
+    deliverables: Purposes = []
 
-    @field_validator("purposes")
+    @field_validator("purposes", "deliverables")
     @classmethod
     def _unique_purposes(cls, purposes: list[str] | None) -> list[str] | None:
         return unique_purposes(purposes)
@@ -67,8 +69,9 @@ class ProjectUpdate(RequestModel):
     purposes: Purposes = None
     goal: Goal | None = None
     target_date: date | None = None
+    deliverables: Purposes = None
 
-    @field_validator("purposes")
+    @field_validator("purposes", "deliverables")
     @classmethod
     def _unique_purposes(cls, purposes: list[str] | None) -> list[str] | None:
         return unique_purposes(purposes)
@@ -97,6 +100,7 @@ class ProjectOut(BaseModel):
     purposes: list[str] = []
     goal: str | None = None
     target_date: date | None = None
+    deliverables: list[str] = []
     message_count: int = 0
     # 지금 답변을 만드는 AI 실행 id. 화면이 새로고침 뒤에도 진행 중인 답변을 이어 받는 데 쓴다.
     active_run: str | None = None

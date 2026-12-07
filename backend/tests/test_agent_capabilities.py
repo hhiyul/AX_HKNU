@@ -245,6 +245,7 @@ async def test_catalog_product_registration_snapshot_and_initial_quantity_once(w
     assert response.status_code == 201, response.text
     product = response.json()
     assert product['options'][0]['inventory'] == 4
+    assert (await client.get(base + '/products/' + product['id'])).json()['name'] == '작품'
     doc, url = await make_doc(workspace, product_ids=[product['id']])
     assert doc['product_snapshots'][0]['sale_price'] == 30000 and doc['product_snapshots'][0]['price_estimated']
     changed = await client.put(base + '/products/' + product['id'], json={**body, 'sale_price': 35000, 'revision': 1})

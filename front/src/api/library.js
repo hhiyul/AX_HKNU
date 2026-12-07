@@ -1,5 +1,5 @@
 // 참고 자료: 파일(/assets) · 기록(/projects/{id}/items/record) · 거래처(/projects/{id}/contacts)
-import { BASE, del, get, post, put, uuid } from './client.js'
+import { BASE, del, get, post, put } from './client.js'
 
 export const listFiles = (projectId) => get(`/assets?project_id=${projectId}&limit=100`)
 export function uploadFile(file, { projectId, brandId, assetType = 'document' }) {
@@ -10,16 +10,27 @@ export function uploadFile(file, { projectId, brandId, assetType = 'document' })
   if (brandId) form.append('brand_id', brandId)
   return post('/assets', form)
 }
-export const fileUrl = (assetId) => `${BASE}/assets/${assetId}/file`
-// 이 파일을 쓰는 문서·SNS 글·정산 내역
-export const fileLinks = (assetId) => get(`/assets/${assetId}/links`)
-// 지우면 파일을 참고하던 AI 설정(file_refs)에서도 빠진다.
 export const deleteFile = (assetId) => del(`/assets/${assetId}`)
+export const fileUrl = (assetId) => `${BASE}/assets/${assetId}/file`
+export const isImage = (asset) => (asset?.mime_type || '').startsWith('image/')
+
+export function fileKind(asset) {
+  const ext = (asset.file_name || '').split('.').pop().toLowerCase()
+  if (isImage(asset)) return '이미지'
+  if (ext === 'pdf') return 'PDF 문서'
+  if (ext === 'docx' || ext === 'doc') return 'Word 문서'
+  if (ext === 'md' || ext === 'txt') return '텍스트'
+  return '파일'
+}
 
 export const listRecords = (projectId) => get(`/projects/${projectId}/items/record?limit=100`)
 export const createRecord = (projectId, title, content) =>
-  post(`/projects/${projectId}/items/record`, { title, content }, { headers: { 'Idempotency-Key': uuid() } })
+  post(`/projects/${projectId}/items/record`, { title, content }, { headers: { 'Idempotency-Key': crypto.randomUUID() } })
+export const updateRecord = (projectId, key, { title, content, revision }) =>
+  put(`/projects/${projectId}/items/record/${key}`, { title, content, revision }, { headers: { 'Idempotency-Key': crypto.randomUUID() } })
+export const deleteRecord = (projectId, key, revision) => del(`/projects/${projectId}/items/record/${key}?revision=${revision}`)
 
 export const listContacts = (projectId) => get(`/projects/${projectId}/contacts`)
-export const createContact = (projectId, body) => post(`/projects/${projectId}/contacts`, body)
+export const createContact = (projectId, body) =>
+  post(`/projects/${projectId}/contacts`, body, { headers: { 'Idempotency-Key': crypto.randomUUID() } })
 export const updateContact = (projectId, id, body) => put(`/projects/${projectId}/contacts/${id}`, body)

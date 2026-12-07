@@ -1,387 +1,353 @@
-// HF 01 · 로그인(HF-LG-01~08) · 회원가입 · 이메일 인증 · 비밀번호 재설정 · 도움말
-// 백엔드가 없어 입력값은 화면 안에서만 쓰고, 상태는 ?state= 로도 바로 열 수 있다.
-import { useEffect, useState } from 'react'
-import { Toast } from '../components/ui.jsx'
-import { GoogleSignIn } from '../components/GoogleSignIn.jsx'
-import { go, paths } from '../router.js'
-import * as authApi from '../api/auth.js'
-import { SAMPLE_MODE } from '../api/client.js'
-import { useSession } from '../session.jsx'
-import { useWorkspace } from '../workspace.jsx'
-import arrowLeft from '../assets/icon-arrow-left.svg'
-import eyeIcon from '../assets/icon-eye.svg'
-import checkIcon from '../assets/icon-selected.svg'
+// AU-01 ~ AU-08 · AU-04R 로그인 · 회원가입 · 비밀번호 재설정
+import { useEffect, useRef, useState } from 'react'
+import { go } from '../lib/router.js'
+import { Button, Field, Notice, TextInput } from '../components/ui.jsx'
+import { fetchGoogleConfig, googleLogin, login, signup } from '../api/auth.js'
+import { useSession } from '../lib/session.jsx'
 
-const SAMPLE_EMAIL = 'creator@example.com'
-const SAMPLE_PASSWORD = 'sample-pass'
-const FAILED_MESSAGE = '이메일 또는 비밀번호를 다시 확인해주세요.'
-const PASSWORD_MIN = 8 // backend SignupRequest.password min_length
-
-// 받침에 맞춰 '으로/로'를 붙인다(받침 없음·ㄹ 받침은 '로').
-function withEuro(word) {
-  const code = word.charCodeAt(word.length - 1) - 0xac00
-  if (code < 0 || code > 11171) return `${word}(으)로`
-  const jong = code % 28
-  return `${word}${jong === 0 || jong === 8 ? '로' : '으로'}`
+const GSI_SRC = 'https://accounts.google.com/gsi/client'
+let gsiScript = null
+function loadGsi() {
+  if (window.google?.accounts?.id) return Promise.resolve()
+  if (!gsiScript) {
+    gsiScript = new Promise((resolve, reject) => {
+      const script = document.createElement('script')
+      script.src = GSI_SRC
+      script.async = true
+      script.onload = () => resolve()
+      script.onerror = () => {
+        gsiScript = null
+        reject(new Error('GSI_LOAD_FAILED'))
+      }
+      document.head.appendChild(script)
+    })
+  }
+  return gsiScript
 }
 
-// HF / Auth / Brand Panel
-function BrandPanel() {
-  return (
-    <aside className="auth__brand">
-      <div className="auth__lockup">
-        <span className="auth__mark">AX</span>
-        <span className="t-row-title">AX STUDIO</span>
-      </div>
-      <div className="auth__message">
-        <p className="t-ui">CREATIVE WORKSPACE</p>
-        <p className="auth__display">당신의 작업이<br />자산으로 쌓이는 곳</p>
-        <p className="auth__lead">제품 기록부터 문서와 일정까지<br />나의 브랜드를 한곳에서 관리하세요.</p>
-      </div>
-    </aside>
-  )
+// 서버에 GOOGLE_CLIENT_ID가 있으면 그 값을, 없으면 null(버튼을 숨긴다).
+function useGoogleClientId() {
+  const [clientId, setClientId] = useState(null)
+  useEffect(() => {
+    let alive = true
+    fetchGoogleConfig()
+      .then((config) => alive && setClientId(config?.client_id || null))
+      .catch(() => {}) // 설정을 못 읽으면 버튼만 숨기고 이메일 로그인은 그대로 쓴다.
+    return () => {
+      alive = false
+    }
+  }, [])
+  return clientId
 }
 
-// HF / Auth / Layout
-function AuthLayout({ children, toast, onToastDone }) {
+function AuthLayout({ height = 594, centered, children }) {
   return (
     <div className="auth">
-      <BrandPanel />
-      <main className="auth__main">
-        <div className="auth__form">{children}</div>
-      </main>
-      {toast && <Toast message={toast} onDone={onToastDone} />}
-    </div>
-  )
-}
-
-function AuthHeading({ title, children }) {
-  return (
-    <div className="auth__heading">
-      <h1 className="t-page">{title}</h1>
-      {children && <p className="t-control c-body">{children}</p>}
-    </div>
-  )
-}
-
-// HF / Auth / Field — 기본 · 입력 · 오류 · 처리 중, 비밀번호는 표시 전환
-function AuthField({ id, label, error, password, disabled, ...rest }) {
-  const [shown, setShown] = useState(false)
-  const cls = ['auth-field', error && 'auth-field--error', disabled && 'auth-field--busy', password && 'auth-field--password']
-  return (
-    <div className={cls.filter(Boolean).join(' ')}>
-      <label className="t-control" htmlFor={id}>{label}</label>
-      <div className="auth-field__box">
-        <input id={id} className="auth-field__input" type={password && !shown ? 'password' : rest.type || 'text'}
-          disabled={disabled} aria-invalid={error ? 'true' : undefined}
-          aria-describedby={error ? `${id}-error` : undefined} {...rest} />
-        {password && (
-          <button type="button" className="auth-field__toggle" disabled={disabled}
-            aria-label={shown ? '비밀번호 숨기기' : '비밀번호 표시'} aria-pressed={shown}
-            onClick={() => setShown(!shown)}>
-            <img src={eyeIcon} alt="" width="24" height="24" />
-          </button>
-        )}
+      <div className="auth__card" style={{ minHeight: height }}>
+        <aside className="auth__brand">
+          <p className="en t-16sb c-accent" style={{ letterSpacing: '0.32px' }}>AX STUDIO</p>
+          <p className="t-35" style={{ lineHeight: 'normal' }}>
+            당신의 작업이
+            <br />
+            자산으로 쌓이는 곳
+          </p>
+          <p className="t-18r c-secondary" style={{ lineHeight: '24px' }}>
+            기획부터 판매 준비까지,
+            <br />
+            작가님의 작업을 함께 정리해요.
+          </p>
+        </aside>
+        <section className={`auth__column ${centered ? 'auth__column--center' : ''}`}>
+          <p className="en t-24sb c-accent center wfull">AX STUDIO</p>
+          {children}
+        </section>
       </div>
-      {error && <p id={`${id}-error`} className="t-ui auth-field__error">{error}</p>}
     </div>
   )
 }
 
-// HF / Auth / Primary Button (56px) · 보조는 외곽선
-function AuthButton({ tone = 'primary', href, children, ...rest }) {
-  const cls = `auth-btn auth-btn--${tone}`
-  if (href) return <a className={cls} href={`#${href}`}>{children}</a>
-  return <button type="button" className={cls} {...rest}>{children}</button>
+function Title({ children }) {
+  return <h1 className="t-24sb center wfull">{children}</h1>
 }
 
-function AuthLink({ href, onClick, children }) {
-  if (href) return <a className="auth-link t-ui" href={`#${href}`}>{children}</a>
-  return <button type="button" className="auth-link t-ui" onClick={onClick}>{children}</button>
+function AuthActions({ primary, onPrimary, links = [], type = 'button', disabled }) {
+  return (
+    <div className="col g16 wfull">
+      <Button block type={type} onClick={onPrimary} disabled={disabled}>
+        {primary}
+      </Button>
+      {links.length > 0 && (
+        <div className="row jcenter g8 wfull">
+          {links.map(([label, to]) => (
+            <Button key={label} variant="text" style={{ width: links.length > 1 ? 204 : 416 }} onClick={() => go(to)}>
+              {label}
+            </Button>
+          ))}
+        </div>
+      )}
+    </div>
+  )
 }
 
-// HF-LG-01~07 로그인
-export function Login({ state }) {
-  const session = useSession()
-  const preset = ['filled', 'failed', 'loading'].includes(state)
-  const [email, setEmail] = useState(preset ? SAMPLE_EMAIL : '')
-  const [password, setPassword] = useState(preset ? SAMPLE_PASSWORD : '')
-  const [missing, setMissing] = useState(state === 'missing')
-  // 실패 안내 문구. 비어 있으면 안내를 숨긴다.
-  const [failed, setFailed] = useState(state === 'failed' ? FAILED_MESSAGE : '')
-  const [loading, setLoading] = useState(state === 'loading')
-
-  // 샘플 모드: 처리 중 화면을 잠깐 보여준 뒤 브랜드 선택으로 넘어간다.
+// Google 공식 버튼(Google Identity Services). 받은 ID 토큰을 서버 /auth/google 로 보내 로그인한다.
+function GoogleButton({ clientId, onSignedIn, onError }) {
+  const box = useRef(null)
+  const handlers = useRef({ onSignedIn, onError })
   useEffect(() => {
-    if (!loading || !SAMPLE_MODE) return undefined
-    const t = setTimeout(() => go(paths.loginBrand), 1200)
-    return () => clearTimeout(t)
-  }, [loading])
+    handlers.current = { onSignedIn, onError }
+  })
+  useEffect(() => {
+    let alive = true
+    loadGsi()
+      .then(() => {
+        if (!alive || !box.current) return
+        window.google.accounts.id.initialize({
+          client_id: clientId,
+          ux_mode: 'popup',
+          callback: async ({ credential }) => {
+            try {
+              await handlers.current.onSignedIn(await googleLogin(credential))
+            } catch (err) {
+              handlers.current.onError(err.message)
+            }
+          },
+        })
+        window.google.accounts.id.renderButton(box.current, {
+          type: 'standard',
+          size: 'large',
+          shape: 'rectangular',
+          theme: 'outline',
+          text: 'signin_with',
+          locale: 'ko',
+          logo_alignment: 'center',
+          width: Math.min(400, box.current.offsetWidth || 400),
+        })
+      })
+      .catch(() => alive && handlers.current.onError('Google 로그인을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.'))
+    return () => {
+      alive = false
+    }
+  }, [clientId])
+  return <div ref={box} className="auth__google-gsi" />
+}
+
+function MethodDivider() {
+  return (
+    <div className="row g12 wfull" style={{ height: 17 }}>
+      <span className="divider" />
+      <span className="t-13r c-secondary nowrap">또는 이메일로 로그인</span>
+      <span className="divider" />
+    </div>
+  )
+}
+
+/* AU-01 · AU-02 */
+export function SignIn() {
+  const { signedIn } = useSession()
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [failed, setFailed] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const clientId = useGoogleClientId()
+  const [googleError, setGoogleError] = useState(null)
+  const googleSignedIn = async (user) => {
+    await signedIn(user)
+    go('/workspace')
+  }
 
   const submit = async (e) => {
     e.preventDefault()
-    if (loading) return
-    if (!email.trim() || !password) { setMissing(true); setFailed(''); return }
-    setMissing(false)
-    if (!email.includes('@')) { setFailed(FAILED_MESSAGE); return }
-    setFailed('')
-    setLoading(true)
-    if (SAMPLE_MODE) return
-    try {
-      session.signedIn(await authApi.login(email.trim(), password))
-      go(paths.loginBrand)
-    } catch (err) {
-      setLoading(false)
-      setFailed(err.status === 401 || err.status === 422 ? FAILED_MESSAGE : err.message)
+    if (!email.trim() || !password) {
+      setFailed('입력한 내용을 확인하고 다시 로그인해주세요.')
+      return
     }
-  }
-
-  return (
-    <AuthLayout>
-      <div className="auth__header">
-        <button type="button" className="auth-back t-ui" onClick={() => window.history.back()}>
-          <img src={arrowLeft} alt="" width="20" height="20" />돌아가기
-        </button>
-        <AuthHeading title="이메일로 로그인" />
-      </div>
-      <form className="auth__login" onSubmit={submit} noValidate>
-        <div className="auth__credentials">
-          <AuthField id="login-email" label="이메일" type="email" placeholder="name@example.com" autoComplete="username"
-            value={email} disabled={loading}
-            error={missing && !email.trim() ? '이메일을 입력해 주세요.' : ''}
-            onChange={(e) => { setEmail(e.target.value); setFailed('') }} />
-          <AuthField id="login-password" label="비밀번호" password placeholder="비밀번호를 입력해주세요" autoComplete="current-password"
-            value={password} disabled={loading}
-            error={missing && !password ? '비밀번호를 입력해 주세요.' : ''}
-            onChange={(e) => { setPassword(e.target.value); setFailed('') }} />
-        </div>
-        <div className="auth__feedback" aria-live="polite">
-          {failed && (
-            <p className="auth-alert t-ui" role="alert">
-              <span className="auth-alert__icon" aria-hidden="true">!</span>
-              {failed}
-            </p>
-          )}
-        </div>
-        <button type="submit" className="auth-btn auth-btn--primary" disabled={loading} aria-busy={loading}>
-          {loading ? <><span className="auth-spinner" aria-hidden="true" />로그인 중</> : '로그인'}
-        </button>
-        <div className="auth__links">
-          <AuthLink href={paths.authReset}>비밀번호를 잊으셨나요?</AuthLink>
-          <AuthLink href={paths.authSignup}>회원가입</AuthLink>
-        </div>
-        <GoogleSignIn onError={setFailed}
-          onSignedIn={(user) => { session.signedIn(user); go(paths.loginBrand) }} />
-      </form>
-      <footer className="auth__footer">
-        <div className="auth__links">
-          <AuthLink href={paths.authHelp}>도움말</AuthLink>
-          <span className="auth-link t-ui">개인정보처리방침</span>
-        </div>
-        <p className="t-ui c-body">© 2026 AX STUDIO</p>
-      </footer>
-    </AuthLayout>
-  )
-}
-
-// HF-LG-08 로그인 후 · 브랜드 선택
-export function LoginBrand() {
-  const { user } = useSession()
-  const ws = useWorkspace()
-  // 브랜드를 고르면 그 브랜드의 프로젝트로, 프로젝트가 없으면 프로젝트 만들기로 간다.
-  const enter = (b) => {
-    ws.selectBrand(b.id)
-    go(ws.projects.some((p) => p.brandId === b.id) ? paths.home : paths.setupProject)
-  }
-  return (
-    <AuthLayout>
-      <div className="auth__stack">
-        <AuthHeading title={`반가워요, ${user?.name || ''}님`}>관리할 브랜드를 선택하거나 새 브랜드를 만들어보세요.</AuthHeading>
-        {ws.brands.map((b) => {
-          const count = ws.projects.filter((p) => p.brandId === b.id).length
-          return (
-            <div key={b.id} className="auth__stack auth__stack--tight">
-              <AuthButton onClick={() => enter(b)}>{withEuro(b.name)} 들어가기</AuthButton>
-              <p className="t-ui c-body">{[b.fields.join(' · '), `프로젝트 ${count}개`].filter(Boolean).join(' · ')}</p>
-            </div>
-          )
-        })}
-        <AuthButton tone={ws.brands.length ? 'outline' : 'primary'} href={`${paths.setupBrand}?new=1`}>새 브랜드 만들기</AuthButton>
-        <AuthButton tone="outline" href={paths.login}>로그인으로 돌아가기</AuthButton>
-      </div>
-    </AuthLayout>
-  )
-}
-
-// HF 회원가입
-export function Signup() {
-  const session = useSession()
-  const [form, setForm] = useState(SAMPLE_MODE
-    ? { name: '김창작', email: SAMPLE_EMAIL, password: SAMPLE_PASSWORD, confirm: SAMPLE_PASSWORD }
-    : { name: '', email: '', password: '', confirm: '' })
-  const [agree, setAgree] = useState(SAMPLE_MODE)
-  const [tried, setTried] = useState(false)
-  const [busy, setBusy] = useState(false)
-  const [emailTaken, setEmailTaken] = useState('')
-  const [serverError, setServerError] = useState('')
-  const set = (k) => (e) => {
-    setForm({ ...form, [k]: e.target.value })
-    if (k === 'email') setEmailTaken('')
-  }
-  const mismatch = form.confirm && form.password !== form.confirm
-  const shortPassword = form.password && form.password.length < PASSWORD_MIN
-  const emailError = (tried && !form.email.trim() && '이메일을 입력해 주세요.')
-    || (tried && form.email.trim() && !form.email.includes('@') && '이메일 형식을 확인해 주세요.') || emailTaken
-  const submit = async () => {
-    setTried(true)
-    setServerError('')
-    if (!form.name.trim() || !form.email.trim() || !form.email.includes('@') || !form.password || shortPassword || mismatch || !agree) return
-    if (SAMPLE_MODE) { go(paths.authVerify); return }
     setBusy(true)
     try {
-      // 백엔드는 가입과 함께 로그인 쿠키를 준다. 이메일 인증은 아직 없어 바로 브랜드 설정으로 간다.
-      session.signedIn(await authApi.signup({ email: form.email.trim(), password: form.password, creatorName: form.name.trim() }))
-      go(paths.setupBrand)
+      const user = await login(email.trim(), password)
+      await signedIn(user)
+      go('/workspace')
     } catch (err) {
+      setFailed(err.status === 401 ? '입력한 내용을 확인하고 다시 로그인해주세요.' : err.message)
       setBusy(false)
-      if (err.code === 'EMAIL_TAKEN') setEmailTaken(err.message)
-      else setServerError(err.message)
+    }
+  }
+
+  return (
+    <AuthLayout height={failed || googleError ? 689 : 594}>
+      <Title>{failed ? '로그인 정보를 확인해주세요.' : '작업을 이어가세요.'}</Title>
+      {clientId && <GoogleButton clientId={clientId} onSignedIn={googleSignedIn} onError={setGoogleError} />}
+      {googleError && !failed && (
+        <Notice tone="brand" title="Google 로그인" className="wfull">
+          {googleError}
+        </Notice>
+      )}
+      {clientId && <MethodDivider />}
+      {failed && (
+        <Notice tone="brand" title="이메일 또는 비밀번호를 확인해주세요." className="wfull">
+          {failed}
+        </Notice>
+      )}
+      <form className="col g24 wfull" onSubmit={submit}>
+        <div className="col g16 wfull">
+          <Field label="이메일">
+            <TextInput radius={8} type="email" autoComplete="email" value={email} placeholder="maker@example.com" invalid={!!failed} onChange={(e) => setEmail(e.target.value)} />
+          </Field>
+          <Field label="비밀번호">
+            <TextInput radius={8} type="password" autoComplete="current-password" value={password} placeholder="••••••••" invalid={!!failed} onChange={(e) => setPassword(e.target.value)} />
+          </Field>
+        </div>
+        <AuthActions
+          type="submit"
+          disabled={busy}
+          primary={busy ? '로그인하는 중…' : failed ? '다시 로그인' : '로그인'}
+          links={failed ? [['비밀번호 재설정', '/reset']] : [['회원가입', '/signup'], ['비밀번호 재설정', '/reset']]}
+        />
+      </form>
+    </AuthLayout>
+  )
+}
+
+/* AU-03 */
+function signupProblem(form, agreed) {
+  if (!form.name.trim()) return '이름을 입력해 주세요.'
+  if (!form.email.trim()) return '이메일을 입력해 주세요.'
+  if (form.password.length < 8) return '비밀번호는 8자 이상으로 입력해 주세요.'
+  if (form.password !== form.confirm) return '비밀번호 확인이 일치하지 않아요.'
+  if (!agreed) return '서비스 약관과 개인정보 처리 내용에 동의해 주세요.'
+  return null
+}
+
+export function SignUp() {
+  const { signedIn } = useSession()
+  const [agreed, setAgreed] = useState(false)
+  const [form, setForm] = useState({ name: '', email: '', password: '', confirm: '' })
+  const [error, setError] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }))
+  const submit = async (e) => {
+    e.preventDefault()
+    const problem = signupProblem(form, agreed)
+    if (problem) {
+      setError(problem)
+      return
+    }
+    setBusy(true)
+    try {
+      const user = await signup({ email: form.email.trim(), password: form.password, creatorName: form.name.trim() })
+      await signedIn(user)
+      go('/onboarding/1')
+    } catch (err) {
+      setError(err.code === 'EMAIL_TAKEN' ? '이미 가입된 이메일이에요. 로그인해 주세요.' : err.status === 422 ? '이메일 형식을 확인해 주세요.' : err.message)
+      setBusy(false)
     }
   }
   return (
-    <AuthLayout>
-      <div className="auth__stack">
-        <AuthHeading title="회원가입">창작 활동을 한곳에서 관리할 계정을 만드세요.</AuthHeading>
-        <AuthField id="signup-name" label="이름" value={form.name} onChange={set('name')} maxLength={50} autoComplete="name"
-          error={tried && !form.name.trim() ? '이름을 입력해 주세요.' : ''} />
-        <AuthField id="signup-email" label="이메일" type="email" placeholder="name@example.com" value={form.email} onChange={set('email')}
-          autoComplete="email" error={emailError || ''} />
-        <AuthField id="signup-password" label="비밀번호" password autoComplete="new-password" value={form.password} onChange={set('password')}
-          placeholder={`${PASSWORD_MIN}자 이상`}
-          error={(tried && !form.password && '비밀번호를 입력해 주세요.') || (shortPassword && `비밀번호는 ${PASSWORD_MIN}자 이상이어야 해요.`) || ''} />
-        <AuthField id="signup-confirm" label="비밀번호 확인" password autoComplete="new-password" value={form.confirm} onChange={set('confirm')}
-          error={mismatch ? '비밀번호가 서로 달라요.' : ''} />
-        <button type="button" className="auth-agree t-ui" aria-pressed={agree} onClick={() => setAgree(!agree)}>
-          이용약관 및 개인정보 처리방침에 동의합니다.
-          {agree && <img src={checkIcon} alt="" width="16" height="16" />}
-        </button>
-        {tried && !agree && <p className="t-ui auth-field__error">약관에 동의해야 가입할 수 있어요.</p>}
-        {serverError && (
-          <p className="auth-alert t-ui" role="alert"><span className="auth-alert__icon" aria-hidden="true">!</span>{serverError}</p>
-        )}
-        <AuthButton onClick={submit} disabled={busy} aria-busy={busy}>
-          {busy ? <><span className="auth-spinner" aria-hidden="true" />가입하는 중</> : '인증 메일 보내기'}
-        </AuthButton>
-        <GoogleSignIn text="signup_with" onError={setServerError}
-          onSignedIn={(user) => { session.signedIn(user); go(paths.loginBrand) }} />
-        <AuthButton tone="outline" href={paths.login}>로그인으로 돌아가기</AuthButton>
-      </div>
+    <AuthLayout height={error ? 790 : 716}>
+      <Title>작가님의 작업 공간을 만들어요.</Title>
+      {error && (
+        <Notice tone="brand" title="가입 정보를 확인해 주세요." className="wfull">
+          {error}
+        </Notice>
+      )}
+      <form className="col g24 wfull" onSubmit={submit}>
+        <div className="col g16 wfull">
+          <Field label="이름(필수)">
+            <TextInput value={form.name} autoComplete="name" placeholder="예: 김은서" onChange={set('name')} />
+          </Field>
+          <Field label="이메일(필수)">
+            <TextInput type="email" autoComplete="email" value={form.email} placeholder="maker@example.com" onChange={set('email')} />
+          </Field>
+          <Field label="비밀번호(필수)" help="8자 이상">
+            <TextInput type="password" autoComplete="new-password" value={form.password} placeholder="••••••••" onChange={set('password')} />
+          </Field>
+          <Field label="비밀번호 확인(필수)">
+            <TextInput type="password" autoComplete="new-password" value={form.confirm} placeholder="••••••••" onChange={set('confirm')} />
+          </Field>
+          <label className="row g12 wfull" style={{ cursor: 'pointer' }}>
+            <input type="checkbox" className="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />
+            <span className="t-14r" style={{ lineHeight: '22px' }}>
+              서비스 약관과 개인정보 처리 내용에 동의해요(필수)
+            </span>
+          </label>
+        </div>
+        <AuthActions type="submit" disabled={busy} primary={busy ? '가입하는 중…' : '가입하고 시작하기'} links={[['로그인으로', '/login']]} />
+      </form>
     </AuthLayout>
   )
 }
 
-// 서버·DB 문제로 로그인 상태를 확인하지 못했을 때
-export function SessionError({ error, onRetry }) {
+/* AU-04 · AU-04R */
+export function VerifyEmail({ resent }) {
   return (
-    <AuthLayout>
-      <div className="auth__stack">
-        <AuthHeading title="서버에 연결하지 못했어요">{error?.message || '잠시 후 다시 시도해 주세요.'}</AuthHeading>
-        <AuthButton onClick={onRetry}>다시 시도</AuthButton>
-        <AuthButton tone="outline" href={paths.login}>로그인 화면으로</AuthButton>
-      </div>
+    <AuthLayout centered>
+      <Title>{resent ? '인증 메일을 다시 보냈어요.' : '이메일을 확인해 주세요.'}</Title>
+      <Notice title="인증 안내" className="wfull">
+        maker@example.com으로 보낸 메일에서 인증 링크를 확인해 주세요.
+      </Notice>
+      {resent ? (
+        <AuthActions primary="인증 완료 후 시작" onPrimary={() => go('/onboarding/1')} links={[['로그인으로', '/login']]} />
+      ) : (
+        <AuthActions
+          primary="인증 완료 후 시작"
+          onPrimary={() => go('/onboarding/1')}
+          links={[['인증 메일 다시 받기', '/verify?resent=1'], ['로그인으로', '/login']]}
+        />
+      )}
     </AuthLayout>
   )
 }
 
-// HF 이메일 인증
-export function Verify() {
-  const [toast, setToast] = useState('')
+/* AU-05 */
+export function ResetPassword() {
+  const [email, setEmail] = useState('')
   return (
-    <AuthLayout toast={toast} onToastDone={() => setToast('')}>
-      <div className="auth__stack">
-        <AuthHeading title="이메일을 확인해주세요">
-          {SAMPLE_EMAIL}으로 인증 메일을 보냈어요. 메일의 링크로 인증한 뒤 시작할 수 있어요.
-        </AuthHeading>
-        <AuthButton href={paths.setupBrand}>이메일 인증 확인</AuthButton>
-        <AuthButton tone="outline" onClick={() => setToast('인증 메일을 다시 보냈어요.')}>인증 메일 다시 보내기</AuthButton>
-        <AuthButton tone="outline" href={paths.login}>로그인으로 돌아가기</AuthButton>
-      </div>
+    <AuthLayout centered>
+      <Title>비밀번호를 다시 설정할게요.</Title>
+      <Field label="가입한 이메일(필수)">
+        <TextInput type="email" value={email} placeholder="maker@example.com" onChange={(e) => setEmail(e.target.value)} />
+      </Field>
+      <AuthActions primary="안내 메일 받기" onPrimary={() => go('/reset/sent')} links={[['로그인으로', '/login']]} />
     </AuthLayout>
   )
 }
 
-// HF 비밀번호 재설정 요청
-export function ResetRequest() {
-  const [email, setEmail] = useState(SAMPLE_EMAIL)
-  const [tried, setTried] = useState(false)
-  return (
-    <AuthLayout>
-      <div className="auth__stack">
-        <AuthHeading title="비밀번호 재설정">가입한 이메일로 비밀번호 재설정 링크를 보내드려요.</AuthHeading>
-        <AuthField id="reset-email" label="이메일" type="email" placeholder="name@example.com" value={email}
-          onChange={(e) => setEmail(e.target.value)} error={tried && !email.trim() ? '이메일을 입력해 주세요.' : ''} />
-        <AuthButton onClick={() => { setTried(true); if (email.trim()) go(paths.authResetSent) }}>재설정 메일 보내기</AuthButton>
-        <AuthButton tone="outline" href={paths.login}>로그인으로 돌아가기</AuthButton>
-      </div>
-    </AuthLayout>
-  )
-}
-
-// HF 재설정 메일 발송
+/* AU-06 */
 export function ResetSent() {
-  const [toast, setToast] = useState('')
   return (
-    <AuthLayout toast={toast} onToastDone={() => setToast('')}>
-      <div className="auth__stack">
-        <AuthHeading title="메일을 보냈어요">이메일의 재설정 링크를 열어 새 비밀번호를 정해주세요.</AuthHeading>
-        <AuthButton href={paths.authNewPassword}>새 비밀번호 설정</AuthButton>
-        <AuthButton tone="outline" onClick={() => setToast('재설정 메일을 다시 보냈어요.')}>재설정 메일 다시 보내기</AuthButton>
-        <AuthButton tone="outline" href={paths.login}>로그인으로 돌아가기</AuthButton>
-      </div>
+    <AuthLayout centered>
+      <Title>안내 메일을 확인해 주세요.</Title>
+      <Notice title="비밀번호 재설정" className="wfull">
+        받은 메일의 링크에서 새 비밀번호를 설정해 주세요.
+      </Notice>
+      <AuthActions primary="메일 링크 · 새 비밀번호" onPrimary={() => go('/reset/new')} links={[['로그인으로', '/login']]} />
     </AuthLayout>
   )
 }
 
-// HF 새 비밀번호 설정
+/* AU-07 */
 export function NewPassword() {
-  const [pw, setPw] = useState(SAMPLE_PASSWORD)
-  const [confirm, setConfirm] = useState(SAMPLE_PASSWORD)
-  const mismatch = confirm && pw !== confirm
   return (
-    <AuthLayout>
-      <div className="auth__stack">
-        <AuthHeading title="새 비밀번호 설정">새 비밀번호를 입력해주세요.</AuthHeading>
-        <AuthField id="new-password" label="새 비밀번호" password autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} />
-        <AuthField id="new-password-confirm" label="새 비밀번호 확인" password autoComplete="new-password" value={confirm}
-          onChange={(e) => setConfirm(e.target.value)} error={mismatch ? '비밀번호가 서로 달라요.' : ''} />
-        <AuthButton disabled={!pw || !confirm || mismatch} onClick={() => go(paths.authDone)}>비밀번호 변경</AuthButton>
-        <AuthButton tone="outline" href={paths.login}>로그인으로 돌아가기</AuthButton>
+    <AuthLayout centered>
+      <Title>새 비밀번호를 입력해 주세요.</Title>
+      <div className="col g16 wfull">
+        <Field label="새 비밀번호(필수)">
+          <TextInput type="password" placeholder="••••••••" />
+        </Field>
+        <Field label="비밀번호 확인(필수)">
+          <TextInput type="password" placeholder="••••••••" />
+        </Field>
       </div>
+      <AuthActions primary="비밀번호 변경" onPrimary={() => go('/reset/done')} />
     </AuthLayout>
   )
 }
 
-// HF 비밀번호 변경 완료
-export function ResetDone() {
+/* AU-08 */
+export function PasswordUpdated() {
   return (
-    <AuthLayout>
-      <div className="auth__stack">
-        <AuthHeading title="비밀번호가 변경됐어요">새 비밀번호로 로그인해 작업을 이어가세요.</AuthHeading>
-        <AuthButton href={paths.login}>로그인으로 돌아가기</AuthButton>
-      </div>
-    </AuthLayout>
-  )
-}
-
-// HF 로그인 도움말
-export function Help() {
-  return (
-    <AuthLayout>
-      <div className="auth__stack">
-        <AuthHeading title="로그인 도움이 필요하신가요?">가입한 이메일을 확인하거나 비밀번호를 재설정하세요.</AuthHeading>
-        <AuthButton href={paths.authReset}>비밀번호 재설정</AuthButton>
-        <AuthButton tone="outline" href={paths.login}>로그인으로 돌아가기</AuthButton>
-      </div>
+    <AuthLayout centered>
+      <Title>비밀번호를 변경했어요.</Title>
+      <AuthActions primary="로그인하기" onPrimary={() => go('/login')} />
     </AuthLayout>
   )
 }

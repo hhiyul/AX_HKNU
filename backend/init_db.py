@@ -67,6 +67,9 @@ COLLECTIONS = {
             "logo_asset_id": ["objectId"],
             # 선택 정보: 차별점·제작 가치, 말투, 표현 예시, 피할 표현, SNS·웹사이트·문의 연락처
             "value": ["string"],
+            # 작가 활동명과 주요 제품·작업 분야
+            "artist_name": ["string"],
+            "categories": ["array"],
             "tones": ["array"],
             "expression_example": ["string"],
             "avoid_expressions": ["string"],
@@ -94,6 +97,8 @@ COLLECTIONS = {
             "purposes": ["array"],
             "goal": ["string"],
             "target_date": ["string"],
+            # 필요한 결과물(상세페이지·SNS 글…)
+            "deliverables": ["array"],
             "note": ["string"],
             "next_action": ["string"],
             # 보관함·휴지통에 들어간 시각. 둘 다 없으면 진행 중이다.

@@ -1,293 +1,657 @@
-// 13 날짜 기반 일정 · 할 일 — 백엔드 /projects/{id}/tasks
-// HF-SC-01 월간 · SC-02 간단 팝업 · SC-03 목록 · SC-04 삭제 후 빈 상태 · SC-05 추가 · SC-06 수정
-// SC-07 완료 필터 빈 상태 · SC-08/09 이전·다음 달 · SC-10 새 일정 · SC-11 필터 · SC-12 삭제 확인 · SC-13 등록 완료
-// 백엔드 할 일은 날짜가 필수다. 반복(매주·매월)은 회차마다 일정을 만들어 회차별로 완료를 관리한다.
-// '모든 프로젝트' 범위는 계정 전체 일정(/tasks)을 읽기 전용으로 함께 보여준다.
-import { useState } from 'react'
-import Shell from '../components/Shell.jsx'
-import { Button, Choice, Dialog, Field, LoadState, Toast } from '../components/ui.jsx'
-import { createTask, deleteTask, listAccountTasks, listTasks, restoreTask, today, updateTask } from '../api/tasks.js'
-import TrashDialog from '../components/TrashDialog.jsx'
+// SC-01 월간 · SC-02 목록 · SC-15 주간 · SC-03~05 할 일 추가(빈칸·준비·오류) · SC-06~10 보기·수정·삭제 · SC-11 날짜 미정 · SC-12 브랜드 공통 · SC-01A AI 등록 · SC 날짜 이동
+import { useMemo, useState } from 'react'
+import { go } from '../lib/router.js'
+import { useProject } from '../lib/session.jsx'
 import { useLoad } from '../api/client.js'
-import { paths } from '../router.js'
-import { useWorkspace } from '../workspace.jsx'
+import { createTask, deleteTask, listTasks, restoreTask, today, updateTask } from '../api/tasks.js'
+import { AppShell } from '../components/Shell.jsx'
+import { Button, Choice, FormField, Icon, Toast } from '../components/ui.jsx'
+
+const COLORS = ['#6e0000', '#990000', '#cf8686', '#848484', '#222222']
+const DOW = ['월', '화', '수', '목', '금', '토', '일']
+const DOW_FULL = ['일요일', '월요일', '화요일', '수요일', '목요일', '금요일', '토요일']
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
+// 반복은 만들 때만 고른다. 회차마다 일정이 하나씩 생긴다(매주 12회, 매월 6회).
+const REPEATS = [
+  ['none', '반복 없음'],
+  ['weekly', '매주'],
+  ['monthly', '매월'],
+]
+const repeatLabel = (r) => (REPEATS.find(([k]) => k === r) || REPEATS[0])[1]
 
 const pad = (n) => String(n).padStart(2, '0')
-const dotted = (iso) => (iso ? iso.replaceAll('-', '.') : '날짜 미정')
-const toEvent = (t) => ({
-  id: t.id, title: t.title, date: t.date, memo: t.note || '', done: t.done, revision: t.revision, source: t.source,
-  repeat: t.repeat || 'none', projectId: t.project_id, projectName: t.project_name, snsId: t.source_sns_id,
-})
-const REPEAT = { '반복 없음': 'none', 매주: 'weekly', 매월: 'monthly' }
-const REPEAT_LABEL = { weekly: '매주 반복', monthly: '매월 반복' }
+const key = (y, m, d) => `${y}-${pad(m + 1)}-${pad(d)}`
+const dotted = (k) => (k ? k.replaceAll('-', '.') : '날짜 미정')
+// 'YYYY-MM-DD'를 그 날짜의 로컬 Date로(시간대 때문에 하루 밀리지 않게)
+const parse = (k) => {
+  const [y, m, d] = k.split('-').map(Number)
+  return new Date(y, m - 1, d)
+}
+const stateOf = (t, now) => (t.done ? '완료' : t.date < now ? '기한 지남' : '진행 전')
+const colorOf = (t) => (t.done ? COLORS[3] : t.source || t.source_proposal_id ? COLORS[1] : COLORS[0])
+const sourceOf = (t) => (t.source ? `${t.source.doc_title || '문서'}${t.source.section_title ? ` · ${t.source.section_title}` : ''}` : t.source_proposal_id ? 'AI 대화에서 등록' : '직접 등록')
+const errorText = (e) => (e.status === 409 ? '다른 곳에서 이 할 일이 바뀌었어요. 새로 불러온 뒤 다시 시도해 주세요.' : e.message)
 
-function monthGrid(y, m) {
-  const first = new Date(y, m - 1, 1).getDay()
-  const days = new Date(y, m, 0).getDate()
-  const weeks = Math.ceil((first + days) / 7)
-  const cells = []
-  for (let i = 0; i < weeks * 7; i++) {
-    const d = i - first + 1
-    if (d < 1) cells.push({ out: true, d: new Date(y, m - 1, d).getDate() })
-    else if (d > days) cells.push({ out: true, d: d - days })
-    else cells.push({ d, iso: `${y}-${pad(m)}-${pad(d)}` })
-  }
-  return cells
+// 할 일 저장. 수정이면 바뀐 값만 보낸다.
+async function saveTask(projectId, f, original) {
+  const body = { title: f.title.trim(), date: f.date, note: f.note.trim() }
+  if (!original) return createTask(projectId, { ...body, repeat: f.repeat || 'none' })
+  return updateTask(projectId, original.id, { ...body, revision: original.revision })
 }
 
-// SC-05 / SC-06 할 일 추가·수정
-function TaskModal({ initial, defaultDate, busy, onClose, onSave }) {
-  const [title, setTitle] = useState(initial?.title || '')
-  const [date, setDate] = useState(initial?.date || defaultDate)
-  const [repeat, setRepeat] = useState('반복 없음')
-  const [until, setUntil] = useState('')
-  const [memo, setMemo] = useState(initial?.memo || '')
-  const editing = !!initial?.id
+function checkTask(f) {
+  if (!f.title.trim()) return { title: '할 일을 입력해주세요.' }
+  if (!DATE_RE.test(f.date || '')) return { date: '날짜를 골라주세요.' }
+  return null
+}
+
+function TaskForm({ initial, projectName, busy, error, onCancel, onSave }) {
+  const [f, setF] = useState(initial)
+  const [err, setErr] = useState(null)
+  const set = (k) => (v) => setF((o) => ({ ...o, [k]: v }))
   return (
-    <Dialog title={editing ? '할 일 수정' : '할 일 추가'} onClose={onClose}
-      actions={<><Button size={44} onClick={onClose}>취소</Button><Button size={44} tone="ink" disabled={!title.trim() || !date || busy}
-        onClick={() => onSave({ ...initial, title: title.trim(), date, memo: memo.trim(), repeat: REPEAT[repeat], until })}>{editing ? '변경 저장' : '할 일 등록'}</Button></>}>
-      <Field id="task-title" label="할 일 · 필수" value={title} maxLength={100} placeholder="할 일 입력" onChange={(e) => setTitle(e.target.value)} />
-      <Field id="task-date" type="date" label="날짜 · 필수" value={date} onChange={(e) => setDate(e.target.value)} />
-      {editing ? (
-        <p className="t-control">{initial.repeat !== 'none' ? `${REPEAT_LABEL[initial.repeat]} 일정의 이 회차만 바꿔요.` : '반복 없는 할 일이에요.'}</p>
+    <div className="col g16">
+      <FormField label="할 일(필수)" placeholder="할 일을 입력하세요." value={f.title} onChange={set('title')} invalid={!!err?.title} hint={err?.title} />
+      <FormField label="날짜(필수)" type="date" value={f.date} onChange={set('date')} invalid={!!err?.date} hint={err?.date || '왼쪽 달력에서 고른 날짜가 먼저 들어가요.'} />
+      <div className="col g4">
+        <p className="t-14m">소속</p>
+        <p className="t-14r">{projectName}</p>
+      </div>
+      <RepeatField value={f.repeat} locked={f.locked} onChange={set('repeat')} />
+      <FormField multiline label="메모" placeholder="메모를 입력하세요." value={f.note} onChange={set('note')} />
+      {error && <p className="field__error">{error}</p>}
+      <div className="row g12">
+        <Button variant="secondary" className="grow" onClick={onCancel}>
+          취소
+        </Button>
+        <Button
+          className="grow"
+          disabled={busy}
+          onClick={() => {
+            const bad = checkTask(f)
+            setErr(bad)
+            if (!bad) onSave(f)
+          }}
+        >
+          {busy ? '저장 중…' : '할 일 저장'}
+        </Button>
+      </div>
+    </div>
+  )
+}
+
+function RepeatField({ value = 'none', locked, onChange }) {
+  return (
+    <div className="col g8">
+      <p className="t-14m">반복</p>
+      {locked ? (
+        <p className="t-14r">{`${repeatLabel(value)} · 반복은 만들 때만 정할 수 있어요.`}</p>
       ) : (
-        <>
-          <div className="choice-row choice-row--tight">
-            {Object.keys(REPEAT).map((r) => <Choice key={r} selected={repeat === r} onClick={() => setRepeat(r)}>{r}</Choice>)}
-          </div>
-          {repeat !== '반복 없음' && (
-            <Field id="task-until" type="date" label="반복 마지막 날 · 선택" value={until} onChange={(e) => setUntil(e.target.value)}
-              help={`비우면 ${repeat === '매주' ? '12주' : '6개월'} 동안 만들어요. 한 번에 52회까지 만들 수 있어요.`} />
-          )}
-          <p className="t-control">반복되는 할 일은 회차별로 완료 여부를 관리해요.</p>
-        </>
+        <div className="row g12">
+          {REPEATS.map(([k, l]) => (
+            <Choice key={k} selected={value === k} onClick={() => onChange(k)}>
+              {l}
+            </Choice>
+          ))}
+        </div>
       )}
-      <Field id="task-memo" multiline label="메모 · 선택" value={memo} maxLength={500} onChange={(e) => setMemo(e.target.value)} />
-    </Dialog>
+    </div>
   )
 }
 
-export default function Schedule({ view: initialView = 'month', dialog, state }) {
-  const { project, brand } = useWorkspace()
-  const [filter, setFilter] = useState({ scope: '현재 프로젝트', status: state === 'done' ? '완료' : '전체' })
-  const all = filter.scope === '모든 프로젝트'
-  const res = useLoad(() => (all ? listAccountTasks(brand?.id) : listTasks(project.id)).then((l) => l.map(toEvent)), [project.id, all, brand?.id])
-  const events = res.data || []
+function TaskCard({ t, now, projectName, onClick }) {
+  return (
+    <button type="button" className="task-card" style={{ borderLeftColor: colorOf(t) }} onClick={onClick}>
+      <p className="t-16sb">{t.title}</p>
+      <p className="t-13r c-brand">{stateOf(t, now)}</p>
+      <p className="t-13r">
+        {projectName}
+        {t.note && (
+          <>
+            <br />
+            {t.note}
+          </>
+        )}
+      </p>
+    </button>
+  )
+}
+
+/* /schedule?view=month|week|list&date=YYYY-MM-DD */
+export default function Schedule({ query }) {
+  const project = useProject()
   const now = today()
-  const [ny, nm, nd] = now.split('-').map(Number)
-  const [view, setView] = useState(initialView)
-  const [ym, setYm] = useState({ y: ny, m: nm })
-  const [open, setOpen] = useState(dialog === 'add' || dialog === 'filter' ? { type: dialog } : null)
-  const [more, setMore] = useState(false)
+  const start = DATE_RE.test(query.date || '') ? query.date : now
+  const { data, error, loading, reload, setData } = useLoad(
+    () => Promise.all([listTasks(project.id, 'active'), listTasks(project.id, 'trash')]).then(([active, trash]) => ({ active, trash })),
+    [project.id],
+  )
+  const tasks = data?.active || []
+  const deleted = data?.trash || []
+  const [view, setView] = useState(query.view || 'month')
+  const [ym, setYm] = useState(() => ({ y: parse(start).getFullYear(), m: parse(start).getMonth() }))
+  const [sel, setSel] = useState(start)
+  const [panel, setPanel] = useState({ mode: 'day' })
+  const [side, setSide] = useState(null)
   const [busy, setBusy] = useState(false)
-  const [toast, setToast] = useState('')
-  const shown = events.filter((e) => filter.status === '전체' || (filter.status === '완료' ? e.done : !e.done))
-  const byDate = (iso) => shown.filter((e) => e.date === iso)
-  const current = open?.id ? events.find((e) => e.id === open.id) : null
-  const move = (delta) => setYm(({ y, m }) => {
-    const n = m + delta
-    return n < 1 ? { y: y - 1, m: 12 } : n > 12 ? { y: y + 1, m: 1 } : { y, m: n }
-  })
+  const [actionError, setActionError] = useState(null)
+  const [toast, setToast] = useState(null)
+  const [jump, setJump] = useState(false)
 
-  // 저장 결과를 목록에 바로 반영한다.
-  const put = (t) => res.setData((list) => [...(list || []).filter((e) => e.id !== t.id), toEvent({ ...t, project_name: project.name })]
-    .sort((a, b) => a.date.localeCompare(b.date)))
-  const fail = (err) => setToast(err.code === 'REVISION_CONFLICT' ? '다른 곳에서 먼저 수정했어요. 새로고침 후 다시 시도해주세요.' : err.message)
+  const days = useMemo(() => {
+    const first = new Date(ym.y, ym.m, 1)
+    const lead = (first.getDay() + 6) % 7
+    const count = new Date(ym.y, ym.m + 1, 0).getDate()
+    const cells = Array.from({ length: lead }, () => null)
+    for (let d = 1; d <= count; d++) cells.push(d)
+    while (cells.length % 7) cells.push(null)
+    return cells
+  }, [ym])
 
-  const save = async (ev) => {
+  const byDate = (k) => tasks.filter((t) => t.date === k)
+  const selDate = parse(sel)
+  const dayTitle = `${selDate.getFullYear()}년 ${selDate.getMonth() + 1}월 ${selDate.getDate()}일 ${DOW_FULL[selDate.getDay()]}`
+  const moveMonth = (dir) => setYm(({ y, m }) => (m + dir < 0 ? { y: y - 1, m: 11 } : m + dir > 11 ? { y: y + 1, m: 0 } : { y, m: m + dir }))
+  const openPanel = (next) => {
+    setActionError(null)
+    setPanel(next)
+  }
+  const pickDate = (k) => {
+    setSel(k)
+    const d = parse(k)
+    setYm({ y: d.getFullYear(), m: d.getMonth() })
+  }
+
+  // 서버 응답으로 목록을 바로 고친다.
+  const run = async (work, message) => {
     setBusy(true)
+    setActionError(null)
     try {
-      if (ev.id) {
-        put(await updateTask(project.id, ev.id, { title: ev.title, date: ev.date, note: ev.memo, revision: ev.revision }))
-        setOpen(null)
-        setToast('변경 내용을 저장했어요.')
-      } else {
-        const t = await createTask(project.id, {
-          title: ev.title, date: ev.date, note: ev.memo, repeat: ev.repeat, repeat_until: ev.repeat !== 'none' && ev.until ? ev.until : null,
-        })
-        // 반복이면 회차가 여러 개 생기므로 목록을 다시 받는다.
-        if (t.repeat !== 'none') res.reload()
-        else put({ ...t, project_name: project.name })
-        setYm({ y: Number(t.date.slice(0, 4)), m: Number(t.date.slice(5, 7)) })
-        setOpen({ type: 'popup', id: t.id, fresh: true })
-        setToast('할 일을 등록했어요.')
-      }
-    } catch (err) { fail(err) } finally { setBusy(false) }
+      await work()
+      setToast(message)
+      return true
+    } catch (e) {
+      setActionError(errorText(e))
+      return false
+    } finally {
+      setBusy(false)
+    }
   }
-  const toggle = async (e) => {
-    try { put(await updateTask(project.id, e.id, { done: !e.done, revision: e.revision })) } catch (err) { fail(err) }
-  }
-  const remove = async (e) => {
-    try {
-      await deleteTask(project.id, e.id)
-      res.setData((list) => list.filter((x) => x.id !== e.id))
-      setOpen(null)
-      setToast('일정을 휴지통으로 옮겼어요.')
-    } catch (err) { fail(err) }
-  }
+  const putActive = (t) => setData((d) => ({ ...d, active: [...d.active.filter((x) => x.id !== t.id), t].sort((a, b) => a.date.localeCompare(b.date)) }))
+
+  const save = (f) =>
+    run(async () => {
+      const saved = await saveTask(project.id, f, panel.task)
+      if (!panel.task && saved.repeat && saved.repeat !== 'none') reload()
+      else putActive(saved)
+      pickDate(saved.date)
+      setPanel({ mode: 'view', task: saved })
+    }, panel.task ? '할 일을 수정했어요.' : '할 일을 추가했어요.')
+  const toggleDone = (t) =>
+    run(async () => {
+      const saved = await updateTask(project.id, t.id, { done: !t.done, revision: t.revision })
+      putActive(saved)
+      setPanel({ mode: 'view', task: saved })
+    }, t.done ? '진행 전으로 되돌렸어요.' : '완료로 표시했어요.')
+  const remove = (t) =>
+    run(async () => {
+      await deleteTask(project.id, t.id)
+      setData((d) => ({ active: d.active.filter((x) => x.id !== t.id), trash: [{ ...t, status: 'trash' }, ...d.trash] }))
+      setPanel({ mode: 'day' })
+    }, '할 일을 삭제했어요.')
+  const restore = (t) =>
+    run(async () => {
+      const saved = await restoreTask(project.id, t.id)
+      setData((d) => ({ active: d.active, trash: d.trash.filter((x) => x.id !== t.id) }))
+      putActive(saved)
+    }, '할 일을 되돌렸어요.')
+
+  const sideList =
+    side === 'overdue'
+      ? tasks.filter((t) => !t.done && t.date < now)
+      : side === 'done'
+        ? tasks.filter((t) => t.done)
+        : side === 'deleted'
+          ? deleted
+          : null
+  const SIDE_TITLE = { overdue: '기한 지난 일정', done: '완료한 일정', deleted: '삭제한 일정' }
+  const head = (title, sub) => (
+    <div className="col g8" style={{ paddingBottom: 24, borderBottom: '1px solid var(--ax-border-subtle)' }}>
+      <h2 className="t-24sb">{title}</h2>
+      <p className="t-13r">{sub}</p>
+    </div>
+  )
+
+  const panelBody = loading && !data ? (
+    <p className="t-14r c-secondary">불러오는 중이에요…</p>
+  ) : error ? (
+    <>
+      <p className="t-14r">{error.message}</p>
+      <div>
+        <Button variant="secondary" size="sm" onClick={reload}>
+          다시 불러오기
+        </Button>
+      </div>
+    </>
+  ) : sideList !== null ? (
+    <>
+      {head(SIDE_TITLE[side], `할 일 ${sideList.length}개`)}
+      {sideList.length === 0 && <p className="t-14r c-secondary">해당하는 할 일이 없어요.</p>}
+      {actionError && <p className="field__error">{actionError}</p>}
+      {sideList.map((t) => (
+        <div key={t.id} className="col g8">
+          <TaskCard
+            t={t}
+            now={now}
+            projectName={project.name}
+            onClick={() => {
+              if (side === 'deleted') return
+              pickDate(t.date)
+              setSide(null)
+              openPanel({ mode: 'view', task: t })
+            }}
+          />
+          {side === 'deleted' && (
+            <Button variant="secondary" size="sm" disabled={busy} onClick={() => restore(t)}>
+              되돌리기
+            </Button>
+          )}
+        </div>
+      ))}
+    </>
+  ) : panel.mode === 'add' || panel.mode === 'edit' ? (
+    <>
+      {head(dayTitle, `할 일 ${byDate(sel).length}개`)}
+      <TaskForm
+        key={panel.task?.id || sel}
+        initial={
+          panel.task
+            ? { title: panel.task.title, date: panel.task.date, note: panel.task.note || '', repeat: panel.task.repeat || 'none', locked: true }
+            : { title: '', date: sel, note: '', repeat: 'none' }
+        }
+        projectName={project.name}
+        busy={busy}
+        error={actionError}
+        onCancel={() => openPanel({ mode: panel.task ? 'view' : 'day', task: panel.task })}
+        onSave={save}
+      />
+    </>
+  ) : panel.mode === 'view' ? (
+    <>
+      {head(panel.task.title, `${dotted(panel.task.date)} · ${stateOf(panel.task, now)}`)}
+      {[
+        ['소속', project.name],
+        ['반복', repeatLabel(panel.task.repeat)],
+        ['등록 경로', sourceOf(panel.task)],
+        ['메모', panel.task.note || '메모 없음'],
+      ].map(([l, v]) => (
+        <div key={l} className="col g4">
+          <p className="t-13r c-secondary">{l}</p>
+          <p className="t-14r pre">{v}</p>
+        </div>
+      ))}
+      {actionError && <p className="field__error">{actionError}</p>}
+      {panel.confirm ? (
+        <div className="card card--r8" style={{ padding: 16, gap: 12 }}>
+          <p className="t-16sb">이 할 일을 삭제할까요?</p>
+          <p className="t-13r">삭제한 일정에서 다시 되돌릴 수 있어요.</p>
+          <div className="row g8">
+            <Button variant="secondary" size="sm" onClick={() => setPanel({ ...panel, confirm: false })}>
+              취소
+            </Button>
+            <Button size="sm" disabled={busy} onClick={() => remove(panel.task)}>
+              {busy ? '삭제 중…' : '삭제'}
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <div className="col g12" style={{ marginTop: 'auto' }}>
+          <Button variant="secondary" disabled={busy} onClick={() => toggleDone(panel.task)}>
+            {panel.task.done ? '진행 전으로 되돌리기' : '완료로 표시'}
+          </Button>
+          <div className="row g12">
+            <Button variant="secondary" className="grow" onClick={() => setPanel({ ...panel, confirm: true })}>
+              삭제
+            </Button>
+            <Button className="grow" onClick={() => openPanel({ mode: 'edit', task: panel.task })}>
+              수정
+            </Button>
+          </div>
+        </div>
+      )}
+    </>
+  ) : (
+    <>
+      {head(dayTitle, `할 일 ${byDate(sel).length}개`)}
+      {byDate(sel).length === 0 && <p className="t-14r c-secondary">이 날짜에 등록한 할 일이 없어요.</p>}
+      {byDate(sel).map((t) => (
+        <TaskCard key={t.id} t={t} now={now} projectName={project.name} onClick={() => openPanel({ mode: 'view', task: t })} />
+      ))}
+      <div className="row" style={{ marginTop: 'auto', justifyContent: 'flex-end' }}>
+        <Button icon="plus" onClick={() => openPanel({ mode: 'add' })}>
+          이 날짜에 할 일 추가
+        </Button>
+      </div>
+    </>
+  )
+
+  const weekStart = (() => {
+    const d = parse(sel)
+    d.setDate(d.getDate() - ((d.getDay() + 6) % 7))
+    return d
+  })()
 
   return (
-    <Shell section="schedule">
-      <header className="page-heading container">
-        <div className="page-heading__row">
-          <h1 className="t-page">일정</h1>
-          <div className="btn-row btn-row--tight">
-            <Button onClick={() => setOpen({ type: 'trash' })}>휴지통</Button>
-            <Button tone="soft" href={paths.chatFrom('schedule')}>AI로 일정 정리</Button>
+    <AppShell scope="project" active="schedule">
+      <div className="schedule">
+        <div className="schedule__main">
+          <div className="col g12">
+            <h1 className="t-30b">프로젝트 일정</h1>
+            <p className="t-13r">{`${project.name}의 할 일을 날짜별로 확인해요.`}</p>
           </div>
-        </div>
-        <p className="t-ui">{project.name} · 할 일과 목표일을 한곳에서 확인하세요.</p>
-      </header>
-      <div className="viewport">
-        <div className="container stack-32">
-          <LoadState res={res}>
-            <div className="calendar card">
-              <div className="calendar__bar">
-                {view === 'month' ? (
-                  <>
-                    <p className="t-row-title" style={{ width: 120 }}>{ym.y}년 {ym.m}월</p>
-                    <Button size={44} onClick={() => move(-1)}>이전</Button>
-                    <Button size={44} onClick={() => move(1)}>다음</Button>
-                    <Button size={44} onClick={() => setYm({ y: ny, m: nm })}>오늘</Button>
-                  </>
-                ) : <p className="t-row-title">전체 일정</p>}
-                <span style={{ flex: 1 }} />
-                <div className="segmented">
-                  <Choice selected={view === 'month'} onClick={() => setView('month')}>월간</Choice>
-                  <Choice selected={view === 'list'} onClick={() => setView('list')}>목록</Choice>
+          <div className="row g8" style={{ marginTop: 16 }}>
+            {[
+              ['month', '월간', 'l-calendar-days'],
+              ['week', '주간', 'l-calendar-days'],
+              ['list', '목록', 'list'],
+            ].map(([v, l, i]) => (
+              <button key={v} type="button" className="view-tab" aria-pressed={view === v} onClick={() => setView(v)}>
+                <Icon name={i} size={16} color={view === v ? 'var(--ax-icon-inverse)' : undefined} />
+                {l}
+              </button>
+            ))}
+          </div>
+          <div className="row between" style={{ marginTop: 20 }}>
+            <button type="button" className="icon-btn cal-nav" aria-label="이전 달" onClick={() => moveMonth(-1)}>
+              <Icon name="chevron-left" size={20} />
+            </button>
+            <div className="row g12" style={{ position: 'relative' }}>
+              <button type="button" className="row g8 t-24sb" onClick={() => setJump((j) => !j)}>
+                {`${ym.y}년 ${ym.m + 1}월`}
+                <Icon name="chevron-down" size={20} />
+              </button>
+              <Button
+                variant="secondary"
+                size="xs"
+                onClick={() => {
+                  pickDate(now)
+                  setSide(null)
+                  openPanel({ mode: 'day' })
+                }}
+              >
+                오늘
+              </Button>
+              {jump && (
+                <div className="jump-pop">
+                  <p className="t-14sb">연도·월 직접 이동</p>
+                  <div className="row g8">
+                    {[-1, 0, 1].map((dy) => {
+                      const y = parse(now).getFullYear() + dy
+                      return (
+                        <button key={y} type="button" className="chip chip--sm" aria-pressed={ym.y === y} onClick={() => setYm((o) => ({ ...o, y }))}>
+                          {y}년
+                        </button>
+                      )
+                    })}
+                  </div>
+                  <div className="grid-4">
+                    {Array.from({ length: 12 }).map((_, m) => (
+                      <button
+                        key={m}
+                        type="button"
+                        className="chip chip--sm"
+                        aria-pressed={ym.m === m}
+                        onClick={() => {
+                          setYm((o) => ({ ...o, m }))
+                          setJump(false)
+                        }}
+                      >
+                        {m + 1}월
+                      </button>
+                    ))}
+                  </div>
                 </div>
-                <Button size={44} onClick={() => setOpen({ type: 'filter' })}>필터</Button>
-                <span className="menu-anchor">
-                  <Button size={44} onClick={() => setMore(!more)} aria-expanded={more}>더보기</Button>
-                  {more && (
-                    <div className="menu" role="menu">
-                      <button type="button" role="menuitem" onClick={() => { setFilter({ ...filter, status: '완료' }); setMore(false) }}>완료한 일정 보기</button>
-                      <button type="button" role="menuitem" onClick={() => { setView('list'); setMore(false) }}>날짜 미정 일정 보기</button>
-                    </div>
-                  )}
-                </span>
-                <Button size={44} tone="ink" onClick={() => setOpen({ type: 'add' })}>＋ 일정 추가</Button>
-              </div>
-
-              {view === 'month' ? (
-                <div className="month">
-                  {['일', '월', '화', '수', '목', '금', '토'].map((w) => <span key={w} className="month__week t-ui">{w}</span>)}
-                  {monthGrid(ym.y, ym.m).map((c, i) => {
-                    const isToday = !c.out && ym.y === ny && ym.m === nm && c.d === nd
-                    return (
-                      <div key={i} className={`month__cell${c.out ? ' month__cell--out' : ''}`}>
-                        <span className={`month__day t-ui${isToday ? ' month__day--today' : ''}`}>{c.d}{isToday && ' · 오늘'}</span>
-                        {!c.out && byDate(c.iso).map((e) => (
-                          <button key={e.id} type="button" className={`event${e.done ? ' event--done' : ''}`} onClick={() => setOpen({ type: 'popup', id: e.id })}>
-                            {all && e.projectId !== project.id ? `[${e.projectName}] ` : ''}{e.title}
-                          </button>
-                        ))}
-                      </div>
-                    )
-                  })}
-                </div>
-              ) : (
-                <div>
-                  {shown.length === 0 && (
-                    <div className="notice notice--roomy" style={{ marginTop: 24 }}>
-                      <p className="t-row-title">{filter.status === '완료' ? '완료한 일정이 없어요.' : '표시할 일정이 없어요.'}</p>
-                      <p className="t-ui">{filter.status === '완료' ? '할 일을 완료로 표시하면 여기에 보여요.' : '새 일정을 추가해보세요.'}</p>
-                      <div className="btn-row"><Button tone="ink" onClick={() => setOpen({ type: 'add' })}>＋ 일정 추가</Button></div>
-                    </div>
-                  )}
-                  {shown.map((e) => (
-                    <div key={e.id} className="task-row">
-                      <input type="checkbox" checked={e.done} aria-label={`${e.title} 완료`} disabled={e.projectId !== project.id} onChange={() => toggle(e)} />
-                      <div className="stack-8" style={{ flex: 1 }}>
-                        <p className="t-row-title" style={{ fontSize: 16 }}>{e.title}</p>
-                        <p className="t-ui">{dotted(e.date)}{e.date < now && !e.done ? ' · 기한 지남' : ''}{e.date === now ? ' · 오늘' : ''} · 할 일
-                          {e.repeat !== 'none' ? ` · ${REPEAT_LABEL[e.repeat]}` : ''}{e.source?.doc_title ? ` · ${e.source.doc_title}` : ''}
-                          {all ? ` · ${e.projectName}` : ''}</p>
-                        {e.projectId === project.id ? (
-                          <div className="btn-row btn-row--tight">
-                            {e.source && <Button href={paths.docManage(e.source.doc_id)}>문서에서 보기</Button>}
-                            {e.snsId && <Button href={paths.snsEdit(e.snsId)}>SNS 글 보기</Button>}
-                            <Button onClick={() => setOpen({ type: 'edit', id: e.id })}>수정</Button>
-                            <Button onClick={() => setOpen({ type: 'delete', id: e.id })}>삭제</Button>
-                          </div>
-                        ) : <p className="t-ui c-body">다른 프로젝트 일정은 그 프로젝트에서 고칠 수 있어요.</p>}
-                      </div>
-                    </div>
-                  ))}
-                  <p className="t-ui" style={{ marginTop: 48 }}>같은 할 일이 달력에도 표시됩니다.</p>
-                </div>
-              )}
-              {view === 'month' && filter.status === '완료' && shown.length === 0 && (
-                <p className="t-ui">완료한 일정이 없어요. 필터를 초기화하면 전체 일정을 볼 수 있어요.</p>
               )}
             </div>
-          </LoadState>
+            <button type="button" className="icon-btn cal-nav" aria-label="다음 달" onClick={() => moveMonth(1)}>
+              <Icon name="chevron-right" size={20} />
+            </button>
+          </div>
+          {view === 'month' && (
+            <div className="cal">
+              <div className="cal__head">
+                {DOW.map((d) => (
+                  <span key={d}>{d}</span>
+                ))}
+              </div>
+              <div className="cal__grid">
+                {days.map((d, i) => {
+                  if (!d) return <div key={i} className="cal__cell cal__cell--empty" />
+                  const k = key(ym.y, ym.m, d)
+                  return (
+                    <button
+                      key={i}
+                      type="button"
+                      className="cal__cell"
+                      aria-pressed={sel === k}
+                      onClick={() => {
+                        setSel(k)
+                        setSide(null)
+                        openPanel({ mode: 'day' })
+                      }}
+                    >
+                      <span className={`cal__day ${k === now ? 'is-today' : ''}`}>{d}</span>
+                      {byDate(k).map((t) => (
+                        <span key={t.id} className="cal__task" style={{ borderLeftColor: colorOf(t) }}>
+                          {t.title}
+                        </span>
+                      ))}
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+          )}
+          {view === 'week' && (
+            <div className="cal" style={{ marginTop: 16 }}>
+              <div className="cal__head">
+                {DOW.map((d, i) => {
+                  const day = new Date(weekStart)
+                  day.setDate(day.getDate() + i)
+                  return <span key={d}>{`${d} ${day.getDate()}`}</span>
+                })}
+              </div>
+              <div className="cal__grid" style={{ gridTemplateRows: '560px' }}>
+                {DOW.map((_, i) => {
+                  const day = new Date(weekStart)
+                  day.setDate(day.getDate() + i)
+                  const k = key(day.getFullYear(), day.getMonth(), day.getDate())
+                  return (
+                    <button
+                      key={k}
+                      type="button"
+                      className="cal__cell"
+                      aria-pressed={sel === k}
+                      onClick={() => {
+                        setSel(k)
+                        setSide(null)
+                        openPanel({ mode: 'day' })
+                      }}
+                    >
+                      {byDate(k).map((t) => (
+                        <span key={t.id} className="cal__task" style={{ borderLeftColor: colorOf(t) }}>
+                          {t.title}
+                        </span>
+                      ))}
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+          )}
+          {view === 'list' && (
+            <div className="col" style={{ marginTop: 16, background: 'var(--ax-bg-surface)' }}>
+              {data && tasks.length === 0 && <p className="t-14r c-secondary" style={{ padding: 24 }}>아직 등록한 할 일이 없어요.</p>}
+              {tasks.map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  className="list-task"
+                  onClick={() => {
+                    pickDate(t.date)
+                    setSide(null)
+                    openPanel({ mode: 'view', task: t })
+                  }}
+                >
+                  <span className="t-14r" style={{ width: 120 }}>
+                    {dotted(t.date)}
+                  </span>
+                  <span className="t-16sb grow" style={{ textAlign: 'left' }}>
+                    {t.title}
+                  </span>
+                  <span className="t-14r" style={{ width: 160 }}>
+                    {project.name}
+                  </span>
+                  <span className="t-14r c-brand" style={{ width: 80 }}>
+                    {stateOf(t, now)}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+        <div className="schedule__side">
+          <div className="side-tabs">
+            {[
+              ['overdue', '기한 지난 일정'],
+              ['done', '완료한 일정'],
+              ['deleted', '삭제한 일정'],
+            ].map(([k, l]) => (
+              <button
+                key={k}
+                type="button"
+                aria-pressed={side === k}
+                onClick={() => {
+                  setActionError(null)
+                  setSide(side === k ? null : k)
+                }}
+              >
+                {l}
+              </button>
+            ))}
+          </div>
+          <div className="day-panel">{panelBody}</div>
         </div>
       </div>
-
-      {open?.type === 'popup' && current && (
-        <div className="dialog-dim dialog-dim--light" onMouseDown={(e) => e.target === e.currentTarget && setOpen(null)}>
-          <div className="event-popup" role="dialog" aria-modal="true" aria-label={current.title}>
-            <div className="dialog__header">
-              <h2 className="t-row-title">{current.title}</h2>
-              <button type="button" className="icon-btn" aria-label="닫기" onClick={() => setOpen(null)}>✕</button>
-            </div>
-            {open.fresh && <p className="t-ui c-blue">새 일정을 등록했어요.</p>}
-            <p className="t-control">{dotted(current.date)} · 할 일{current.repeat !== 'none' ? ` · ${REPEAT_LABEL[current.repeat]}` : ''}
-              {current.projectId !== project.id ? ` · ${current.projectName}` : ''}</p>
-            {current.memo && <p className="t-control">{current.memo}</p>}
-            {current.projectId === project.id ? (<>
-            <div className="btn-row btn-row--tight">
-              {current.source && <Button size={44} href={paths.docManage(current.source.doc_id)}>연결 문서 보기</Button>}
-              {current.snsId && <Button size={44} href={paths.snsEdit(current.snsId)}>SNS 글 보기</Button>}
-              <Button size={44} onClick={() => setOpen({ type: 'edit', id: current.id })}>수정</Button>
-            </div>
-            <div className="btn-row btn-row--tight">
-              <Button size={44} tone="ink" onClick={() => { toggle(current); setOpen(null) }}>{current.done ? '완료 취소' : '완료로 표시'}</Button>
-              <Button size={44} onClick={() => setOpen({ type: 'delete', id: current.id })}>삭제</Button>
-            </div>
-            </>) : <p className="t-ui c-body">다른 프로젝트 일정은 그 프로젝트에서 고칠 수 있어요.</p>}
-          </div>
-        </div>
-      )}
-      {open?.type === 'add' && <TaskModal defaultDate={now} busy={busy} onClose={() => setOpen(null)} onSave={save} />}
-      {open?.type === 'edit' && current && <TaskModal initial={current} busy={busy} onClose={() => setOpen(null)} onSave={save} />}
-      {open?.type === 'delete' && current && (
-        <Dialog title="일정을 삭제할까요?" onClose={() => setOpen(null)}
-          actions={<><Button size={44} onClick={() => setOpen(null)}>취소</Button><Button size={44} tone="ink" onClick={() => remove(current)}>삭제</Button></>}>
-          <p className="t-control">‘{current.title}’ 일정을 삭제하면 달력과 목록에서 사라져요. 휴지통에서 다시 복원할 수 있어요.</p>
-        </Dialog>
-      )}
-      {open?.type === 'filter' && (
-        <FilterDialog value={filter} onClose={() => setOpen(null)} onApply={(f) => { setFilter(f); setOpen(null) }} />
-      )}
-      {open?.type === 'trash' && (
-        <TrashDialog title="일정 휴지통" onClose={() => setOpen(null)} onRestored={res.reload}
-          load={() => listTasks(project.id, 'trash')}
-          describe={(t) => ({ title: t.title, meta: t.date.replaceAll('-', '.') })}
-          restore={(t) => restoreTask(project.id, t.id)} />
-      )}
-      {toast && <Toast message={toast} onDone={() => setToast('')} />}
-    </Shell>
+      {toast && <Toast onDone={() => setToast(null)}>{toast}</Toast>}
+    </AppShell>
   )
 }
 
-// SC-11 일정 필터
-function FilterDialog({ value, onClose, onApply }) {
-  const [f, setF] = useState(value)
+const DRAFT_KEY = 'ax.scheduleTaskDraft'
+const readDraft = (scope) => {
+  try {
+    const d = JSON.parse(sessionStorage.getItem(DRAFT_KEY) || 'null')
+    return d && d.scope === scope ? d.form : null
+  } catch {
+    return null
+  }
+}
+const writeDraft = (scope, form) => {
+  try {
+    if (form) sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ scope, form }))
+    else sessionStorage.removeItem(DRAFT_KEY)
+  } catch {
+    /* 저장소를 못 쓰는 브라우저 */
+  }
+}
+
+/* SAI-0 ~ 3 할 일 확인 · /schedule/task?id=할일id | ?title=&date=&note= (다른 화면에서 넘긴 후보) */
+export function ScheduleTask({ query }) {
+  const project = useProject()
+  const scope = `${project.id}:${query.id || 'new'}`
+  const { data, error, loading } = useLoad(() => (query.id ? listTasks(project.id) : Promise.resolve(null)), [project.id, query.id])
+  const original = query.id ? data?.find((t) => t.id === query.id) : null
+  const [f, setF] = useState(
+    () => readDraft(scope) || { title: query.title || '', date: DATE_RE.test(query.date || '') ? query.date : today(), note: query.note || '', repeat: 'none' },
+  )
+  const [touched, setTouched] = useState(() => !!readDraft(scope))
+  const [err, setErr] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const [saveError, setSaveError] = useState(null)
+  // 기존 할 일을 처음 불러오면 폼에 채운다(이어 쓰던 내용이 있으면 그대로 둔다).
+  const [filled, setFilled] = useState(null)
+  if (original && filled !== original.id) {
+    setFilled(original.id)
+    if (!touched) setF({ title: original.title, date: original.date, note: original.note || '', repeat: original.repeat || 'none' })
+  }
+  const set = (k) => (v) => {
+    setTouched(true)
+    setF((o) => {
+      const next = { ...o, [k]: v }
+      writeDraft(scope, next)
+      return next
+    })
+  }
+  const save = async () => {
+    const bad = checkTask(f)
+    setErr(bad)
+    if (bad) return
+    setBusy(true)
+    setSaveError(null)
+    try {
+      const saved = await saveTask(project.id, f, original)
+      writeDraft(scope, null)
+      go(`/schedule?date=${saved.date}`)
+    } catch (e) {
+      setSaveError(errorText(e))
+      setBusy(false)
+    }
+  }
+  const cancel = () => {
+    writeDraft(scope, null)
+    go('/schedule')
+  }
   return (
-    <Dialog title="일정 필터" size="filter" onClose={onClose}
-      actions={<><Button size={44} onClick={() => setF({ scope: '현재 프로젝트', status: '전체' })}>초기화</Button><Button size={44} tone="ink" onClick={() => onApply(f)}>적용하기</Button></>}>
-      {/* 모든 프로젝트: 지금 브랜드의 진행 중 프로젝트 일정을 함께 본다(다른 프로젝트 일정은 읽기 전용) */}
-      <p className="t-row-title" style={{ fontSize: 16 }}>프로젝트 범위</p>
-      <div className="choice-row choice-row--tight">
-        {['현재 프로젝트', '모든 프로젝트'].map((x) => <Choice key={x} selected={f.scope === x} onClick={() => setF({ ...f, scope: x })}>{x}</Choice>)}
+    <AppShell scope="project" active="schedule">
+      <div className="work-scroll" style={{ alignItems: 'center', padding: '32px 88px 48px' }}>
+        <div className="col g24" style={{ width: 960 }}>
+          <h1 className="t-30b">할 일과 날짜를 확인해 주세요.</h1>
+          {query.id && loading ? (
+            <p className="t-14r">불러오는 중이에요…</p>
+          ) : query.id && (error || !original) ? (
+            <div className="alert">
+              <p className="t-14m">{error ? error.message : '할 일을 찾을 수 없어요. 삭제됐는지 일정에서 확인해 주세요.'}</p>
+            </div>
+          ) : (
+            <>
+              {saveError && (
+                <div className="alert">
+                  <p className="t-14m">{`${saveError} 입력한 내용은 그대로 남아 있어요.`}</p>
+                </div>
+              )}
+              <div className="col g16">
+                <FormField label="할 일(필수)" placeholder="할 일을 입력하세요." value={f.title} onChange={set('title')} invalid={!!err?.title} hint={err?.title} />
+                <FormField label="날짜(필수)" type="date" value={f.date} onChange={set('date')} invalid={!!err?.date} hint={err?.date} />
+                <div className="col g4">
+                  <p className="t-14m">소속</p>
+                  <p className="t-14r">{project.name}</p>
+                </div>
+                <RepeatField value={f.repeat} locked={!!original} onChange={set('repeat')} />
+                <FormField multiline label="메모" placeholder="메모를 입력하세요." value={f.note} onChange={set('note')} />
+              </div>
+              <div className="row g12">
+                <Button size="sm" disabled={busy} onClick={save}>
+                  {busy ? '저장 중…' : saveError ? '다시 저장' : '할 일 저장'}
+                </Button>
+                <Button variant="text" size="sm" onClick={cancel}>
+                  취소
+                </Button>
+              </div>
+            </>
+          )}
+        </div>
       </div>
-      <p className="t-row-title" style={{ fontSize: 16 }}>진행 상태</p>
-      <div className="choice-row choice-row--tight">
-        {['전체', '할 일', '완료'].map((s) => <Choice key={s} selected={f.status === s} onClick={() => setF({ ...f, status: s })}>{s}</Choice>)}
-      </div>
-    </Dialog>
+    </AppShell>
   )
 }

@@ -116,7 +116,7 @@ async def update_project(db: AsyncDatabase, user_id: ObjectId, project_id: str, 
         changes["target_date"] = changes["target_date"].isoformat()
     if changes.get("goal") == "":
         changes["goal"] = None
-    if {"name", "brand_id", "description", "purposes", "goal", "target_date"} & changes.keys():
+    if {"name", "brand_id", "description", "purposes", "goal", "target_date", "deliverables"} & changes.keys():
         log = "프로젝트 설정 변경"
     if "note" in changes:
         log = "나만의 메모 수정"
