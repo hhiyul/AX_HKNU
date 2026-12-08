@@ -633,6 +633,13 @@ function Element({
       name.startsWith("Choice / ") &&
       [...BRAND_CATEGORY_OPTIONS, "직접 입력"].includes(txt);
     if (category) base["data-brand-category"] = true;
+    // 브랜드 말투: Figma 예시에 '선택된 모양'이 그려져 있어 실제로 고른 것만 선택 모양으로 보인다.
+    if (
+      !category &&
+      name.startsWith("Choice / ") &&
+      BRAND_OPTIONAL_STEPS.includes(api.screen)
+    )
+      base["data-brand-voice"] = true;
     base["aria-pressed"] = category
       ? txt === "직접 입력"
         ? !!customBrandCategory(api.fields)

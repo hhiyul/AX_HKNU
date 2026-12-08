@@ -1130,12 +1130,20 @@ export default function App() {
         const values = valueOf(fields, "브랜드 말투")
           .split(", ")
           .filter(Boolean);
-        changeField(
-          "브랜드 말투",
-          values.includes(t)
-            ? values.filter((x) => x !== t).join(", ")
-            : [...values, t].join(", "),
-        );
+        const next = values.includes(t)
+          ? values.filter((x) => x !== t).join(", ")
+          : [...values, t].join(", ");
+        // 저장 키는 라벨 키(브랜드말투) 하나로. 띄어 쓴 예전 키는 지워 읽는 값과 쓰는 값이 갈리지 않게 한다.
+        mutate((s) => {
+          const { ["브랜드 말투"]: _old, ...rest } = {
+            ...fields,
+            ...s.drafts[scope],
+          };
+          return {
+            ...s,
+            drafts: { ...s.drafts, [scope]: { ...rest, 브랜드말투: next } },
+          };
+        });
         return;
       }
       if (/^Choose /.test(name)) {

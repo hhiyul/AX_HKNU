@@ -695,7 +695,8 @@ textarea.native-field {
 .design-root [data-name="Categories"] {
   overflow: visible;
 }
-.design-root .native-choice[data-brand-category][aria-pressed="false"] {
+.design-root .native-choice[data-brand-category][aria-pressed="false"],
+.design-root .native-choice[data-brand-voice][aria-pressed="false"] {
   background-color: var(--ax-bg-surface);
   border-color: var(--ax-border-default);
 }
