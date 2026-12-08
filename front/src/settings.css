@@ -1,0 +1,356 @@
+/* Desktop settings geometry and content from Figma HF / 08A. */
+.service-view {
+  height: 100%;
+  min-height: 0;
+}
+.dialog.settings-dialog {
+  width: 960px;
+  height: 652px;
+  max-width: calc(100vw - 48px);
+  max-height: calc(100dvh - 48px);
+  padding: 0;
+  gap: 0;
+  display: flex;
+  flex-direction: row;
+  overflow: hidden;
+  border: 1px solid var(--ax-border-subtle);
+  border-radius: 12px;
+  box-shadow: none;
+}
+.settings-nav {
+  width: 208px;
+  flex: 0 0 208px;
+  background: var(--ax-bg-subtle);
+  padding: 32px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.settings-nav > strong {
+  padding: 8px 12px;
+  margin-bottom: 8px;
+  font-size: 17px;
+  font-weight: 700;
+}
+.settings-nav > button {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+  font-size: 17px;
+  border-radius: 6px;
+}
+.settings-nav > button[aria-current="page"] {
+  background: var(--ax-button-bg-selected);
+}
+.settings-nav img {
+  width: 20px;
+  height: 20px;
+  flex: none;
+}
+.settings-main {
+  padding: 32px;
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+.settings-main > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex: none;
+  min-height: 36px;
+}
+.settings-main > header h2 {
+  font-size: 24px;
+  line-height: 1.5;
+  font-weight: 700;
+}
+.settings-main > header .icon-btn {
+  width: 32px;
+  height: 32px;
+}
+.settings-main > header img {
+  width: 16px;
+  height: 16px;
+}
+.settings-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 24px;
+  scrollbar-gutter: auto;
+}
+.settings-scroll > * {
+  flex: none;
+}
+.settings-scroll > p {
+  font-size: 17px;
+  line-height: 1.5;
+  color: var(--ax-text-secondary);
+}
+.settings-scroll h3 {
+  font-size: 24px;
+  line-height: 1.5;
+  font-weight: 700;
+}
+.settings-profile {
+  border: 1px solid var(--ax-border-subtle);
+  border-radius: 12px;
+  padding: 20px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.account-avatar {
+  width: 64px;
+  height: 64px;
+  object-fit: contain;
+  flex: none;
+}
+.settings-profile > div {
+  min-width: 0;
+  flex: 1;
+}
+.settings-profile strong {
+  font-size: 19px;
+  line-height: 1.5;
+  font-weight: 500;
+}
+.settings-profile p {
+  color: var(--ax-text-tertiary);
+  font-size: 17px;
+  line-height: 1.5;
+  margin-top: 8px;
+}
+.settings-dialog .btn {
+  min-height: 40px;
+  padding: 8px 12px;
+  border-radius: 6px;
+  font-size: 15px;
+  font-weight: 500;
+}
+.settings-personal {
+  border: 1px solid var(--ax-border-subtle);
+  border-radius: 12px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.settings-personal-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+}
+.settings-personal h3 {
+  font-size: 19px;
+  line-height: 1.5;
+}
+.settings-personal dl {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+}
+.settings-personal dt,
+.settings-email > span {
+  color: var(--ax-text-secondary);
+  font-size: 17px;
+  line-height: 1.5;
+}
+.settings-personal dd {
+  margin: 8px 0 0;
+  font-size: 17px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.settings-caption {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--ax-text-tertiary);
+}
+.settings-personal .field {
+  width: 276px;
+  max-width: 100%;
+}
+.settings-personal .field > span {
+  font-weight: 400;
+  color: var(--ax-text-secondary);
+}
+.settings-personal .field input {
+  height: 44px;
+  min-height: 44px;
+  padding: 8px 12px;
+}
+.settings-email p {
+  margin-top: 8px;
+}
+.settings-edit-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+}
+.settings-saved {
+  margin-top: auto;
+  font-size: 13px !important;
+}
+.setting-row {
+  padding: 0 0 24px;
+  border-bottom: 1px solid var(--ax-border-subtle);
+}
+.setting-row-heading {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  min-height: 28px;
+}
+.setting-row-heading strong {
+  width: 136px;
+  flex: none;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+.setting-row-heading > span {
+  font-size: 17px;
+  line-height: 1.5;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.setting-row-heading .btn {
+  margin-left: auto;
+}
+.setting-row > p {
+  font-size: 17px;
+  line-height: 1.5;
+  color: var(--ax-text-secondary);
+  margin-top: 16px;
+}
+.settings-password {
+  display: grid;
+  gap: 16px;
+  padding: 20px;
+  border: 1px solid var(--ax-border-subtle);
+  border-radius: 8px;
+}
+.settings-password .field + .field {
+  margin: 0;
+}
+.settings-password .btn {
+  justify-self: end;
+}
+.dialog.settings-avatar-dialog {
+  width: 640px;
+  gap: 16px;
+  border-radius: 12px;
+  box-shadow: none;
+}
+.settings-avatar-dialog > p {
+  font-size: 15px;
+  color: var(--ax-text-tertiary);
+  line-height: 1.5;
+}
+.settings-avatar-grid {
+  display: grid;
+  grid-template-columns: repeat(6, 80px);
+  gap: 8px 16px;
+  padding: 8px 16px;
+}
+.settings-avatar-grid button {
+  width: 80px;
+  height: 80px;
+  padding: 8px;
+  border-radius: 8px;
+}
+.settings-avatar-grid img {
+  width: 64px;
+  height: 64px;
+  object-fit: contain;
+}
+.settings-avatar-grid button[aria-pressed="true"] {
+  background: var(--ax-button-bg-selected);
+}
+.dialog-backdrop:has(> .profile-menu-dialog) {
+  background: transparent;
+}
+.dialog.profile-menu-dialog {
+  position: fixed;
+  bottom: 24px;
+  left: 72px;
+  width: 320px;
+  padding: 12px;
+  gap: 8px;
+  border: 1px solid var(--ax-border-default);
+  border-radius: 8px;
+  box-shadow: 0 4px 16px #0001;
+}
+.profile-menu-identity {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  width: 100%;
+}
+.profile-menu-identity img {
+  width: 40px;
+  height: 40px;
+  object-fit: contain;
+}
+.profile-menu-identity span {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.profile-menu-identity strong {
+  font-size: 15px;
+}
+.profile-menu-identity small {
+  font-size: 13px;
+  color: var(--ax-text-tertiary);
+  overflow-wrap: anywhere;
+}
+.profile-menu-links {
+  padding: 8px 0;
+  border-block: 1px solid var(--ax-border-default);
+}
+.profile-menu-dialog .btn {
+  display: flex;
+  border: 0;
+  justify-content: flex-start;
+  width: 100%;
+  padding: 10px 12px;
+  font-size: 15px;
+}
+.settings-avatar-grid img {
+  border: 0.6px solid var(--ax-button-fg-accent);
+  border-radius: 50%;
+}
+.settings-main {
+  position: relative;
+}
+.settings-scroll {
+  padding-bottom: 28px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--ax-border-default) transparent;
+}
+.settings-scroll-hint {
+  position: absolute;
+  left: 32px;
+  right: 32px;
+  bottom: 12px;
+  padding: 12px 0 0;
+  text-align: center;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--ax-text-tertiary);
+  background: linear-gradient(transparent, var(--ax-bg-surface) 35%);
+}

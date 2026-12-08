@@ -1,0 +1,64 @@
+import { useEffect, useState, type FormEvent } from "react";
+import type { Store } from "./model";
+
+type Props = { screen: string; go: (s: string) => void; home: () => void; state: Store; mutate: (fn: (s: Store) => Store) => void; notify: (s: string) => void };
+const LOGIN = "184:15512", SIGNUP = "184:15564", RESET = "184:15616";
+const digest = async (value: string) => Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value)))).map(v => v.toString(16).padStart(2, "0")).join("");
+
+export default function AccountFlow({ screen, go, home, state, mutate, notify }: Props) {
+  const [password, setPassword] = useState(""), [confirmation, setConfirmation] = useState(""), [agree, setAgree] = useState(false), [error, setError] = useState(""), [busy, setBusy] = useState(false);
+  const signup = screen === SIGNUP, reset = screen === RESET, newPassword = screen === "184:15650", updated = screen === "184:15670", checkEmail = screen === "184:15634", resent = screen === "189:17665", verify = screen === "184:15598" || resent, onboarding = screen === "186:19500";
+  const signin = !signup && !reset && !newPassword && !updated && !checkEmail && !verify && !onboarding;
+  const loginError = signin && (screen === "184:15539" || !!error);
+  useEffect(() => { setError(""); if (screen !== "184:15539") { setPassword(""); setConfirmation(""); } }, [screen]);
+  const changeAccount = (key: string, value: string) => mutate(s => ({ ...s, account: { ...s.account, [key]: value } }));
+  const submit = async (e: FormEvent) => {
+    e.preventDefault(); if (busy) return; setError("");
+    const fail = (message: string) => { setError(message); if (signin) go("184:15539"); };
+    if (!newPassword && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(state.account.email || "")) return fail("이메일 주소를 확인해 주세요.");
+    if (signup && !state.account.name?.trim()) return fail("이름을 입력해 주세요.");
+    if (!reset && password.length < 8) return fail("비밀번호를 8자 이상 입력해 주세요.");
+    if ((signup || newPassword) && password !== confirmation) return fail("비밀번호가 일치하지 않아요.");
+    if (signup && !agree) return fail("필수 약관 동의를 확인해 주세요.");
+    setBusy(true);
+    try {
+      if (reset) { go("184:15634"); return; }
+      const hash = await digest(password);
+      if (signin && state.account.passwordHash && state.account.passwordHash !== hash) return fail("이메일 또는 비밀번호를 확인해주세요.");
+      if (signup || newPassword) mutate(s => ({ ...s, account: { ...s.account, passwordHash: hash } }));
+      if (newPassword) go("184:15670"); else if (signup) go("184:15598"); else home();
+    } catch { setError("처리하지 못했어요. 잠시 후 다시 시도해 주세요."); } finally { setBusy(false); }
+  };
+  const field = (label: string, value: string, change: (v: string) => void, type = "text", autocomplete?: string) => <label className="auth-field"><span>{label}</span><input type={type} value={value} onChange={e => change(e.target.value)} autoComplete={autocomplete} aria-invalid={!!error || loginError} required /></label>;
+  const wordmark = <img className="auth-wordmark" src="/assets/auth-wordmark.svg" alt="AX STUDIO" width="416" height="32" />;
+  const notice = (title: string, text: string) => <div className="auth-notice"><p>{title}</p><p>{text}</p></div>;
+  const loginLink = <button type="button" className="auth-link" onClick={() => go(LOGIN)}>로그인으로</button>;
+  if (onboarding) return <div className="auth-page"><section className="auth-onboarding">{wordmark}<h1>작가님의 작업, 혼자서도 차근차근 준비해요.</h1><p>서비스 소개 · 창작자 현황 · 이용 목적을 간단히 살펴볼게요.</p><div className="auth-onboarding-notices">{notice("흩어진 정보를 모아요.", "사진·메모·제품 정보를 모아 다시 찾기 쉽게 정리해요.")}{notice("필요할 때 AI와 함께해요.", "AI가 제안하면 작가님이 확인하고 반영할 내용을 골라요.")}{notice("다음 할 일을 이어가요.", "제품·문서·일정·정산을 같은 프로젝트에서 관리해요.")}</div><button className="auth-primary" onClick={home}>내 작업 이야기 시작하기</button></section></div>;
+  const title = signup ? "작가님의 작업 공간을 만들어요." : reset ? "비밀번호를 다시 설정할게요." : newPassword ? "새 비밀번호를 입력해 주세요." : updated ? "비밀번호를 변경했어요." : checkEmail ? "안내 메일을 확인해 주세요." : resent ? "인증 메일을 다시 보냈어요." : verify ? "이메일을 확인해 주세요." : loginError ? "로그인 정보를 확인해주세요." : "작업을 이어가세요.";
+  const kind = signup ? "signup" : signin ? loginError ? "signin error" : "signin" : newPassword ? "new-password" : updated ? "updated" : reset ? "reset" : resent ? "resent" : verify ? "verify" : "check-email";
+  return <div className="auth-page"><section className={`auth-card auth-${kind}`} aria-label={signup ? "회원가입" : signin ? "로그인" : "계정 인증"}>
+    <aside className="auth-brand-panel"><img src="/assets/auth-wordmark-small.svg" alt="AX STUDIO" width="87" height="19" /><h1>당신의 작업이<br />자산으로 쌓이는 곳</h1><p>기획부터 판매 준비까지,<br />작가님의 작업을 함께 정리해요.</p></aside>
+    <div className="auth-column"><div className="auth-content">{wordmark}<h2>{title}</h2>
+      {signin && <><button type="button" className="auth-google" onClick={() => notify("Google 로그인은 계정 연동 후 사용할 수 있어요.")}><img src="/assets/auth-google.svg" alt="" width="20" height="20" />Google로 로그인</button><div className="auth-divider"><span>또는 이메일로 로그인</span></div></>}
+      {loginError && <div className="auth-notice auth-error-notice" role="alert"><p>{error || "이메일 또는 비밀번호를 확인해주세요."}</p><p>입력한 내용을 확인하고 다시 로그인해주세요.</p></div>}
+      {(signin || signup || reset || newPassword) && <form noValidate onSubmit={submit}>
+        <div className="auth-fields">
+          {signup && field("이름(필수)", state.account.name || "", v => changeAccount("name", v), "text", "name")}
+          {!newPassword && field(signup ? "이메일(필수)" : reset ? "가입한 이메일(필수)" : "이메일", state.account.email || "", v => changeAccount("email", v), "email", signin ? "username" : "email")}
+          {!reset && field(newPassword ? "새 비밀번호(필수)" : signup ? "비밀번호(필수)" : "비밀번호", password, setPassword, "password", signin ? "current-password" : "new-password")}
+          {(signup || newPassword) && field("비밀번호 확인(필수)", confirmation, setConfirmation, "password", "new-password")}
+        </div>
+        {signup && <label className="auth-agreement"><input type="checkbox" checked={agree} onChange={e => setAgree(e.target.checked)} />서비스 약관과 개인정보 처리 내용에 동의해요(필수)</label>}
+        {!signin && error && <p className="auth-validation" role="alert">{error}</p>}
+        <div className="auth-actions"><button className="auth-primary" type="submit" disabled={busy}>{busy ? "처리 중…" : newPassword ? "비밀번호 변경" : signup ? "가입하고 이메일 인증" : reset ? "안내 메일 받기" : loginError ? "다시 로그인" : "로그인"}</button>
+          {signin ? <div className="auth-support">{!loginError && <button type="button" className="auth-link" onClick={() => go(SIGNUP)}>회원가입</button>}<button type="button" className="auth-link" onClick={() => go(RESET)}>비밀번호 재설정</button></div> : !newPassword && <div className="auth-support">{loginLink}</div>}
+        </div></form>}
+      {(verify || checkEmail || updated) && <>
+        {!updated && notice(verify ? "인증 안내" : "비밀번호 재설정", verify ? `${state.account.email || "가입한 이메일"}으로 보낸 메일에서 인증 링크를 확인해 주세요.` : "받은 메일의 링크에서 새 비밀번호를 설정해 주세요.")}
+        <div className="auth-actions"><button type="button" className="auth-primary" onClick={() => updated ? go(LOGIN) : verify ? go("186:19500") : notify("받은 메일의 비밀번호 재설정 링크를 확인해 주세요. 로컬 화면에서는 실제 메일을 발송하지 않아요.")}>{updated ? "로그인하기" : verify ? "인증 완료 후 시작" : "이메일 확인하기"}</button>
+          {!updated && <div className="auth-support">{verify && !resent && <button type="button" className="auth-link" onClick={() => go("189:17665")}>인증 메일 다시 받기</button>}{loginLink}</div>}
+        </div>
+      </>}
+    </div></div>
+  </section></div>;
+}

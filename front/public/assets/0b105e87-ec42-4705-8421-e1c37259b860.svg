@@ -1,0 +1,6 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="352" height="28" viewBox="0 0 352 28" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Slider touch target">
+<rect id="Track" y="12" width="352" height="4" rx="2" fill="#E4E1DE"/>
+<circle id="Handle" cx="176" cy="14" r="7" fill="white" stroke-width="2" stroke="#461C18"/>
+</g>
+</svg>

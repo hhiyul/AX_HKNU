@@ -1,74 +1,43 @@
-# AX STUDIO 화면 (front)
+# AX STUDIO HF
 
-React 19 + Vite 8로 만든 AX STUDIO의 화면이에요. 서비스 전체 소개와 실행·배포 방법은 [루트 README](../README.md)를 보세요.
+React + TypeScript + Vite. Node.js 22.12 이상에서 실행합니다.
 
-> [!NOTE]
-> 화면 기준은 Figma `2김도경_AX`의 **HF Prototype**(데스크톱 1920px)이에요. 900px 이하에서는 메뉴가 위쪽 줄과 서랍으로 접혀요.
-
-## 실행
-
-```bash
-npm ci
-npm run dev                          # http://localhost:5173, /api 요청은 localhost:8000으로 넘김
-VITE_DATA_MODE=demo npm run dev      # 백엔드 없이 예시 데이터('온결 공방')로
-npm run lint                         # oxlint
-npm run build                        # dist/ 에 빌드
+```sh
+npm install
+npm run dev
 ```
 
-| 환경 변수 | 언제 쓰나 | 기본값 |
-|---|---|---|
-| `VITE_DATA_MODE` | `demo`면 백엔드 없이 이 브라우저에만 저장 | (api 방식) |
-| `VITE_API_BASE_URL` | API 주소 앞부분 | `/api` |
-| `AX_API_PROXY_TARGET` | 개발 서버가 `/api`를 넘길 백엔드 | `http://localhost:8000` |
+브라우저에서 표시된 로컬 주소를 엽니다. 왼쪽 아래 **화면 목록**에서 Figma의 290개 서비스 화면·상태를 검색할 수 있습니다. 예시 상태는 실제 작업 데이터와 분리되어 있습니다. **실제 작업 열기**로 돌아가 브랜드를 등록하고 사용하세요.
 
-> [!TIP]
-> 연습용 백엔드(`docker compose -f docker-compose.aitest.yml up -d --build`)를 띄우고 `AX_API_PROXY_TARGET=http://127.0.0.1:8001 npm run dev`로 띄우면 실제 DB 없이 화면을 고칠 수 있어요.
-
-## 데이터가 흐르는 방식
-
-```mermaid
-flowchart LR
-    P["pages/*<br/>화면"] -->|"읽기 · 바꾸기"| S["data/store.js"]
-    S --> Y["data/sync.js"]
-    Y -->|"data/backend.js 어댑터"| B["백엔드 API"]
-    Y -->|"모델에 없는 값"| M["보조 저장소<br/>ui-meta"]
+```sh
+npm test
+npm run test:browser  # 로컬 개발 서버 실행 후 Chrome에서 데스크톱 흐름 검증
+npm run build
+npm run preview
 ```
 
-- 화면은 `store`를 바꾸고, 바뀐 항목을 백엔드에 보내는 일은 `sync.js`가 맡아요.
-- 데이터 모양은 [`src/data/README.md`](src/data/README.md)에 있어요.
+- 공통 색상·글꼴·타입 크기: `src/tokens.css`
+- 제목·라벨·버튼 위계와 화면 밀도: `src/density.css`
+- 브랜드 홈 구성과 최근 작업·확인할 일 집계: `src/HomeScreens.tsx`, `src/homeData.ts`
+- 브랜드별 데이터와 예시 데이터: `src/model.ts`, `src/sampleContent.ts`, `src/utData.ts`
+- 한국 시간 날짜·주간 범위·판매 집계·알림: `src/workspaceData.ts`
+- 알림 목록과 읽음 상태: `src/Notifications.tsx`
+- 설정 팝업과 내부 스크롤: `src/SettingsOverlay.tsx`, `src/settings.css`
+- 일정 색상 프리셋·상태와 선택 UI: `src/scheduleColors.ts`, `src/TaskColorPicker.tsx`
+- 일정 전체 제목 툴팁: `src/CalendarEventTitle.tsx`
+- 공통 버튼·입력·팝업: `src/components.tsx`
+- 기능 연결·화면 이동: `src/App.tsx`
+- 제품·문서·이미지 편집: `src/ProductWizard.tsx`, `src/DocumentScreens.tsx`, `src/ImageEditor.tsx`
+- 화면별 디자인 소스: `designs/*.tsx` (Figma 노드 ID 파일명). 수정 후 `npm run design:compile`을 실행합니다.
+- 디자인 요소와 실제 입력·클릭의 연결: `src/DesignView.tsx`
+- 전체 화면 이름: `design-context/screens.json`
 
-## 폴더
+데이터는 현재 브라우저의 localStorage에 저장됩니다. 실제 인증·메일·AI API 대신 로컬 동작과 예시 응답을 사용합니다. 원본 Figma와 기존 `ax-studio` 프로젝트는 변경하지 않았습니다.
 
-| 폴더 | 내용 |
-|---|---|
-| `src/api/` | 백엔드 호출. `client.js`(fetch·오류·`/api` 주소)와 도메인별 파일(auth, chat, docs, home, ledger, library, products, sns, tasks, workspace) |
-| `src/data/` | `store.js`(화면 데이터), `sync.js`(동기화), `backend.js`(어댑터), `docSteps.js`(문서 종류·단계), `notify.js`(알림 만들기), `seed*`(demo 예시 데이터) |
-| `src/lib/` | `router.js`(해시 라우터), `session.jsx`, `theme.js`(라이트·다크), `image.js`(사진 줄이기) |
-| `src/ui/` | `Shell.jsx`(레일·메뉴·본문 틀), `kit.jsx`(공통 부품), `overlay.jsx`(창·알림), `ContextAi.jsx`(다른 화면의 AI 도움 패널), `ProfileMenu.jsx`, `Avatar.jsx` |
-| `src/styles/` | `tokens.css`(색·글꼴·간격 토큰), `hf.css`(공통 스타일) |
-| `src/pages/<섹션>/` | 섹션별 화면. 각 폴더의 `routes.jsx`를 `src/routes.jsx`가 모아요 |
+UT 결과는 실행 후 `/ut/index.html`에서 확인합니다. 전체 버튼 검사 기록과 수정 후 재검사 JSON이 `public/ut`에 포함되어 있습니다. 실제 버튼 이동 규칙은 `src/actionRoutes.ts`에서 수정합니다.
 
-## 화면 경로
+예시 브랜드 4개는 프로젝트 4·6·5·8개, 제품 39개, 문서 100개, 일정 224개로 구성됩니다. 기존 저장소에서는 한 번만 예시 데이터가 확장되며 직접 수정하거나 삭제한 기록은 유지합니다. 브랜드 홈의 현황 문구는 실제 일정과 문서 상태로 계산합니다.
 
-주소는 `#` 뒤에 붙어요(예: `http://localhost:5173/#/products`).
+문서 비교·제품 선택·검토 팝업은 `DocumentComparison.tsx`, `DocumentDialogs.tsx`, 문서 전용 이미지 목록은 `DocumentImages.tsx`, SNS 작성·저장·재방문은 `SnsWorkflow.tsx`에서 수정합니다. 예시 일정은 색상과 진행 전·진행 중·완료 상태를 포함하며, 기존에 수정하지 않은 예시만 한 번 갱신합니다.
 
-| 섹션 | 경로 |
-|---|---|
-| `start` 시작 | `/login` `/signup` `/verify` `/reset` `/reset/sent` `/reset/new` `/reset/done` `/onboarding/1~3` `/workspace` `/projects` `/brand/new/1·2·review` `/brand/more/:step·review` `/project/new` `/project/edit` |
-| `products` 홈·제품 | `/home` `/products` `/products/trash` `/products/new/:step` `/products/:id` `/products/:id/edit` `/products/:id/record/:type`(make·sell·adjust) `/products/:id/history` |
-| `docs` 문서 관리 | `/docs` `/docs/new` `/docs/new/:kind` `/docs/refs` `/docs/refs/:id` `/docs/:id` `/docs/:id/review` `/docs/:id/done` `/docs/:id/preview` |
-| `editor` 문서 작성 | `/docs/:id/edit/:step`(1~8) `/docs/:id/image/:imageId` |
-| `schedule` 일정 | `/schedule`(`?view=month·week·list&date=`) `/schedule/task/:id` `/schedule/undated` `/schedule/brand` `/schedule/trash` |
-| `accounting` 정산 | `/accounting` `/accounting/:id` |
-| `ai` AI 어시 | `/chat` `/chat/:id` `/chat/history` `/sns/:id` |
-| `global` 공통 | `/notifications` `/settings` `/settings/:tab` `/settings/brand/edit` `/settings/brand/more` |
-
-> [!NOTE]
-> 로그인하지 않은 채 다른 경로를 열면 `/login?next=원래경로`로 가고, 로그인하면 돌아와요. 로그인된 채 `/login`을 열면 `/workspace`로 가요.
-
-## 작업할 때 지킬 것
-
-> [!WARNING]
-> - 백엔드에 없는 기능도 **화면에서 지우지 않아요**(화면은 Figma와 최대한 같게). 대신 화면에서만 동작하게 두거나 보조 저장소에 저장해요.
-> - 다크 모드에서 선택된 메뉴·항목 바탕은 `--ax-bg-current`, 강조 글자는 `--ax-text-accent`/`--ax-text-brand`를 써요. 고정 색(`#fff` 등)을 쓰면 다크 모드에서 글자가 안 보일 수 있어요.
-> - 화면 자동 테스트는 아직 없어요(`npm test`가 가리키는 `tests/` 폴더가 없음). 고친 뒤에는 `npm run lint`, `npm run build`와 브라우저 확인을 해 주세요.
+프로젝트 등록은 `src/ProjectCreate.tsx`에서 이름·목표와 선택 날짜·제품 연결만 받습니다. `src/ProjectHome.tsx`는 프로젝트에 연결된 제품·문서·할 일만 표시하며, 문서/SNS/할 일 시작 시 해당 프로젝트를 자동으로 연결합니다.
