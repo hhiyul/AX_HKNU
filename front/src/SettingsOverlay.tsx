@@ -234,6 +234,21 @@ export default function SettingsOverlay({
                   value="한국어"
                   hint="작업실과 문서 작성 화면에 표시할 언어예요."
                 />
+                <div className="setting-row">
+                  <div className="setting-row-heading">
+                    <strong>화면 모드</strong>
+                    <select
+                      aria-label="화면 모드"
+                      value={state.account.theme || "system"}
+                      onChange={(e) => updateAccount("theme", e.target.value)}
+                    >
+                      <option value="light">밝게</option>
+                      <option value="dark">어둡게</option>
+                      <option value="system">기기 설정 따르기</option>
+                    </select>
+                  </div>
+                  <p>어두운 화면은 밤에 작업할 때 눈이 덜 피로해요. 제품 사진은 흰 바탕 그대로 보여줘요.</p>
+                </div>
                 <SettingRow
                   label="시작 화면"
                   value="작업실 홈"

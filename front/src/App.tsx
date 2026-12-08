@@ -46,6 +46,7 @@ import {
   LOGIN_SCREEN,
   suggest,
   exportDocument,
+  uploadEvidence,
   type SuggestKind,
 } from "./server";
 import BrandRegistrationFields from "./BrandRegistrationFields";
@@ -259,6 +260,18 @@ export default function App() {
   }, [visibleRoute, state.activeBrandId]);
   const stateRef = useRef(state);
   stateRef.current = state;
+  // 화면 모드: 밝게·어둡게·기기 설정. <html data-theme>로 색 토큰을 바꾼다.
+  const themeSetting = state.account.theme || "system";
+  useEffect(() => {
+    const media = window.matchMedia("(prefers-color-scheme: dark)");
+    const apply = () => {
+      const dark = themeSetting === "dark" || (themeSetting === "system" && media.matches);
+      document.documentElement.dataset.theme = dark ? "dark" : "light";
+    };
+    apply();
+    media.addEventListener("change", apply);
+    return () => media.removeEventListener("change", apply);
+  }, [themeSetting]);
   const current = catalog.find((s) => s.id === screen),
     kind = screenKind(current),
     brand = state.brands.find((b) => b.id === state.activeBrandId);
@@ -4097,6 +4110,18 @@ function Accounting({
     </div>
   );
 }
+type Evidence = { id: string; name: string };
+const MAX_EVIDENCE = 10;
+function readEvidence(value?: string): Evidence[] {
+  try {
+    const rows = JSON.parse(value || "[]");
+    return Array.isArray(rows)
+      ? rows.filter((r) => r && typeof r.id === "string")
+      : [];
+  } catch {
+    return [];
+  }
+}
 function TransactionForm({
   mode,
   fields: f,
@@ -4117,9 +4142,41 @@ function TransactionForm({
   deposit: () => void;
 }) {
   const change = (k: string, v: string) => setFields({ ...f, [k]: v });
+  const [uploading, setUploading] = useState(false);
+  const contacts = brandEntries(state, "reference").filter(
+    (e) => valueOf(e.fields, "유형") === "거래처",
+  );
+  const evidence = readEvidence(f.증빙);
+  const setEvidence = (rows: Evidence[]) =>
+    change("증빙", rows.length ? JSON.stringify(rows) : "");
+  const attach = async (files: FileList | null) => {
+    const picked = [...(files || [])];
+    if (!picked.length) return;
+    if (evidence.length + picked.length > MAX_EVIDENCE) {
+      notify(`증빙 파일은 ${MAX_EVIDENCE}개까지 붙일 수 있어요.`);
+      return;
+    }
+    setUploading(true);
+    try {
+      const added = DEMO
+        ? picked.map((file) => ({ id: uid(), name: file.name }))
+        : await Promise.all(
+            picked.map((file) => uploadEvidence(file, state.activeBrandId || "")),
+          );
+      setEvidence([...evidence, ...added]);
+    } catch (err) {
+      notify(err instanceof Error ? err.message : "파일을 올리지 못했어요.");
+    } finally {
+      setUploading(false);
+    }
+  };
   const save = () => {
     const amount = Number(f.금액),
       paid = Number(f.입금액 || 0);
+    if (uploading) {
+      notify("증빙 파일을 올리는 중이에요. 잠시 뒤 저장해 주세요.");
+      return;
+    }
     if (!f.name?.trim()) {
       notify("거래 내용을 입력해 주세요.");
       return;
@@ -4213,6 +4270,53 @@ function TransactionForm({
           onChange={(v) => change("입금액", v)}
         />
       )}
+      <label className="field">
+        <span>거래처</span>
+        <select
+          value={f.거래처 || ""}
+          onChange={(e) => change("거래처", e.target.value)}
+        >
+          <option value="">선택 안 함</option>
+          {contacts.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.name}
+            </option>
+          ))}
+        </select>
+        {!contacts.length && (
+          <small>참고 자료의 '자료 추가'에서 거래처를 먼저 추가해 주세요.</small>
+        )}
+      </label>
+      <div className="field transaction-evidence">
+        <span>증빙 파일</span>
+        {evidence.map((row) => (
+          <div className="transaction-evidence-row" key={row.id}>
+            <span>{row.name}</span>
+            <button
+              type="button"
+              aria-label={`${row.name} 빼기`}
+              onClick={() =>
+                setEvidence(evidence.filter((x) => x.id !== row.id))
+              }
+            >
+              빼기
+            </button>
+          </div>
+        ))}
+        <label className="transaction-evidence-add">
+          {uploading ? "올리는 중…" : "파일 붙이기 (사진·PDF)"}
+          <input
+            type="file"
+            accept="image/*,application/pdf"
+            multiple
+            disabled={uploading}
+            onChange={(e) => {
+              attach(e.target.files);
+              e.target.value = "";
+            }}
+          />
+        </label>
+      </div>
       <Field
         label="메모"
         value={f.메모 || ""}

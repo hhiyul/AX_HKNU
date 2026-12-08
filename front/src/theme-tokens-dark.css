@@ -1,0 +1,39 @@
+/* 어두운 화면 모드의 색 토큰. 화면(Figma 트리)은 대부분 이 토큰을 쓴다.
+   고정 색 규칙은 theme-dark.css(자동 생성)가 맡는다. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --ax-bg-canvas: #141210;
+  --ax-bg-sidebar: #141210;
+  --ax-bg-surface: #1e1b1a;
+  --ax-bg-subtle: #232020;
+  --ax-bg-muted: #282422;
+  --ax-bg-brand-subtle: #3a2422;
+  --ax-ux-paper: #1e1b1a;
+  --ax-text-primary: #ecebe9;
+  --ax-text-secondary: #c4beb9;
+  --ax-text-tertiary: #a39c96;
+  --ax-text-disabled: #6f6a66;
+  --ax-text-inverse: #fff;
+  --ax-text-brand: #ff9b8f;
+  --ax-border-default: #3a3532;
+  --ax-border-subtle: #33302d;
+  --ax-border-strong: #77706b;
+  --ax-border: #3a3532;
+  --ax-color-gray-150: #33302d;
+  --ax-color-gray-500: #8f8883;
+  --ax-color-brand-700: #ff8a80;
+  --ax-button-bg-default: #b5534a;
+  --ax-button-fg-accent: #e9a89c;
+  --ax-button-border-accent: #e9a89c;
+  --ax-button-bg-selected: #2e2926;
+  --ax-avatar-bg-default: #2e2926;
+  --ax-avatar-border-default: #e9a89c;
+}
+:root[data-theme="dark"] body {
+  background: var(--ax-bg-canvas);
+  color: var(--ax-text-primary);
+}
+/* 제품·문서 사진은 원래 색 그대로, 흰 바탕 위에 보인다. */
+:root[data-theme="dark"] img {
+  color-scheme: light;
+}

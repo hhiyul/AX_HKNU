@@ -12,6 +12,8 @@ import "./service-ui.css";
 import "./settings.css";
 import "./density.css";
 import "./account-flow.css";
+import "./theme-dark.css";
+import "./theme-tokens-dark.css";
 createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <App />

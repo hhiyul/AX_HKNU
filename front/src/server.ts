@@ -45,7 +45,7 @@ export async function api<T = unknown>(
 }
 
 // ── 계정 ──
-export type User = { id: string; email: string; creator_name: string; photo_url?: string | null };
+export type User = { id: string; email: string; creator_name: string; photo_url?: string | null; theme?: string };
 
 export const auth = {
   me: () => api<User>("/auth/me"),
@@ -59,6 +59,7 @@ export const auth = {
     api("/auth/password/code", { method: "POST", body: { email } }),
   reset: (body: { email: string; code: string; password: string }) =>
     api("/auth/password/reset", { method: "POST", body }),
+  theme: (theme: string) => api<User>("/profile", { method: "PATCH", body: { theme } }),
   rename: (creator_name: string) =>
     api<User>("/profile", { method: "PATCH", body: { creator_name } }),
   changePassword: (password: string) =>
@@ -81,7 +82,7 @@ export async function signOut() {
 
 // ── 작업 공간 ──
 // 계정 정보(이름·이메일)는 서버 계정이 기준이라 화면 상태에는 저장하지 않는다.
-const ACCOUNT_ONLY = ["name", "email", "passwordHash", "loggedIn"];
+const ACCOUNT_ONLY = ["name", "email", "passwordHash", "loggedIn", "theme"];
 
 type Workspace = { brands: Brand[]; entries: Entry[]; state: Record<string, unknown> };
 
@@ -123,6 +124,8 @@ export async function loadWorkspace(user: User): Promise<Store> {
       ...(saved.account as Fields),
       name: user.creator_name,
       email: user.email,
+      // 화면 모드는 계정(users.theme)에 저장해 예전 화면과 같이 쓴다.
+      theme: user.theme || "system",
     },
   };
 }
@@ -171,12 +174,20 @@ function dataBlob(url: string) {
   return new Blob([bytes], { type: head.slice(5).split(";")[0] });
 }
 async function uploadImage(url: string, brandId: string, kind: Entry["kind"]) {
-  const { brand_id } = await projectRef(brandId);
   const blob = dataBlob(url);
+  const name = `photo.${blob.type.split("/")[1].replace("jpeg", "jpg")}`;
+  return uploadFile(blob, name, brandId, kind === "product" ? "product_image" : "document");
+}
+/** 정산 증빙 파일(사진·PDF)을 브랜드 파일로 올린다. 예전 정산 화면의 증빙과 같은 파일. */
+export async function uploadEvidence(file: File, brandId: string) {
+  return { id: await uploadFile(file, file.name, brandId, "document"), name: file.name };
+}
+async function uploadFile(blob: Blob, name: string, brandId: string, assetType: string) {
+  const { brand_id } = await projectRef(brandId);
   const form = new FormData();
-  form.append("file", blob, `photo.${blob.type.split("/")[1].replace("jpeg", "jpg")}`);
+  form.append("file", blob, name);
   form.append("brand_id", brand_id);
-  form.append("asset_type", kind === "product" ? "product_image" : "document");
+  form.append("asset_type", assetType);
   let res: Response;
   try {
     res = await fetch(`${BASE}/assets`, { method: "POST", credentials: "include", body: form });
@@ -185,7 +196,7 @@ async function uploadImage(url: string, brandId: string, kind: Entry["kind"]) {
   }
   const data = await res.json().catch(() => null);
   if (!res.ok)
-    throw new ApiError(res.status, data?.code || "HTTP_ERROR", data?.message || "사진을 올리지 못했어요.");
+    throw new ApiError(res.status, data?.code || "HTTP_ERROR", data?.message || "파일을 올리지 못했어요.");
   return String(data.id);
 }
 async function withUploads(e: Entry) {
@@ -212,6 +223,7 @@ export function createSync(start: Store, onError: (message: string) => void) {
   let last = start;
   let lastState = JSON.stringify(uiState(start));
   let lastName = start.account.name || "";
+  let lastTheme = start.account.theme || "";
   const queue = new Map<string, Op>();
   let running = false;
   let stateTimer: ReturnType<typeof setTimeout> | null = null;
@@ -296,6 +308,11 @@ export function createSync(start: Store, onError: (message: string) => void) {
     if (name && name !== lastName) {
       lastName = name;
       enqueue({ key: "profile", run: () => auth.rename(name) });
+    }
+    const theme = next.account.theme || "";
+    if (["light", "dark", "system"].includes(theme) && theme !== lastTheme) {
+      lastTheme = theme;
+      enqueue({ key: "theme", run: () => auth.theme(theme) });
     }
     // 입력 중인 초안·선택 상태는 조금 모아서 보낸다.
     if (stateTimer) clearTimeout(stateTimer);

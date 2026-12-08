@@ -9,6 +9,8 @@ import re
 
 from bson import ObjectId
 
+from app.services import templates
+
 FUNDING = "펀딩 상세페이지"
 PROJECT_PLAN = "프로젝트 사업계획서"
 BRAND_PLAN = "브랜드 사업계획서"
@@ -285,6 +287,35 @@ def section_table(template_id: str) -> dict[str, list[str]]:
     return FUNDING_SECTIONS if template_id == "funding" else PLAN_SECTIONS
 
 
+def step_sections(template_id: str, version: int = 1) -> list[str]:
+    """화면 단계(1~8) 순서의 서버 항목 id. 양식 목차 순서와 같다."""
+    try:
+        return [meta.section_id for meta in templates.get(template_id, version).sections]
+    except KeyError:
+        return []
+
+
+def reviewed_steps(template_id: str, fields: dict, version: int = 1) -> set[str]:
+    """새 화면의 '항목 저장'(section:n = saved)으로 직접 확인한 단계의 서버 항목 id."""
+    ids = step_sections(template_id, version)
+    return {ids[n - 1] for n in range(1, len(ids) + 1) if fields.get(f"section:{n}") == "saved"}
+
+
+def _review_marks(step_ids: list[str], sections: list[dict], ui: dict) -> dict:
+    """서버 항목 검토 상태(reviewed_revision)를 화면의 section:n 으로. 확인 뒤 고친 항목은 다시 확인해야 한다."""
+    by_id = {s["section_id"]: s for s in sections}
+    marks = {}
+    for n, sid in enumerate(step_ids, start=1):
+        section = by_id.get(sid)
+        if not section or not section.get("revision"):
+            if f"section:{n}" in ui:
+                marks[f"section:{n}"] = ui[f"section:{n}"]
+            continue
+        if section.get("reviewed_revision") == section["revision"]:
+            marks[f"section:{n}"] = "saved"
+    return marks
+
+
 def section_texts(template_id: str, fields: dict) -> dict[str, str]:
     """화면 입력값으로 만든 항목별 본문. 입력칸이 모두 없는 항목은 빼서 기존 글을 지키게 한다."""
     out = {}
@@ -326,8 +357,10 @@ def structured_fields(doc: dict, sections: list[dict], common: bool) -> dict:
         if text and section["section_id"] in table:
             fields.update(_fields_from_section(table[section["section_id"]], text))
     # 항목 글이 기준이다(새 화면은 저장할 때마다 항목 글도 쓰고, 예전 화면·AI는 항목 글만 고친다).
-    ui = doc.get("ui") or {}
-    return {**fields, **ui, **{k: v for k, v in fields.items() if k not in ("양식", "문서명")}}
+    ui = {k: v for k, v in (doc.get("ui") or {}).items() if not re.fullmatch(r"section:\d", k)}
+    step_ids = step_sections(doc.get("template_id") or "", doc.get("template_version") or 1)
+    marks = _review_marks(step_ids, sections, doc.get("ui") or {})
+    return {**fields, **ui, **{k: v for k, v in fields.items() if k not in ("양식", "문서명")}, **marks}
 
 
 def sns_fields(post: dict) -> dict:

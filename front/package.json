@@ -8,7 +8,7 @@
     "build": "npm run design:compile && tsc -b && vite build",
     "preview": "vite preview --host 127.0.0.1",
     "test": "node --test tests/*.test.mjs",
-    "design:compile": "node scripts/compile-design.mjs",
+    "design:compile": "node scripts/compile-design.mjs && node scripts/build-dark-theme.mjs",
     "format": "prettier --write src scripts tests",
     "test:browser": "node scripts/test-domain.mjs && node scripts/test-documents.mjs && node scripts/test-functional-ux.mjs && node scripts/test-settings-overlay.mjs && node scripts/test-overview-density.mjs && node scripts/test-color-surface.mjs && node scripts/test-rich-samples.mjs && node scripts/test-calendar-single-line.mjs && node scripts/test-calendar-filter-toggles.mjs && node scripts/test-calendar-title-tooltip.mjs && node scripts/test-calendar-sticky-sidebar.mjs && node scripts/test-task-colors.mjs && node scripts/test-document-comparison.mjs && node scripts/test-document-editor-polish.mjs && node scripts/test-sample-schedule-appearance.mjs && node scripts/test-sns-flow.mjs && node scripts/test-document-assets-review.mjs && node scripts/test-product-detail-layout.mjs && node scripts/test-project-create-layout.mjs && node scripts/test-project-edit.mjs && node scripts/test-document-preview.mjs && node scripts/test-auth-redesign.mjs"
   },

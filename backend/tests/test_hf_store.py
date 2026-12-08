@@ -293,6 +293,61 @@ async def test_document_fields_become_sections_and_export(client, db):
     assert saved["fields"]["제작·배송조건"] == "주문 후 2주 안에 보내요." and section
 
 
+async def test_document_review_state_is_shared_with_old_screens(client, db):
+    await signup(client)
+    pid = await save_project(client, db)
+    fields = {"양식": "펀딩 상세페이지", "제품한줄소개": "남색 칠보 팔찌", "소재·규격": "은 · 18cm", "section:1": "saved"}
+    body = entry("document", name="팔찌 펀딩", projectId=PROJECT, fields=fields)
+    target = (await client.post("/hf/entries/d-2/target", json=body)).json()
+    url = f"/projects/{pid}/docs/{target['id']}"
+    sections = {s["section_id"]: s for s in (await client.get(url)).json()["sections"]}
+    # 새 화면에서 직접 확인한 단계는 예전 화면에서도 검토 완료다.
+    assert sections["F01"]["state"] == "REVIEWED"
+    assert sections["F04"]["state"] != "REVIEWED"
+    # 예전 화면에서 검토하면 새 화면의 직접 확인 수에 들어간다.
+    res = await client.post(f"{url}/sections/F04/review", json={"revision": sections["F04"]["revision"]})
+    assert res.status_code == 200, res.text
+    loaded = next(e for e in (await workspace(client))["entries"] if e["id"] == "d-2")["fields"]
+    assert loaded["section:1"] == "saved" and loaded["section:4"] == "saved"
+    # 확인한 뒤 예전 화면에서 글을 고치면 다시 확인해야 한다.
+    res = await client.put(f"{url}/sections/F01", json={"text": "새 소개", "revision": sections["F01"]["revision"]})
+    assert res.status_code == 200, res.text
+    loaded = next(e for e in (await workspace(client))["entries"] if e["id"] == "d-2")["fields"]
+    assert "section:1" not in loaded and loaded["section:4"] == "saved"
+
+
+async def test_ledger_evidence_and_contact_are_shared(client, db):
+    await signup(client)
+    pid = await save_project(client, db)
+    await client.put("/hf/entries/c-1", json=entry("reference", name="한빛 소재상", projectId=PROJECT,
+                                                   fields={"유형": "거래처", "내용": "은 재료"}))
+    contact = await db.contacts.find_one({"ui_cid": "c-1"})
+    me = await db.users.find_one({})
+    from bson import ObjectId
+    import datetime as dt
+    now = dt.datetime.now(dt.UTC)
+
+    def asset(owner, name):
+        return {"user_id": owner, "asset_type": "document", "source": "upload", "file_url": f"/files/{name}",
+                "file_name": name, "mime_type": "application/pdf", "created_at": now, "updated_at": now}
+    mine = (await db.assets.insert_one(asset(me["_id"], "영수증.pdf"))).inserted_id
+    other = (await db.assets.insert_one(asset(ObjectId(), "남의것.pdf"))).inserted_id
+    evidence = f'[{{"id": "{mine}", "name": "영수증.pdf"}}, {{"id": "{other}", "name": "남의것.pdf"}}]'
+    fields = {"유형": "지출", "금액": "12000", "날짜": "2026-12-01", "거래처": "c-1", "증빙": evidence}
+    res = await client.put("/hf/entries/l-1", json=entry("accounting", name="은 재료", projectId=PROJECT, fields=fields))
+    assert res.status_code == 200, res.text
+    saved = await db.ledger_entries.find_one({"ui_cid": "l-1"})
+    # 남의 파일은 빼고, 예전 정산 화면의 증빙·거래처 칸에 들어간다.
+    assert saved["evidence_ids"] == [mine] and saved["contact_id"] == contact["_id"]
+    rows = (await client.get(f"/projects/{pid}/ledger")).json()
+    row = next(r for r in rows["entries"] if r["id"] == str(saved["_id"]))
+    assert row["contact"]["name"] == "한빛 소재상" and row["evidence"][0]["file_name"] == "영수증.pdf"
+    # 예전 화면에서 증빙을 빼면 새 화면에서도 빠진다.
+    await db.ledger_entries.update_one({"_id": saved["_id"]}, {"$set": {"evidence_ids": []}})
+    loaded = next(e for e in (await workspace(client))["entries"] if e["id"] == "l-1")["fields"]
+    assert "증빙" not in loaded and loaded["거래처"] == "c-1"
+
+
 async def test_old_sale_shows_in_accounting_and_takes_payments(client, db):
     await signup(client)
     pid = await save_project(client, db)

@@ -1200,3 +1200,57 @@ button.card:hover {
   cursor: pointer;
   line-height: 22px;
 }
+
+/* 정산 거래: 거래처 선택·증빙 파일 */
+.field select {
+  min-height: 40px;
+  border: 1px solid var(--ax-border-default, #e4e1de);
+  border-radius: var(--ax-radius-6, 6px);
+  padding: 0 12px;
+  background: var(--ax-bg-surface, #fff);
+  color: var(--ax-text-primary, #222);
+  font: inherit;
+}
+.field small {
+  color: var(--ax-text-tertiary, #666);
+}
+.transaction-evidence {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.transaction-evidence-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  border: 1px solid var(--ax-border-subtle, #e4e1de);
+  border-radius: var(--ax-radius-6, 6px);
+  overflow-wrap: anywhere;
+}
+.transaction-evidence-row button {
+  border: 0;
+  background: none;
+  color: var(--ax-text-secondary, #484848);
+  cursor: pointer;
+  font: inherit;
+  text-decoration: underline;
+}
+.transaction-evidence-add {
+  align-self: flex-start;
+  padding: 8px 14px;
+  border: 1px dashed var(--ax-border-strong, #848484);
+  border-radius: var(--ax-radius-6, 6px);
+  color: var(--ax-text-primary, #222);
+  cursor: pointer;
+}
+.transaction-evidence-add input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+.transaction-evidence-add:focus-within {
+  outline: 2px solid var(--ax-button-fg-accent, #461c18);
+}

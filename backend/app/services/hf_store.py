@@ -24,7 +24,7 @@ from app.services import stock as stock_service
 from app.services.hf_mapping import (
     brand_columns, brand_fields, by_fid, contact_fields, doc_kind, fid, is_contact, item_fields, iso,
     ledger_columns, ledger_fields, product_columns, product_fields, product_options, project_columns,
-    project_fields, sale_fields, section_texts, sns_fields, structured_fields, task_columns, task_fields, task_status, template_of, value_of, number,
+    project_fields, reviewed_steps, sale_fields, section_texts, sns_fields, structured_fields, task_columns, task_fields, task_status, template_of, value_of, number,
     short,
 )
 
@@ -135,9 +135,11 @@ async def load(db: AsyncDatabase, user_id: ObjectId) -> dict:
         b, pf, _ = where[t["project_id"]]
         entries.append(_entry(t, "schedule", b, pf, t.get("title") or "", task_fields(t), task_status(t)))
     # 판매 입금으로 생긴 수입은 그 판매(아래)의 입금액에 들어 있다.
-    async for e in db.ledger_entries.find({**owned, "sale_id": None}):
+    ledger = await db.ledger_entries.find({**owned, "sale_id": None}).to_list(None)
+    links = await _ledger_links(db, ledger)
+    for e in ledger:
         b, pf, _ = where[e["project_id"]]
-        entries.append(_entry(e, "accounting", b, pf, e.get("title") or "", ledger_fields(e)))
+        entries.append(_entry(e, "accounting", b, pf, e.get("title") or "", {**_without_links(ledger_fields(e)), **links(e)}))
     for rows in records.values():
         for r in rows:
             if r.get("type") == "sale" and (r.get("amount") or 0) > 0:
@@ -258,8 +260,10 @@ async def _upsert(db: AsyncDatabase, name: str, old: dict | None, values: dict, 
     return doc
 
 
-async def _save_sections(db: AsyncDatabase, user_id: ObjectId, doc: dict, texts: dict[str, str], now) -> None:
-    """화면 입력값을 서버 문서 항목 글로 맞춘다. 바뀐 항목만 고쳐 예전 화면·내보내기·AI가 같은 글을 본다."""
+async def _save_sections(db: AsyncDatabase, user_id: ObjectId, doc: dict, texts: dict[str, str], now,
+                         reviewed: set[str] = frozenset()) -> None:
+    """화면 입력값을 서버 문서 항목 글로 맞춘다. 바뀐 항목만 고쳐 예전 화면·내보내기·AI가 같은 글을 본다.
+    reviewed: 새 화면에서 직접 확인한 항목. 지금 글(revision)을 검토 완료로 기록해 예전 화면과 같이 쓴다."""
     stored = {s["section_id"]: s async for s in db.doc_sections.find({"doc_id": doc["_id"]})}
     # 예전 화면은 양식의 모든 항목이 있다고 본다. 없는 항목은 빈 글로 만든다.
     all_ids = [meta.section_id for meta in templates.get(doc["template_id"], doc.get("template_version") or 1).sections]
@@ -267,14 +271,24 @@ async def _save_sections(db: AsyncDatabase, user_id: ObjectId, doc: dict, texts:
         text = texts.get(section_id, "")
         old = stored.get(section_id)
         if old is None:
+            revision = 1 if text else 0
             await db.doc_sections.insert_one({
                 "user_id": user_id, "project_id": doc["project_id"], "doc_id": doc["_id"], "section_id": section_id,
-                "text": text, "draft": None, "draft_revision": 0, "revision": 1 if text else 0,
-                "reviewed_revision": None, "material_ids": [], "updated_at": now,
+                "text": text, "draft": None, "draft_revision": 0, "revision": revision,
+                "reviewed_revision": revision if revision and section_id in reviewed else None,
+                "material_ids": [], "updated_at": now,
             })
-        elif section_id in texts and (old.get("text") or "") != text:
-            await db.doc_sections.update_one({"_id": old["_id"]},
-                                             {"$set": {"text": text, "updated_at": now}, "$inc": {"revision": 1}})
+            continue
+        changes: dict = {}
+        revision = old.get("revision") or 0
+        if section_id in texts and (old.get("text") or "") != text:
+            revision += 1
+            changes = {"$set": {"text": text, "updated_at": now}, "$inc": {"revision": 1}}
+        has_text = bool((text if section_id in texts else old.get("text") or "").strip())
+        if section_id in reviewed and has_text and old.get("reviewed_revision") != revision:
+            changes.setdefault("$set", {})["reviewed_revision"] = revision
+        if changes:
+            await db.doc_sections.update_one({"_id": old["_id"]}, changes)
 
 
 async def save_entry(db: AsyncDatabase, user_id: ObjectId, cid: str, body: dict) -> dict:
@@ -313,7 +327,8 @@ async def save_entry(db: AsyncDatabase, user_id: ObjectId, cid: str, body: dict)
             values = {"title": short(name, 200), **common, **owned}
             insert = {**base_insert, "template_id": template_of(fields), "template_version": 1, "images": []}
             doc = await _upsert(db, "structured_docs", old, values, insert)
-            await _save_sections(db, user_id, doc, section_texts(doc["template_id"], fields), now)
+            await _save_sections(db, user_id, doc, section_texts(doc["template_id"], fields), now,
+                                 reviewed_steps(doc["template_id"], fields, doc.get("template_version") or 1))
     elif kind == "schedule":
         await _upsert(db, "tasks", old, {**task_columns(name, status, fields), **common, **owned},
                       {**base_insert, **await _series(db, user_id, fields)})
@@ -322,8 +337,9 @@ async def save_entry(db: AsyncDatabase, user_id: ObjectId, cid: str, body: dict)
         if not values["amount"] or values["amount"] < 1:
             raise AppError(422, "AMOUNT_REQUIRED", "금액을 1원 이상 입력해 주세요.")
         values["amount"] = Int64(values["amount"])
-        await _upsert(db, "ledger_entries", old, {**values, **common, **owned},
-                      {**base_insert, "evidence_ids": [], "contact_id": None, "sale_id": None})
+        values["evidence_ids"] = await _evidence_ids(db, user_id, fields)
+        values["contact_id"] = await _contact_id(db, user_id, fields)
+        await _upsert(db, "ledger_entries", old, {**values, **common, **owned}, {**base_insert, "sale_id": None})
     elif kind == "chat":
         await _upsert(db, "conversations", old, {"title": short(name, 200), **common, **owned},
                       {**base_insert, "message_count": 0, "preview": ""})
@@ -354,6 +370,52 @@ async def _save_product(db, user_id, cid, project, brand, old, name, status, fie
     product = await _upsert(db, "products", old, values, insert)
     if product["status"] == "registered":
         await _record_quantities(db, user_id, project, product, fields)
+
+
+# ── 정산 증빙·거래처 ──
+# 화면 필드 '증빙'은 [{"id": 파일 id, "name": 파일 이름}] JSON, '거래처'는 참고 자료(거래처)의 화면 id.
+def _evidence_list(fields: dict) -> list[dict]:
+    try:
+        rows = json.loads(fields.get("증빙") or "[]")
+    except ValueError:
+        return []
+    return [r for r in rows if isinstance(r, dict) and isinstance(r.get("id"), str)] if isinstance(rows, list) else []
+
+
+async def _evidence_ids(db, user_id, fields) -> list[ObjectId]:
+    """증빙 파일 중 이 계정의 파일만 남긴다(예전 화면의 증빙 파일과 같은 칸)."""
+    wanted = list(dict.fromkeys(ObjectId(r["id"]) for r in _evidence_list(fields) if ObjectId.is_valid(r["id"])))
+    mine = {a["_id"] async for a in db.assets.find({"_id": {"$in": wanted}, "user_id": user_id}, {"_id": 1})}
+    return [i for i in wanted if i in mine]
+
+
+async def _contact_id(db, user_id, fields) -> ObjectId | None:
+    cid = (fields.get("거래처") or "").strip()
+    if not cid:
+        return None
+    contact = await db.contacts.find_one({**by_fid(user_id, cid), "deleted_at": None}, {"_id": 1})
+    return contact["_id"] if contact else None
+
+
+def _without_links(fields: dict) -> dict:
+    """증빙·거래처는 서버 칸이 기준이다(예전 화면에서 빼면 새 화면에서도 빠진다)."""
+    return {k: v for k, v in fields.items() if k not in ("증빙", "거래처")}
+
+
+async def _ledger_links(db, ledger: list[dict]):
+    """정산 내역의 증빙 파일·거래처를 화면 필드로. 예전 화면에서 붙인 것도 그대로 보인다."""
+    file_ids = list({i for e in ledger for i in e.get("evidence_ids") or []})
+    contact_ids = list({e["contact_id"] for e in ledger if e.get("contact_id")})
+    files = {a["_id"]: a.get("file_name") or "파일" async for a in db.assets.find({"_id": {"$in": file_ids}}, {"file_name": 1})}
+    contacts = {c["_id"]: fid(c) async for c in db.contacts.find({"_id": {"$in": contact_ids}, "deleted_at": None},
+                                                                  {"ui_cid": 1})}
+
+    def links(entry: dict) -> dict:
+        evidence = [{"id": str(i), "name": files[i]} for i in entry.get("evidence_ids") or [] if i in files]
+        out = {"증빙": json.dumps(evidence, ensure_ascii=False) if evidence else "",
+               "거래처": contacts.get(entry.get("contact_id"), "")}
+        return {k: v for k, v in out.items() if v}
+    return links
 
 
 async def _photo_ids(db, user_id, fields) -> list[str]:
