@@ -5,7 +5,7 @@ import { DOC_STEPS } from './docSteps.js'
 import { stepBlocks } from '../pages/docs/lib.js'
 import { applyServer } from './store.js'
 import { toast } from '../ui/overlay.jsx'
-import { anyProjectId, assetIdOf, register, sid } from './sync.js'
+import { assetIdOf, register, sid, spaceSid } from './sync.js'
 
 const ts = (iso) => Date.parse(iso || '') || 0
 // 같은 항목을 다시 보내도(연결이 끊겨 재시도) 한 번만 저장되게, 항목의 화면 id로 키를 만든다.
@@ -265,7 +265,6 @@ const REC_FROM = { production: 'make', sale: 'sell', adjust: 'adjust' }
 const productOf = (r, s) => s.products.find((p) => p.id === r.productId)
 register('productRecords', {
   scope: 'project',
-  allowNoProject: true,
   local(r, s) {
     if (r.base || !REC_TYPE[r.type] || !isDate(r.date) || !Number(r.quantity)) return true
     const p = productOf(r, s)
@@ -303,14 +302,14 @@ register('productRecords', {
       const p = (s.products || []).find((x) => x.id === r.productId)
       const o = p?.options?.[r._optIndex]
       if (o && !p.options.some((x) => x.id === r.optionId)) r.optionId = o.id
-      if (!r.projectId && p) r.projectId = p.projectId
+      if (!r.projectId && p) Object.assign(r, { projectId: p.projectId || null, brandId: p.brandId || r.brandId })
     }
   },
   view: (r) => ({ type: r.type, productId: sid(r.productId), optionId: r.optionId, quantity: r.quantity, date: r.date }),
   async create(r, ctx) {
     const s = ctx.state
     const p = productOf(r, s)
-    const project = s.projects.find((x) => x.id === p.projectId)
+    const psid = spaceSid(s, p)
     const index = p.options.findIndex((o) => o.id === r.optionId)
     const q = Math.abs(Math.round(Number(r.quantity)))
     const entry = r.type === 'sell' ? (s.ledger || []).find((l) => l.recordId === r.id) : null
@@ -327,7 +326,7 @@ register('productRecords', {
       paid_amount: paid,
       paid_date: paid ? r.date : null,
     }
-    const res = await api(`/projects/${project._sid}/products/${p._sid}/records`, { method: 'POST', body, headers: idem(`rec:${r.id}`) })
+    const res = await api(`/projects/${psid}/products/${p._sid}/records`, { method: 'POST', body, headers: idem(`rec:${r.id}`) })
     if (entry) applyServer((d) => void (d.ledger = d.ledger.map((l) => (l.id === entry.id ? { ...l, syncedDeposits: (l.deposits || []).map((x) => x.id) } : l))))
     if (res.product) applyServer((d) => void (d.products = d.products.map((x) => (x.id === p.id ? { ...x, _rev: res.product.revision } : x))))
     return { sid: res.record.id }
@@ -387,10 +386,11 @@ register('ledger', {
     let failure = null
     const todo = (e.deposits || []).filter((d) => !synced.has(d.id) && Number(d.amount) >= 1)
     if (!todo.length) return
-    const project = ctx.state.projects.find((p) => p.id === (e.projectId || rec.projectId))
-    if (!project?._sid) return
+    const product = (ctx.state.products || []).find((p) => p.id === rec.productId)
+    const psid = spaceSid(ctx.state, product || e)
+    if (!psid) return
     for (const d of todo) {
-      await api(`/projects/${project._sid}/sales/${rec._sid}/payments`, {
+      await api(`/projects/${psid}/sales/${rec._sid}/payments`, {
         method: 'POST',
         body: { amount: Math.round(Number(d.amount)), date: isDate(d.date) ? d.date : today(), note: str(d.memo, 500) },
         headers: idem(`pay:${d.id}`),
@@ -409,7 +409,7 @@ const taskView = (t) => ({ title: str(t.title, 200), date: t.date, note: String(
 register('tasks', {
   scope: 'project',
   defaults: () => ({ memo: '', status: 'todo', color: null, source: { kind: 'manual', id: null }, repeat: 'none', deletedAt: null }),
-  local: (t) => !t.projectId || !isDate(t.date) || !str(t.title, 200),
+  local: (t) => !isDate(t.date) || !str(t.title, 200),
   async load(ctx) {
     const [active, trash] = await Promise.all([api(`${P(ctx)}/tasks`), api(`${P(ctx)}/tasks?status=trash`)])
     return [...active, ...trash].map((t) => ({
@@ -452,7 +452,7 @@ register('tasks', {
 })
 
 /* ── 참고 자료: 기록 → 정리 기록(items/record), 거래처 → 연락처(contacts). 파일은 보조 저장소에만 ── */
-const projectSidFor = (r, s) => s.projects.find((p) => p.id === (r.projectId || anyProjectId(s, r)))?._sid || null
+const projectSidFor = (r, s) => spaceSid(s, r)
 const refView = (r) =>
   r.kind === 'record'
     ? { kind: 'record', title: str(r.title, 200), content: String(r.body || '') }
@@ -466,9 +466,8 @@ const refView = (r) =>
       }
 register('references', {
   scope: 'project',
-  allowNoProject: true,
   defaults: () => ({ body: '', fileName: '', fileType: '', size: 0, contact: null, label: '', docIds: [], deletedAt: null }),
-  local: (r) => (r.kind === 'record' ? !r.projectId || !str(r.title, 200) : r.kind === 'contact' ? !str(r.title || r.contact?.name, 200) : true),
+  local: (r) => (r.kind === 'record' ? !str(r.title, 200) : r.kind === 'contact' ? !str(r.title || r.contact?.name, 200) : true),
   async load(ctx) {
     const [records, contacts] = await Promise.all([allPages(`${P(ctx)}/items/record`), api(`${P(ctx)}/contacts`)])
     return [

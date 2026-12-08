@@ -19,7 +19,10 @@
 //   local(item, state) → true 면 백엔드에 보내지 않고 보조 저장소에만 둔다
 //   afterMeta(item, ctx)                           // 사본 저장 뒤 추가로 할 일(입금 등)
 // }
-// ctx = { state, sid(id), item, projectSid, brandSid }
+// ctx = { state, sid(id), item, project, projectSid, brandSid }
+//
+// 브랜드 공통 항목: 프로젝트 단위 모음(scope 'project')의 항목이 projectId 없이 brandId만 가지면 브랜드 공통 작업이다.
+// 백엔드에서는 브랜드마다 하나인 숨은 '공통' 프로젝트(POST /brands/:id/common)에 저장하고, 불러올 때 projectId를 비운다.
 import { api, ApiError, BASE } from '../api/client.js'
 import { toast } from '../ui/overlay.jsx'
 import { applyServer, flush, freshSignedOut, getState, MODE, replaceState, setFlusher, setWriteHook } from './store.js'
@@ -84,7 +87,7 @@ let kUser = null // 보조 저장소의 사용자 상태 JSON
 let kProfile = null // { name, theme, avatar, onboarding }
 
 function resetKnown() {
-  for (const m of [sidMap, kServer, kDeleted, kMeta, kMetaKey, failed]) m.clear()
+  for (const m of [sidMap, kServer, kDeleted, kMeta, kMetaKey, failed, commons, commonAsked]) m.clear()
   kUser = null
   kProfile = null
 }
@@ -92,16 +95,48 @@ function resetKnown() {
 const J = (v) => JSON.stringify(v ?? null)
 const keyOf = (coll, item) => `${coll}:${item.id}`
 
-function ctxFor(item, state = getState()) {
+// ── 브랜드 공통 작업 공간 (화면 브랜드 id → 백엔드 공통 프로젝트 id) ──
+const commons = new Map()
+const commonAsked = new Map()
+export function brandOfItem(state, item) {
   const project = item?.projectId ? state.projects.find((p) => p.id === item.projectId) : null
-  const brandId = project?.brandId || item?.brandId || state.currentBrandId
+  return project?.brandId || item?.brandId || state.currentBrandId || null
+}
+async function fetchCommon(brand) {
+  const r = await api(`/brands/${brand._sid}/common`, { method: 'POST' })
+  commons.set(brand.id, r.id)
+  return r.id
+}
+// 아직 공통 공간을 모르는 브랜드면 받아 온다(한 번만). 받으면 저장을 다시 돌린다.
+function askCommon(brand) {
+  if (!brand?._sid || commons.has(brand.id) || commonAsked.has(brand.id)) return
+  commonAsked.set(brand.id, true)
+  fetchCommon(brand)
+    .then(() => schedule(10))
+    .catch((e) => {
+      console.warn('[sync] common', e)
+      commonAsked.delete(brand.id)
+    })
+}
+// 항목이 저장되는 백엔드 프로젝트: 자기 프로젝트, 없으면 브랜드 공통 공간
+export function spaceSid(state, item) {
+  if (!item) return null
+  if (item.projectId) return state.projects.find((p) => p.id === item.projectId)?._sid || null
+  return commons.get(brandOfItem(state, item)) || null
+}
+const commonFor = (coll, item, state) =>
+  adapters[coll]?.scope === 'project' && item && !item.projectId ? commons.get(brandOfItem(state, item)) || null : null
+
+function ctxFor(item, state = getState(), coll = null) {
+  const project = item?.projectId ? state.projects.find((p) => p.id === item.projectId) : null
+  const brandId = brandOfItem(state, item)
   const brand = state.brands.find((b) => b.id === brandId)
   return {
     state,
     item,
     sid,
     project,
-    projectSid: project?._sid || null,
+    projectSid: project?._sid || commonFor(coll, item, state),
     brandSid: brand?._sid || null,
   }
 }
@@ -112,7 +147,8 @@ function isLocal(coll, item, state) {
   if (a.local?.(item, state)) return true
   if (a.scope === 'project') {
     const p = state.projects.find((x) => x.id === item.projectId)
-    if (!p) return !item.projectId ? !a.allowNoProject : true
+    // 프로젝트 없는 항목은 브랜드 공통으로 저장한다(브랜드도 없으면 보조 저장소에만)
+    if (!p) return !item.projectId ? !brandOfItem(state, item) : true
     if (p._local || isLocal('projects', p, state)) return true
   }
   return false
@@ -121,14 +157,14 @@ function isLocal(coll, item, state) {
 // 부모(프로젝트)가 아직 만들어지는 중이면 기다린다
 function waiting(coll, item, state) {
   if (adapters[coll].scope !== 'project') return false
-  const pid = item.projectId || (adapters[coll].allowNoProject ? anyProjectId(state, item) : null)
-  const p = state.projects.find((x) => x.id === pid)
+  if (!item.projectId) {
+    const brand = state.brands.find((b) => b.id === brandOfItem(state, item))
+    if (commons.has(brand?.id)) return false
+    askCommon(brand)
+    return true
+  }
+  const p = state.projects.find((x) => x.id === item.projectId)
   return !p?._sid
-}
-export function anyProjectId(state, item) {
-  if (item?.projectId) return item.projectId
-  const brandProjects = state.projects.filter((p) => p.brandId === state.currentBrandId && !p.deletedAt && p._sid)
-  return (brandProjects.find((p) => p.id === state.currentProjectId) || brandProjects[0] || state.projects.find((p) => p._sid))?.id || null
 }
 
 function metaData(coll, item, state) {
@@ -215,13 +251,13 @@ function nextOp() {
       const local = isLocal(coll, item, s)
       const url = findDataUrl(item)
       if (url && !a.keepImages && !uploadFailed.has(url)) {
-        const ctx = ctxFor(item, s)
+        const ctx = ctxFor(item, s, coll)
         if (ctx.projectSid || ctx.brandSid || (coll === 'brands' && item._sid)) return { kind: 'upload', coll, item, url }
       }
       if (!local) {
         if (!item._sid) {
           if (waiting(coll, item, s) || a.wait?.(item, s)) continue
-          const sig = J(a.view(item, ctxFor(item, s)))
+          const sig = J(a.view(item, ctxFor(item, s, coll)))
           if (skip(k, 'create', sig)) continue
           return { kind: 'create', coll, item, sig }
         }
@@ -230,7 +266,7 @@ function nextOp() {
           if (!skip(k, kind, String(item.deletedAt))) return { kind, coll, item, sig: String(item.deletedAt) }
         }
         if (a.update) {
-          const view = J(a.view(item, ctxFor(item, s)))
+          const view = J(a.view(item, ctxFor(item, s, coll)))
           if (view !== kServer.get(k) && !skip(k, 'update', view)) return { kind: 'update', coll, item, sig: view }
         }
       } else if (item._sid) {
@@ -306,7 +342,7 @@ async function execute(op) {
   }
   const item = findItem(op.coll, op.item.id) || op.item
   const k = keyOf(op.coll, item)
-  const ctx = ctxFor(item, s)
+  const ctx = ctxFor(item, s, op.coll)
   if (op.kind === 'upload') {
     try {
       const url = await uploadImage(op.url, { projectSid: ctx.projectSid, brandSid: op.coll === 'brands' ? item._sid : ctx.brandSid, type: a.imageType || 'product_image' })
@@ -338,7 +374,7 @@ async function execute(op) {
     saveAlias(item.id, res.sid)
     patchItem(op.coll, item.id, () => ({ ...(res.patch || {}), _sid: res.sid }))
     const now = findItem(op.coll, item.id)
-    kServer.set(k, res.view ?? J(a.view(now, ctxFor(now))))
+    kServer.set(k, res.view ?? J(a.view(now, ctxFor(now, getState(), op.coll))))
     kDeleted.set(k, false)
     return
   }
@@ -360,7 +396,7 @@ async function execute(op) {
     kDeleted.set(k, op.kind === 'remove')
     if (patch) patchItem(op.coll, item.id, () => patch)
     const now = findItem(op.coll, item.id)
-    if (now) kServer.set(k, J(a.view(now, ctxFor(now))))
+    if (now) kServer.set(k, J(a.view(now, ctxFor(now, getState(), op.coll))))
     return
   }
   if (op.kind === 'update') {
@@ -375,7 +411,7 @@ async function execute(op) {
     await api(`/ui-meta/${op.coll}/${op.metaKey}`, { method: 'PUT', body: { data: op.data } })
     kMetaKey.set(k, op.metaKey)
     // 뒤따르는 저장(판매 입금 등)이 실패하면 표시를 남기지 않아 다음에 다시 보낸다
-    if (a.afterMeta) await a.afterMeta(findItem(op.coll, item.id) || item, ctxFor(item))
+    if (a.afterMeta) await a.afterMeta(findItem(op.coll, item.id) || item, ctxFor(item, getState(), op.coll))
     kMeta.set(k, op.sig)
   }
 }
@@ -544,16 +580,22 @@ async function loadCollection(coll, state, meta, failures = []) {
     const ctxBase = { state, sid }
     try {
       if (a.scope === 'project') {
+        // 브랜드 공통 공간은 projectId 없이 brandId만 둔 항목으로 담는다
+        const spaces = [
+          ...state.projects.filter((p) => p._sid).map((p) => ({ project: p, projectSid: p._sid, brandId: null })),
+          ...[...commons].map(([brandId, psid]) => ({ project: { id: null, _sid: psid, brandId, common: true }, projectSid: psid, brandId })),
+        ]
         const lists = await Promise.all(
-          state.projects
-            .filter((p) => p._sid)
-            .map((p) =>
-              a.load({ ...ctxBase, project: p, projectSid: p._sid }).catch((e) => {
-                console.warn('[sync] load', coll, p._sid, e)
+          spaces.map((sp) =>
+            a
+              .load({ ...ctxBase, project: sp.project, projectSid: sp.projectSid })
+              .then((rows) => (sp.brandId ? rows.map((e) => ({ ...e, item: { ...e.item, projectId: null, brandId: sp.brandId } })) : rows))
+              .catch((e) => {
+                console.warn('[sync] load', coll, sp.projectSid, e)
                 if (!(e instanceof ApiError && e.status === 404)) failures.push(e)
                 return []
               }),
-            ),
+          ),
         )
         const seen = new Set()
         entries = lists.flat().filter((e) => (seen.has(e.sid) ? false : seen.add(e.sid)))
@@ -668,6 +710,17 @@ export async function startSession(rawUser) {
     loaded[coll] = rows
     state = { ...state, [coll]: rows.map((r) => r.item) }
   }
+  // 브랜드마다 공통 작업 공간을 먼저 알아 둔다(프로젝트 없는 문서·일정·정산·제품을 함께 불러오게)
+  await Promise.all(
+    (state.brands || [])
+      .filter((b) => b._sid)
+      .map((b) =>
+        fetchCommon(b).catch((e) => {
+          console.warn('[sync] common', b._sid, e)
+          failures.push(e)
+        }),
+      ),
+  )
   await Promise.all(
     ORDER.filter((c) => adapters[c].scope === 'project').map(async (coll) => {
       loaded[coll] = await loadCollection(coll, state, meta, failures)

@@ -103,8 +103,16 @@ export function uid(prefix = 'id') {
 
 export const now = () => new Date().toISOString()
 
+// 브랜드별로 나눠 보는 모음. 새 항목에 브랜드를 적어 두어 브랜드를 바꿔도 섞이지 않게 한다.
+const BRAND_SCOPED = new Set(['products', 'productRecords', 'tasks', 'docs', 'references', 'ledger', 'conversations', 'memos'])
+function withBrand(coll, item) {
+  if (!BRAND_SCOPED.has(coll) || item.brandId) return item
+  const project = item.projectId ? state.projects.find((p) => p.id === item.projectId) : null
+  return { ...item, brandId: project?.brandId || state.currentBrandId || null }
+}
+
 export function add(coll, item) {
-  const full = { id: uid(coll.slice(0, 3)), createdAt: now(), updatedAt: now(), ...item }
+  const full = { id: uid(coll.slice(0, 3)), createdAt: now(), updatedAt: now(), ...withBrand(coll, item) }
   update((d) => {
     d[coll] = [...(d[coll] || []), full]
   })
