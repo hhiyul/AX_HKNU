@@ -1266,8 +1266,9 @@ button.card:hover {
   display: flex;
   flex-direction: column;
   gap: 12px;
+  box-sizing: border-box;
   width: 100%;
-  padding-bottom: 8px;
+  padding: var(--ax-space-16, 16px) var(--ax-space-24, 24px) var(--ax-space-24, 24px);
 }
 .doc-ai-empty {
   gap: 6px;
