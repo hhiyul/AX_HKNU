@@ -1,0 +1,264 @@
+/* HF / 12 ACCOUNTING · 정산 관리 (AC-01 ~ AC-15) */
+
+.ac-page {
+  width: 100%;
+  max-width: 1080px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+}
+
+/* 제목 + 오른쪽 버튼 */
+.ac-head {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+}
+.ac-head__id {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ac-head__actions {
+  display: flex;
+  gap: 24px;
+}
+
+/* 요약 카드 (HF / Accounting metric) */
+.ac-metrics {
+  display: flex;
+  gap: 24px;
+}
+.ac-metric {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 136px;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: var(--ax-bg-surface);
+  border: 1px solid var(--ax-border-default);
+  border-radius: var(--ax-radius-8);
+}
+.ac-metric--big { flex: none; min-height: 0; }
+.ac-metric__value { font-size: 24px; font-weight: 600; line-height: 32px; }
+.ac-metric--big .ac-metric__value { font-size: 30px; font-weight: 700; line-height: normal; }
+
+.c-ac-brand { color: var(--ax-button-bg-default); }
+
+/* 필터 탭 */
+.ac-section {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.ac-tabs {
+  height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  border-bottom: 1px solid var(--ax-border-default);
+}
+.ac-tab {
+  height: 44px;
+  padding: 0 16px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ax-text-primary);
+  border-bottom: 2px solid transparent;
+}
+.ac-tab[aria-selected='true'] { border-bottom-color: var(--ax-button-bg-default); }
+.ac-tabs__month { flex: 1 1 0; text-align: right; }
+
+/* 표 (Ledger table · HF / Accounting ledger row) */
+.ac-table {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--ax-border-default);
+  overflow: hidden;
+}
+.ac-trow {
+  height: 88px;
+  padding: 0 24px;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  text-align: left;
+  background: var(--ax-bg-surface);
+  border-bottom: 1px solid var(--ax-border-default);
+}
+.ac-trow:last-child { border-bottom: 0; }
+button.ac-trow { width: 100%; cursor: pointer; }
+button.ac-trow:hover { background: var(--ax-bg-subtle); }
+.ac-trow--head {
+  height: 44px;
+  background: var(--ax-bg-canvas);
+  font-size: 14px;
+  color: var(--ax-text-secondary);
+  border-bottom: 0;
+}
+.ac-c-title {
+  flex: 1 1 416px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.ac-c-title > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ac-c-kind { width: 96px; flex-shrink: 0; }
+.ac-c-amount { width: 160px; flex-shrink: 0; text-align: right; }
+.ac-c-date { width: 144px; flex-shrink: 0; }
+.ac-c-state { width: 136px; flex-shrink: 0; }
+.ac-empty {
+  padding: 32px 24px;
+  background: var(--ax-bg-surface);
+}
+
+.ac-foot {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+}
+
+/* 상세 카드 (Sale information · Payment history) */
+.ac-card {
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  background: var(--ax-bg-surface);
+  border: 1px solid var(--ax-border-default);
+  border-radius: var(--ax-radius-8);
+}
+.ac-card__head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.ac-datum {
+  min-height: 64px;
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  text-align: left;
+  border-bottom: 1px solid var(--ax-border-default);
+}
+.ac-datum__label { width: 160px; flex-shrink: 0; }
+.ac-datum__value { flex: 1 1 0; min-width: 0; }
+button.ac-datum { width: 100%; cursor: pointer; }
+button.ac-datum:hover { background: var(--ax-bg-subtle); }
+
+/* 팝업 (Accounting modal) */
+.ac-modal__head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.ac-modal__close {
+  width: 44px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--ax-radius-6);
+}
+.ac-modal__close:hover { background: var(--ax-bg-subtle); }
+.ac-status {
+  padding: 16px;
+  border: 1px solid var(--ax-border-default);
+  border-radius: var(--ax-radius-8);
+  font-size: 14px;
+}
+.ac-status--error { color: var(--ax-button-bg-default); }
+.ac-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.ac-modal--busy .ac-form { opacity: 0.5; pointer-events: none; }
+.ac-modal__actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 12px;
+  padding-top: 8px;
+}
+.ac-modal__actions > .ac-modal__left { margin-right: auto; }
+.ac-btn-cancel { width: 88px; }
+.ac-btn-main { min-width: 144px; }
+.ac-btn-main.is-busy:disabled {
+  background: var(--ax-button-bg-default);
+  border-color: var(--ax-button-bg-default);
+  color: var(--ax-text-inverse);
+  opacity: 0.55;
+}
+
+/* 구분 (HF / Accounting transaction type) */
+.ac-type {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.ac-type__choices {
+  display: flex;
+  gap: 8px;
+}
+.ac-type__choice {
+  width: 112px;
+  height: 44px;
+  padding: 0 16px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ax-text-primary);
+  background: var(--ax-bg-surface);
+  border: 1px solid var(--ax-border-default);
+  border-radius: var(--ax-radius-6);
+}
+.ac-type__choice[aria-pressed='true'] { border: 2px solid var(--ax-button-bg-default); }
+.ac-type__choice:disabled { color: var(--ax-text-disabled); cursor: default; }
+
+/* 입금 팝업의 판매 요약 */
+.ac-sale-box {
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  border: 1px solid var(--ax-border-default);
+  border-radius: var(--ax-radius-8);
+}
+
+/* 저장 완료 안내 (420 × 56) */
+.ac-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 40px;
+  transform: translateX(-50%);
+  z-index: 200;
+  width: 420px;
+  max-width: calc(100vw - 32px);
+  min-height: 56px;
+  padding: 0 24px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 14px;
+  color: var(--ax-text-primary);
+  background: var(--ax-bg-surface);
+  border: 1px solid var(--ax-border-default);
+  border-radius: var(--ax-radius-8);
+}
+
+@media (max-width: 1023px) {
+  .ac-metrics { flex-wrap: wrap; }
+  .ac-metric { min-width: min(220px, 100%); }
+  .ac-head { flex-wrap: wrap; }
+  .ac-table { overflow-x: auto; }
+  .ac-trow { min-width: 900px; }
+}
+
+/* 팝업 안 입력 아래 안내는 회색 (위 상태 줄이 오류를 알림) */
+.ac-form .field__error { color: var(--ax-text-secondary); }

@@ -371,6 +371,39 @@
 .gl-pick__choice[aria-pressed='true'] {
   background: var(--ax-button-bg-selected);
 }
+.gl-pick__upload {
+  color: var(--ax-text-secondary, #666);
+}
+.gl-pick__upload > svg {
+  width: 64px;
+  height: 64px;
+  padding: 18px;
+  border: 1px dashed currentColor;
+  border-radius: 50%;
+}
+.gl-pick__error {
+  margin: 0 16px;
+  color: var(--ax-text-danger, #d92d20);
+}
+.gl-pick__preview {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  margin: 0 16px;
+  padding: 16px;
+  border-radius: 8px;
+  background: var(--ax-bg-subtle, #f7f7f7);
+}
+.gl-pick__preview-body {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.gl-pick__preview-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
 
 /* ── 알림함 (Figma 'Notification drawer' 520) ── */
 .gl-noti-drawer {
