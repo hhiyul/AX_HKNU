@@ -1,6 +1,7 @@
 import { workspaceDate, addDays } from "./workspaceData";
 import { useEffect, useRef, useState } from "react";
 import { Button, Field, Modal } from "./components";
+import { DEMO, askAi } from "./server";
 import {
   brandEntries,
   saveEntry,
@@ -105,6 +106,10 @@ export default function AssistantWorkspace({
       drafts: { ...s.drafts, [key]: { text: "" } },
     }));
     setBusy(true);
+    if (!DEMO) {
+      void askServer(id, brandId, prompt, sent, token);
+      return;
+    }
     setTimeout(() => {
       if (token !== generation.current) return;
       const wantsTasks = /할 일|일정|준비할 일|다음.*작업/.test(prompt);
@@ -151,6 +156,78 @@ export default function AssistantWorkspace({
       );
       setBusy(false);
     }, 650);
+  };
+  // 실제 서버 AI(브랜드 공통 작업 공간의 대화)에 묻는다. 할 일을 물으면 정해진 형식으로 받아 할 일 후보로 바꾼다.
+  const askServer = async (
+    id: string,
+    brandId: string | null,
+    prompt: string,
+    sent: Message[],
+    token: number,
+  ) => {
+    const wantsTasks = /할 일|일정|준비할 일|다음.*작업/.test(prompt);
+    const context = [
+      "[작업 정보]",
+      brand && `브랜드: ${brand.name}${brand.fields["한 줄 소개"] ? ` · ${brand.fields["한 줄 소개"]}` : ""}`,
+      project && `프로젝트: ${project.name}${project.fields.목표 ? ` · 목표 ${project.fields.목표}` : ""}`,
+      product &&
+        `제품: ${product.name}${product.fields.기본판매가 ? ` · 판매가 ${product.fields.기본판매가}원` : ""}`,
+      `오늘: ${workspaceDate()}`,
+      wantsTasks &&
+        "할 일을 제안할 때는 답변 끝에 한 줄에 하나씩 '- 할 일 | YYYY-MM-DD | 설명' 형식으로 2~5개 적어 주세요.",
+    ]
+      .filter(Boolean)
+      .join("\n");
+    const signal = {
+      get cancelled() {
+        return token !== generation.current;
+      },
+    };
+    const finish = (fields: Record<string, string>) =>
+      mutate((s) =>
+        s.activeBrandId !== brandId
+          ? s
+          : updateEntry(s, id, {
+              fields: { ...s.entries.find((e) => e.id === id)?.fields, ...fields },
+            }),
+      );
+    try {
+      const { answer, conversationId } = await askAi({
+        brandId: brandId || "",
+        conversationId: current?.fields.serverConversationId,
+        text: prompt,
+        context,
+        signal,
+      });
+      if (token !== generation.current) return;
+      const nextTasks: Proposal[] = wantsTasks
+        ? answer
+            .split("\n")
+            .map((line) => line.match(/^\s*[-*]\s*(.+?)\s*\|\s*(\d{4}-\d{2}-\d{2})\s*(?:\|\s*(.*))?$/))
+            .filter((m): m is RegExpMatchArray => !!m)
+            .slice(0, 5)
+            .map((m) => ({ id: uid(), title: m[1], date: m[2], description: m[3] || "", selected: true }))
+        : [];
+      finish({
+        serverConversationId: conversationId,
+        messages: JSON.stringify([
+          ...sent,
+          { role: "assistant", text: answer, ...(nextTasks.length ? { proposalId: nextTasks[0].id } : {}) },
+        ]),
+        ...(nextTasks.length ? { taskProposals: JSON.stringify(nextTasks) } : {}),
+      });
+    } catch (e) {
+      if (token !== generation.current) return;
+      notify((e as Error).message);
+      finish({
+        messages: JSON.stringify([
+          ...sent,
+          { role: "assistant", text: `${(e as Error).message}\n다시 보내려면 질문을 한 번 더 입력해 주세요.` },
+        ]),
+      });
+    } finally {
+      if (token === generation.current) setBusy(false);
+    }
   };
   const editProposal = (id: string, patch: Partial<Proposal>) => {
     if (current)

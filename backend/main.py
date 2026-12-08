@@ -18,6 +18,7 @@ from app.routers import catalog
 from app.routers import sns, stock
 from app.routers import ui_meta
 from app.routers import ai_suggest, backup
+from app.routers import hf
 
 
 logger = logging.getLogger(__name__)
@@ -98,6 +99,7 @@ app.include_router(openai_test.router)
 app.include_router(ui_meta.router)
 app.include_router(ai_suggest.router)
 app.include_router(backup.router)
+app.include_router(hf.router)
 
 #연결테스트 코드
 #localhost/api/ 프론트 nginx > 백엔드  | localhost:8000/docs swagger | localhost:8000/hello/hknu 백엔드 직접 | localhost 프론트

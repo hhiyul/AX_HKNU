@@ -37,6 +37,14 @@ import SettingsOverlay, {
 } from "./SettingsOverlay";
 import { previewAction, type PreviewAction } from "./actionRoutes";
 import { withUtBrands } from "./utData";
+import {
+  DEMO,
+  auth,
+  loadWorkspace,
+  createSync,
+  signOut,
+  LOGIN_SCREEN,
+} from "./server";
 import BrandRegistrationFields from "./BrandRegistrationFields";
 import {
   Button,
@@ -164,7 +172,13 @@ function screenKind(screen: Screen | undefined): Kind | "brand" | "account" {
   return "account";
 }
 export default function App() {
-  const [store, setStore] = useState<Store>(() => withUtBrands(readStore())),
+  const [store, setStore] = useState<Store>(() =>
+      DEMO ? withUtBrands(readStore()) : fresh(),
+    ),
+    // demo가 아니면 로그인 확인 → 서버의 작업 공간을 불러온 뒤(ready) 바뀐 내용을 저장한다.
+    [session, setSession] = useState<"checking" | "anon" | "ready" | "failed">(
+      DEMO ? "ready" : "checking",
+    ),
     [demo, setDemo] = useState<Store | null>(null),
     [preview, setPreview] = useState(
       new URLSearchParams(location.search).get("preview") === "1",
@@ -341,7 +355,28 @@ export default function App() {
     addEventListener("hashchange", h);
     return () => removeEventListener("hashchange", h);
   }, []);
+  const sync = useRef<ReturnType<typeof createSync> | null>(null);
+  const signIn = async () => {
+    const user = await auth.me();
+    const loaded = await loadWorkspace(user);
+    sync.current = createSync(loaded, (message) => setError(message));
+    setStore(loaded);
+    setSession("ready");
+  };
   useEffect(() => {
+    if (DEMO) return;
+    signIn().catch((e) => setSession(e?.status === 401 ? "anon" : "failed"));
+    const leave = (e: BeforeUnloadEvent) => {
+      if (sync.current?.busy()) e.preventDefault();
+    };
+    addEventListener("beforeunload", leave);
+    return () => removeEventListener("beforeunload", leave);
+  }, []);
+  useEffect(() => {
+    if (!DEMO) sync.current?.push(store);
+  }, [store]);
+  useEffect(() => {
+    if (!DEMO) return;
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
     } catch {
@@ -1589,6 +1624,7 @@ export default function App() {
       return (
         <AccountFlow
           home={() => go(HOME)}
+          signedIn={signIn}
           screen={screen}
           go={go}
           state={state}
@@ -2234,6 +2270,14 @@ export default function App() {
       />
     );
   }
+  if (!DEMO && !preview && session !== "ready" && !(session === "anon" && isAccount))
+    return (
+      <SessionGate
+        session={session}
+        catalogReady={catalog.length > 0}
+        toLogin={() => go(LOGIN_SCREEN)}
+      />
+    );
   return (
     <>
       {!isAccount && !preview && (
@@ -2471,7 +2515,9 @@ export default function App() {
               )}
             </Button>
           </div>
-          <Button onClick={() => go("184:15512")}>로그아웃</Button>
+          <Button onClick={() => (DEMO ? go(LOGIN_SCREEN) : signOut())}>
+            로그아웃
+          </Button>
         </Modal>
       )}
       {modal && modal !== "profile" && (
@@ -4003,5 +4049,34 @@ function TransactionForm({
         </Button>
       </div>
     </>
+  );
+}
+
+function SessionGate({
+  session,
+  catalogReady,
+  toLogin,
+}: {
+  session: string;
+  catalogReady: boolean;
+  toLogin: () => void;
+}) {
+  // 로그인하지 않았으면 로그인 화면으로 보낸다(화면 목록을 불러온 뒤).
+  useEffect(() => {
+    if (session === "anon" && catalogReady) toLogin();
+  }, [session, catalogReady]);
+  return (
+    <div className="session-gate" role="status">
+      {session === "failed" ? (
+        <>
+          <p>작업 공간을 불러오지 못했어요.</p>
+          <Button primary onClick={() => location.reload()}>
+            다시 불러오기
+          </Button>
+        </>
+      ) : (
+        <p>작업 공간을 불러오는 중이에요…</p>
+      )}
+    </div>
   );
 }

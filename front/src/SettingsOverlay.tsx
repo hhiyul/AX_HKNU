@@ -1,3 +1,4 @@
+import { DEMO, auth, signOut } from "./server";
 import { useState, useRef, useEffect } from "react";
 import { Button, Field, Modal } from "./components";
 import { valueOf, type Store } from "./model";
@@ -248,7 +249,11 @@ export default function SettingsOverlay({
                 <SettingRow
                   label="작업 저장"
                   value="자동 저장"
-                  hint="입력한 내용은 현재 브라우저에 자동으로 저장돼요."
+                  hint={
+                    DEMO
+                      ? "입력한 내용은 현재 브라우저에 자동으로 저장돼요."
+                      : "입력한 내용은 내 계정에 자동으로 저장돼요."
+                  }
                 />
                 <h3>알림</h3>
                 {[
@@ -342,8 +347,12 @@ export default function SettingsOverlay({
                 <h3>저장 안내</h3>
                 <SettingRow
                   label="저장 위치"
-                  value="현재 브라우저"
-                  hint="다른 기기나 브라우저에서는 저장한 내용이 보이지 않을 수 있어요."
+                  value={DEMO ? "현재 브라우저" : "내 계정(서버)"}
+                  hint={
+                    DEMO
+                      ? "다른 기기나 브라우저에서는 저장한 내용이 보이지 않을 수 있어요."
+                      : "로그인하면 다른 기기에서도 같은 작업을 이어갈 수 있어요."
+                  }
                 />
                 <SettingRow
                   label="작업 저장"
@@ -444,16 +453,25 @@ export default function SettingsOverlay({
                           setSecurityError("비밀번호가 일치하지 않아요.");
                           return;
                         }
-                        const hash = await crypto.subtle.digest(
-                          "SHA-256",
-                          new TextEncoder().encode(password),
-                        );
-                        updateAccount(
-                          "passwordHash",
-                          Array.from(new Uint8Array(hash))
-                            .map((v) => v.toString(16).padStart(2, "0"))
-                            .join(""),
-                        );
+                        if (!DEMO) {
+                          try {
+                            await auth.changePassword(password);
+                          } catch (e) {
+                            setSecurityError((e as Error).message);
+                            return;
+                          }
+                        } else {
+                          const hash = await crypto.subtle.digest(
+                            "SHA-256",
+                            new TextEncoder().encode(password),
+                          );
+                          updateAccount(
+                            "passwordHash",
+                            Array.from(new Uint8Array(hash))
+                              .map((v) => v.toString(16).padStart(2, "0"))
+                              .join(""),
+                          );
+                        }
                         setSecurityEdit(false);
                         setPassword("");
                         setConfirm("");
@@ -477,6 +495,10 @@ export default function SettingsOverlay({
                   action="로그아웃"
                   hint="현재 계정에서 나가요. 다시 사용하려면 로그인이 필요해요."
                   onAction={() => {
+                    if (!DEMO) {
+                      void signOut();
+                      return;
+                    }
                     updateAccount("loggedIn", "false");
                     go("184:15512");
                   }}

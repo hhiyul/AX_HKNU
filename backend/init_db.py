@@ -348,6 +348,11 @@ INDEXES = {
                       ([("project_id", ASCENDING), ("type", ASCENDING), ("date", DESCENDING)], {})],
     "sns_posts": [([("project_id", ASCENDING), ("updated_at", DESCENDING)], {})],
     "ui_meta": [([("user_id", ASCENDING), ("coll", ASCENDING), ("key", ASCENDING)], UNIQUE)],
+    # HF 화면(front)의 작업 공간: 화면이 만든 id(cid)로 계정별 브랜드·항목·화면 상태를 둔다.
+    "hf_brands": [([("user_id", ASCENDING), ("cid", ASCENDING)], UNIQUE)],
+    "hf_entries": [([("user_id", ASCENDING), ("cid", ASCENDING)], UNIQUE),
+                   ([("user_id", ASCENDING), ("brand_cid", ASCENDING)], {})],
+    "hf_state": [([("user_id", ASCENDING)], UNIQUE)],
     # AI 실행 진행 사건(서버 여러 대일 때 스트림을 이어 보내는 용도). 하루 뒤 지운다.
     "run_events": [
         ([("run_id", ASCENDING), ("seq", ASCENDING)], {}),

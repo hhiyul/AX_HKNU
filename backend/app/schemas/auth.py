@@ -67,6 +67,11 @@ class EmailChange(RequestModel):
     password: str = Field(max_length=128)
 
 
+class PasswordChange(RequestModel):
+    # 로그인한 채 설정 > 보안에서 새 비밀번호로 바꾼다(Figma GL-10: 새 비밀번호와 확인만 받음).
+    password: str = Field(min_length=8, max_length=128)
+
+
 class UserOut(BaseModel):
     id: str
     email: str

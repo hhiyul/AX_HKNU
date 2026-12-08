@@ -1,16 +1,17 @@
 import { useEffect, useState, type FormEvent } from "react";
 import type { Store } from "./model";
+import { DEMO, auth, pending } from "./server";
 
-type Props = { screen: string; go: (s: string) => void; home: () => void; state: Store; mutate: (fn: (s: Store) => Store) => void; notify: (s: string) => void };
+type Props = { screen: string; go: (s: string) => void; home: () => void; signedIn: () => Promise<void>; state: Store; mutate: (fn: (s: Store) => Store) => void; notify: (s: string) => void };
 const LOGIN = "184:15512", SIGNUP = "184:15564", RESET = "184:15616";
 const digest = async (value: string) => Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value)))).map(v => v.toString(16).padStart(2, "0")).join("");
 
-export default function AccountFlow({ screen, go, home, state, mutate, notify }: Props) {
-  const [password, setPassword] = useState(""), [confirmation, setConfirmation] = useState(""), [agree, setAgree] = useState(false), [error, setError] = useState(""), [busy, setBusy] = useState(false);
+export default function AccountFlow({ screen, go, home, signedIn, state, mutate, notify }: Props) {
+  const [password, setPassword] = useState(""), [confirmation, setConfirmation] = useState(""), [agree, setAgree] = useState(false), [error, setError] = useState(""), [busy, setBusy] = useState(false), [code, setCode] = useState("");
   const signup = screen === SIGNUP, reset = screen === RESET, newPassword = screen === "184:15650", updated = screen === "184:15670", checkEmail = screen === "184:15634", resent = screen === "189:17665", verify = screen === "184:15598" || resent, onboarding = screen === "186:19500";
   const signin = !signup && !reset && !newPassword && !updated && !checkEmail && !verify && !onboarding;
   const loginError = signin && (screen === "184:15539" || !!error);
-  useEffect(() => { setError(""); if (screen !== "184:15539") { setPassword(""); setConfirmation(""); } }, [screen]);
+  useEffect(() => { setError(""); setCode(""); if (screen !== "184:15539") { setPassword(""); setConfirmation(""); } }, [screen]);
   const changeAccount = (key: string, value: string) => mutate(s => ({ ...s, account: { ...s.account, [key]: value } }));
   const submit = async (e: FormEvent) => {
     e.preventDefault(); if (busy) return; setError("");
@@ -22,13 +23,43 @@ export default function AccountFlow({ screen, go, home, state, mutate, notify }:
     if (signup && !agree) return fail("필수 약관 동의를 확인해 주세요.");
     setBusy(true);
     try {
+      if (!DEMO) { await serverSubmit(); return; }
       if (reset) { go("184:15634"); return; }
       const hash = await digest(password);
       if (signin && state.account.passwordHash && state.account.passwordHash !== hash) return fail("이메일 또는 비밀번호를 확인해주세요.");
       if (signup || newPassword) mutate(s => ({ ...s, account: { ...s.account, passwordHash: hash } }));
       if (newPassword) go("184:15670"); else if (signup) go("184:15598"); else home();
-    } catch { setError("처리하지 못했어요. 잠시 후 다시 시도해 주세요."); } finally { setBusy(false); }
+    } catch (e) { fail((e as Error).message || "처리하지 못했어요. 잠시 후 다시 시도해 주세요."); } finally { setBusy(false); }
   };
+  // 실제 계정: 로그인·회원가입(이메일 인증번호)·비밀번호 재설정(인증번호)
+  const email = (state.account.email || "").trim();
+  const serverSubmit = async () => {
+    if (signin) { await auth.login(email, password); await signedIn(); home(); return; }
+    if (signup) { await auth.signupCode(email); pending.password = password; go("184:15598"); return; }
+    if (reset) { await auth.resetCode(email); go("184:15634"); return; }
+    if (newPassword) {
+      if (!/^\d{6}$/.test(code)) throw Error("메일로 받은 6자리 인증번호를 입력해 주세요.");
+      await auth.reset({ email, code, password }); go("184:15670");
+    }
+  };
+  const verifySignup = async () => {
+    if (DEMO) { go("186:19500"); return; }
+    if (busy) return;
+    if (!/^\d{6}$/.test(code)) { setError("메일로 받은 6자리 인증번호를 입력해 주세요."); return; }
+    if (!pending.password) { setError("가입 정보를 다시 입력해 주세요."); go(SIGNUP); return; }
+    setBusy(true); setError("");
+    try {
+      await auth.signup({ email, password: pending.password, creator_name: (state.account.name || "").trim(), code });
+      pending.password = "";
+      await signedIn();
+      go("186:19500");
+    } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+  };
+  const resendSignup = async () => {
+    if (!DEMO) { try { await auth.signupCode(email); } catch (e) { setError((e as Error).message); return; } }
+    go("189:17665");
+  };
+  const codeField = <label className="auth-field"><span>인증번호(필수)</span><input inputMode="numeric" maxLength={6} value={code} onChange={e => setCode(e.target.value.replace(/\D/g, ""))} autoComplete="one-time-code" aria-invalid={!!error} required /></label>;
   const field = (label: string, value: string, change: (v: string) => void, type = "text", autocomplete?: string) => <label className="auth-field"><span>{label}</span><input type={type} value={value} onChange={e => change(e.target.value)} autoComplete={autocomplete} aria-invalid={!!error || loginError} required /></label>;
   const wordmark = <img className="auth-wordmark" src="/assets/auth-wordmark.svg" alt="AX STUDIO" width="416" height="32" />;
   const notice = (title: string, text: string) => <div className="auth-notice"><p>{title}</p><p>{text}</p></div>;
@@ -44,6 +75,7 @@ export default function AccountFlow({ screen, go, home, state, mutate, notify }:
       {(signin || signup || reset || newPassword) && <form noValidate onSubmit={submit}>
         <div className="auth-fields">
           {signup && field("이름(필수)", state.account.name || "", v => changeAccount("name", v), "text", "name")}
+          {!DEMO && newPassword && codeField}
           {!newPassword && field(signup ? "이메일(필수)" : reset ? "가입한 이메일(필수)" : "이메일", state.account.email || "", v => changeAccount("email", v), "email", signin ? "username" : "email")}
           {!reset && field(newPassword ? "새 비밀번호(필수)" : signup ? "비밀번호(필수)" : "비밀번호", password, setPassword, "password", signin ? "current-password" : "new-password")}
           {(signup || newPassword) && field("비밀번호 확인(필수)", confirmation, setConfirmation, "password", "new-password")}
@@ -54,9 +86,11 @@ export default function AccountFlow({ screen, go, home, state, mutate, notify }:
           {signin ? <div className="auth-support">{!loginError && <button type="button" className="auth-link" onClick={() => go(SIGNUP)}>회원가입</button>}<button type="button" className="auth-link" onClick={() => go(RESET)}>비밀번호 재설정</button></div> : !newPassword && <div className="auth-support">{loginLink}</div>}
         </div></form>}
       {(verify || checkEmail || updated) && <>
-        {!updated && notice(verify ? "인증 안내" : "비밀번호 재설정", verify ? `${state.account.email || "가입한 이메일"}으로 보낸 메일에서 인증 링크를 확인해 주세요.` : "받은 메일의 링크에서 새 비밀번호를 설정해 주세요.")}
-        <div className="auth-actions"><button type="button" className="auth-primary" onClick={() => updated ? go(LOGIN) : verify ? go("186:19500") : notify("받은 메일의 비밀번호 재설정 링크를 확인해 주세요. 로컬 화면에서는 실제 메일을 발송하지 않아요.")}>{updated ? "로그인하기" : verify ? "인증 완료 후 시작" : "이메일 확인하기"}</button>
-          {!updated && <div className="auth-support">{verify && !resent && <button type="button" className="auth-link" onClick={() => go("189:17665")}>인증 메일 다시 받기</button>}{loginLink}</div>}
+        {!updated && notice(verify ? "인증 안내" : "비밀번호 재설정", verify ? `${state.account.email || "가입한 이메일"}으로 보낸 메일의 ${DEMO ? "인증 링크를" : "6자리 인증번호를"} 확인해 주세요.` : DEMO ? "받은 메일의 링크에서 새 비밀번호를 설정해 주세요." : "받은 메일의 6자리 인증번호로 새 비밀번호를 설정해 주세요.")}
+        {!DEMO && verify && <div className="auth-fields">{codeField}</div>}
+        {error && <p className="auth-validation" role="alert">{error}</p>}
+        <div className="auth-actions"><button type="button" className="auth-primary" disabled={busy} onClick={() => updated ? go(LOGIN) : verify ? verifySignup() : DEMO ? notify("받은 메일의 비밀번호 재설정 링크를 확인해 주세요. 로컬 화면에서는 실제 메일을 발송하지 않아요.") : go("184:15650")}>{busy ? "처리 중…" : updated ? "로그인하기" : verify ? "인증 완료 후 시작" : DEMO ? "이메일 확인하기" : "인증번호 입력하기"}</button>
+          {!updated && <div className="auth-support">{verify && !resent && <button type="button" className="auth-link" onClick={resendSignup}>인증 메일 다시 받기</button>}{loginLink}</div>}
         </div>
       </>}
     </div></div>

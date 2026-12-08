@@ -91,3 +91,10 @@ AX STUDIO: 1인 창작자가 브랜드·프로젝트·제품·문서·일정·�
 - 백업 되살리기: 다른 계정 자료를 가리키면 거절, 풀었을 때 600MB·5,000개 한도, 파일은 업로드와 같은 검사.
 - 서버 시작 때 init_db의 인덱스를 모두 만듦. 백엔드 테스트 13개 실패는 변경 전과 같음(Pandoc 등 필요).
 - 제품에서 뺀 사진은 어디에도 쓰지 않을 때만 지워 파일 한도를 비움. 프로젝트 완전 삭제는 먼저 '지우는 중(purging)'으로 잡아 복원·새 실행과 겹치지 않게 함.
+
+### HF 실행본 재구성 (브랜치 feature/hf-web-front, 2026-12-09)
+- Figma `2김도경_AX` node 1482-93630(개발 전달본)의 원본 코드 zip(hf-web, React+TS+Vite)을 front/에 그대로 넣음. 화면은 Figma 화면 트리(public/screens/*.json, designs/*.tsx)를 DesignView로 그리고, 주소는 Figma 노드 id 해시(#184:15300 등).
+- 데이터는 Store 하나(brands + entries[kind별], fields는 화면 라벨 키 문자열). 백엔드는 새 /hf API(hf_brands·hf_entries·hf_state 모음)에 화면 id(UUID) 그대로 저장. front/src/server.ts가 로그인·불러오기·바뀐 것만 PUT/DELETE·화면 상태 저장.
+- 브랜드를 저장하면 실제 brands 문서도 만들어(brand_ref) AI 대화는 브랜드 공통 작업 공간(/hf/brands/:id/common)의 /runs로 묻는다(폴링). 할 일을 물으면 '- 할 일 | 날짜 | 설명' 줄을 할 일 후보로 바꿈.
+- 로그인·회원가입(6자리 인증번호)·비밀번호 재설정은 기존 /auth. 설정의 비밀번호 변경은 새 PATCH /profile/password. 이름 변경은 /profile.
+- VITE_DATA_MODE=demo 일 때만 zip 원래대로 localStorage·예시 브랜드(utData) 사용. 기존 프로젝트·제품 등 도메인 모음과는 연결하지 않음(예전 자료는 이 화면에 안 보임). Google 로그인 버튼은 아직 안내만. 백업 zip에는 hf_* 모음이 아직 없음.

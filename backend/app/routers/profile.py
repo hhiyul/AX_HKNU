@@ -10,10 +10,10 @@ from pymongo.errors import DuplicateKeyError
 from app.db import get_db
 from app.deps import current_user
 from app.errors import AppError
-from app.schemas.auth import EmailChange, ProfileUpdate, UserOut
+from app.schemas.auth import EmailChange, PasswordChange, ProfileUpdate, UserOut
 from app.services import rate_limit
 from app.services.assets import detect_mime_type
-from app.services.auth import verify_password
+from app.services.auth import hash_password, verify_password
 from app.schemas.common import to_api
 from app.storage import delete_file, file_path, save_file
 
@@ -111,3 +111,12 @@ async def change_email(
     except DuplicateKeyError:
         raise AppError(409, "EMAIL_TAKEN", "이미 사용 중인 이메일입니다.") from None
     return to_api(updated)
+
+
+@router.patch("/password", status_code=status.HTTP_204_NO_CONTENT)
+async def change_password(body: PasswordChange, user: dict = Depends(current_user), db: AsyncDatabase = Depends(get_db)):
+    """로그인한 계정의 비밀번호를 새로 정한다. 구글로만 가입한 계정은 이메일 로그인용 비밀번호가 생긴다."""
+    await db.users.update_one(
+        {"_id": user["_id"]},
+        {"$set": {"password_hash": await hash_password(body.password), "updated_at": datetime.now(timezone.utc)}},
+    )
