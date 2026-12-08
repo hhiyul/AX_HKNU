@@ -103,6 +103,8 @@ COLLECTIONS = {
             "target_date": ["string"],
             # 필요한 결과물(상세페이지·SNS 글…)
             "deliverables": ["array"],
+            # 브랜드 공통 작업 공간(브랜드마다 하나)
+            "common": ["bool"],
             "note": ["string"],
             "next_action": ["string"],
             # 보관함·휴지통에 들어간 시각. 둘 다 없으면 진행 중이다.
@@ -338,6 +340,12 @@ COLLECTIONS.update({
         {"field": ["string"], "input_chars": ["int"], "output_chars": ["int"], "usage": ["object"], "error": ["string"]}),
 })
 
+# 화면에서 만든 자료의 화면 id(ui_cid). 같은 화면 id는 한 번만 저장된다.
+UI_CID = ([("user_id", ASCENDING), ("ui_cid", ASCENDING)],
+          {"unique": True, "partialFilterExpression": {"ui_cid": {"$type": "string"}}, "name": "user_ui_cid"})
+UI_CID_COLLECTIONS = ("brands", "projects", "products", "structured_docs", "sns_posts", "tasks", "ledger_entries",
+                      "conversations", "items", "contacts")
+
 INDEXES = {
     "products": [([("project_id", ASCENDING), ("updated_at", DESCENDING)], {})],
     "contacts": [([("user_id", ASCENDING), ("project_id", ASCENDING), ("brand_id", ASCENDING)], {})],
@@ -346,6 +354,8 @@ INDEXES = {
                       ([("project_id", ASCENDING), ("type", ASCENDING), ("date", DESCENDING)], {})],
     "sns_posts": [([("project_id", ASCENDING), ("updated_at", DESCENDING)], {})],
     "ui_meta": [([("user_id", ASCENDING), ("coll", ASCENDING), ("key", ASCENDING)], UNIQUE)],
+    # HF 화면(front)의 화면 상태(선택·입력 중 초안). 자료는 기존 모음에 화면 id(ui_cid)와 함께 둔다.
+    "hf_state": [([("user_id", ASCENDING)], UNIQUE)],
     # AI 실행 진행 사건(서버 여러 대일 때 스트림을 이어 보내는 용도). 하루 뒤 지운다.
     "run_events": [
         ([("run_id", ASCENDING), ("seq", ASCENDING)], {}),
@@ -365,6 +375,8 @@ INDEXES = {
         ([("brand_id", ASCENDING), ("created_at", DESCENDING)], {}),
         ([("chip_refs", ASCENDING)], {}),
         ([("file_refs", ASCENDING)], {}),
+        # 브랜드 공통 작업 공간은 브랜드마다 하나
+        ([("user_id", ASCENDING), ("brand_id", ASCENDING)], {"unique": True, "partialFilterExpression": {"common": True}, "name": "one_common_per_brand"}),
     ],
     "assets": [
         ([("user_id", ASCENDING), ("created_at", DESCENDING)], {}),
@@ -409,6 +421,8 @@ INDEXES = {
         ([("created_at", ASCENDING)], {"expireAfterSeconds": 7 * 24 * 60 * 60}),
     ],
 }
+for _name in UI_CID_COLLECTIONS:
+    INDEXES.setdefault(_name, []).append(UI_CID)
 
 
 def migrate(db):

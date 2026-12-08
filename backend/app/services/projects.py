@@ -2,6 +2,7 @@ import re
 
 from bson import ObjectId
 from pymongo.asynchronous.database import AsyncDatabase
+from pymongo.errors import DuplicateKeyError
 
 from app.errors import AppError
 from app.schemas.projects import ProjectCreate, ProjectUpdate
@@ -26,6 +27,9 @@ CHILD_COLLECTIONS = [
 ]
 STAGE_LABELS = {"planning": "기획", "prototype": "시제품", "ready": "판매 준비", "selling": "판매 중"}
 NO_BRAND = "none"
+# 브랜드 공통 작업(프로젝트 없이 브랜드에 두는 문서·일정·정산·대화)을 담는 숨은 프로젝트
+COMMON_NAME = "브랜드 공통 작업"
+COMMON_LOCKED = AppError(409, "COMMON_PROJECT", "브랜드 공통 작업 공간은 이름을 바꾸거나 지울 수 없어요.")
 
 
 def status_of(project: dict) -> str:
@@ -35,19 +39,15 @@ def status_of(project: dict) -> str:
 
 
 def view(project: dict) -> dict:
-    return {**project, "status": status_of(project)}
+    return {**project, "status": status_of(project), "common": bool(project.get("common"))}
 
 
-async def create_project(db: AsyncDatabase, user_id: ObjectId, body: ProjectCreate) -> dict:
-    brand = await get_owned_brand(db, user_id, body.brand_id) if body.brand_id else None
+def _new_project(user_id: ObjectId, fields: dict, brand_id: ObjectId | None) -> dict:
     now = utcnow()
-    project = {
-        **body.model_dump(exclude={"target_date"}),
-        # MongoDB는 시간 없는 날짜를 저장하지 못해 YYYY-MM-DD 문자열로 둔다.
-        "target_date": body.target_date.isoformat() if body.target_date else None,
-        "goal": body.goal or None,
+    return {
+        **fields,
         "user_id": user_id,
-        "brand_id": brand["_id"] if brand else None,
+        "brand_id": brand_id,
         "archived_at": None,
         "deleted_at": None,
         "note": None,
@@ -61,14 +61,45 @@ async def create_project(db: AsyncDatabase, user_id: ObjectId, body: ProjectCrea
         "created_at": now,
         "updated_at": now,
     }
+
+
+async def common_project(db: AsyncDatabase, user_id: ObjectId, brand_id: str) -> dict:
+    """브랜드마다 하나인 공통 작업 공간. 없으면 만든다(동시에 불러도 하나만 남는다)."""
+    brand = await get_owned_brand(db, user_id, brand_id)
+    ident = {"user_id": user_id, "brand_id": brand["_id"], "common": True}
+    found = await db.projects.find_one(ident)
+    if found:
+        return view(found)
+    fields = {"name": COMMON_NAME, "description": None, "current_step": "overview", "stage": "planning",
+              "purposes": [], "goal": None, "target_date": None, "deliverables": [], "common": True}
+    try:
+        await db.projects.insert_one(_new_project(user_id, fields, brand["_id"]))
+    except DuplicateKeyError:
+        pass
+    return view(await db.projects.find_one(ident))
+
+
+async def create_project(db: AsyncDatabase, user_id: ObjectId, body: ProjectCreate) -> dict:
+    brand = await get_owned_brand(db, user_id, body.brand_id) if body.brand_id else None
+    fields = {
+        **body.model_dump(exclude={"target_date", "brand_id"}),
+        # MongoDB는 시간 없는 날짜를 저장하지 못해 YYYY-MM-DD 문자열로 둔다.
+        "target_date": body.target_date.isoformat() if body.target_date else None,
+        "goal": body.goal or None,
+        "common": False,
+    }
+    project = _new_project(user_id, fields, brand["_id"] if brand else None)
     await db.projects.insert_one(project)
     return view(project)
 
 
 async def list_projects(
-    db: AsyncDatabase, user_id: ObjectId, brand_id: str | None, status: str, q: str | None, page
+    db: AsyncDatabase, user_id: ObjectId, brand_id: str | None, status: str, q: str | None, page,
+    include_common: bool = False,
 ) -> list[dict]:
     query: dict = {"user_id": user_id}
+    if not include_common:
+        query["common"] = {"$ne": True}
     if brand_id == NO_BRAND:
         query["brand_id"] = None
     elif brand_id is not None:
@@ -103,6 +134,8 @@ async def update_project(db: AsyncDatabase, user_id: ObjectId, project_id: str, 
     if project.get("purging"):
         raise AppError(409, "PROJECT_IN_USE", "완전히 삭제하고 있는 프로젝트예요.")
     changes = body.model_dump(exclude_unset=True)
+    if project.get("common") and {"name", "brand_id", "status"} & changes.keys():
+        raise COMMON_LOCKED
     revision = changes.pop("revision")
     log = None
     if changes.get("brand_id") is not None:
@@ -139,6 +172,8 @@ async def update_project(db: AsyncDatabase, user_id: ObjectId, project_id: str, 
 async def delete_project(db: AsyncDatabase, user_id: ObjectId, project_id: str, permanent: bool) -> None:
     """휴지통으로 옮긴다. permanent면 휴지통에 있는 프로젝트를 딸린 자료까지 완전히 지운다."""
     project = await get_owned_project(db, user_id, project_id)
+    if project.get("common"):
+        raise COMMON_LOCKED
     if not permanent:
         if not project.get("deleted_at"):
             now = utcnow()

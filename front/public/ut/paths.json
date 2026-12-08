@@ -1,0 +1,29 @@
+{
+  "matches": [
+    {
+      "name": "프로젝트",
+      "same": true
+    },
+    {
+      "name": "제품 관리",
+      "same": true
+    },
+    {
+      "name": "문서 관리",
+      "same": true
+    },
+    {
+      "name": "일정 관리",
+      "same": true
+    },
+    {
+      "name": "정산 관리",
+      "same": true
+    },
+    {
+      "name": "AI 어시",
+      "same": true
+    }
+  ],
+  "references": "체크 해제 → 적용 → 재열기 → 새로고침 후 유지"
+}

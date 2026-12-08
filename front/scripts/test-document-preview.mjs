@@ -1,0 +1,12 @@
+import {chromium,expect} from '@playwright/test';
+const b=await chromium.launch({channel:'chrome',headless:true});const p=await b.newPage({viewport:{width:1920,height:1080}});
+await p.goto('http://127.0.0.1:5173/');await p.getByRole('button',{name:'온결 도자 작업 공간 열기'}).click();
+const expected=await p.evaluate(()=>{const s=JSON.parse(localStorage.getItem('ax-hf-workspace-v1'));const d=s.entries.find(e=>e.kind==='document'&&e.brandId===s.activeBrandId&&e.fields.양식==='펀딩 상세페이지');d.fields.제품한줄소개='실제 작성한 제품 소개 검증 문장';s.selected.document=d.id;s.drafts[`${s.activeBrandId}:document:${d.id}`]={...d.fields,문서명:d.name};localStorage.setItem('ax-hf-workspace-v1',JSON.stringify(s));sessionStorage.setItem('ax-document-origin','1113:49908');return d.name});
+await p.goto('http://127.0.0.1:5173/#179:34540');await p.reload();
+await p.getByRole('button',{name:'초안 미리보기',exact:true}).click();
+await expect(p).toHaveURL(/#179:35007$/);await expect(p.locator('.document-preview-paper h1')).toHaveText(expected);
+await expect(p.locator('.document-preview-paper')).toContainText('실제 작성한 제품 소개 검증 문장');
+await expect(p.locator('.document-preview-paper')).not.toContainText('칠보');
+await expect(p.locator('.document-preview-toolbar')).toContainText('초안');await expect(p.locator('.document-preview-toolbar button')).toHaveCount(3);
+await p.getByRole('button',{name:'문서로 돌아가기',exact:true}).click();await expect(p).toHaveURL(/#1113:49908$/);
+await b.close();console.log('PASS actual document preview title/content/template, draft state, export actions and return to original editor');

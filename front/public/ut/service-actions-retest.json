@@ -1,0 +1,9115 @@
+{
+  "screens": 35,
+  "results": [
+    {
+      "screen": "179:27771",
+      "index": 0,
+      "name": "워크스페이스 홈",
+      "disabled": false,
+      "status": "covered"
+    },
+    {
+      "screen": "179:28588",
+      "index": 0,
+      "name": "워크스페이스 홈",
+      "disabled": false,
+      "status": "covered"
+    },
+    {
+      "screen": "179:27771",
+      "index": 1,
+      "name": "온결 도자 브랜드 선택",
+      "disabled": false,
+      "status": "covered"
+    },
+    {
+      "screen": "1272:76071",
+      "index": 0,
+      "name": "워크스페이스 홈",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "179:28588",
+      "index": 1,
+      "name": "온결 도자 브랜드 선택",
+      "disabled": false,
+      "status": "covered"
+    },
+    {
+      "screen": "179:27771",
+      "index": 2,
+      "name": "모란 실버 브랜드 선택",
+      "disabled": false,
+      "status": "covered"
+    },
+    {
+      "screen": "179:28124",
+      "index": 0,
+      "name": "워크스페이스 홈",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "179:28588",
+      "index": 2,
+      "name": "모란 실버 브랜드 선택",
+      "disabled": false,
+      "status": "covered"
+    },
+    {
+      "screen": "179:27771",
+      "index": 3,
+      "name": "소담 패브릭 브랜드 선택",
+      "disabled": false,
+      "status": "covered"
+    },
+    {
+      "screen": "179:28588",
+      "index": 3,
+      "name": "소담 패브릭 브랜드 선택",
+      "disabled": false,
+      "status": "covered"
+    },
+    {
+      "screen": "1272:76071",
+      "index": 1,
+      "name": "온결 도자 브랜드 선택",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "179:27771",
+      "index": 4,
+      "name": "산책 가죽 브랜드 선택",
+      "disabled": false,
+      "status": "covered"
+    },
+    {
+      "screen": "179:28124",
+      "index": 1,
+      "name": "온결 도자 브랜드 선택",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "179:28588",
+      "index": 4,
+      "name": "산책 가죽 브랜드 선택",
+      "disabled": false,
+      "status": "covered"
+    },
+    {
+      "screen": "179:27771",
+      "index": 5,
+      "name": "브랜드 추가",
+      "disabled": false,
+      "status": "covered"
+    },
+    {
+      "screen": "179:28588",
+      "index": 5,
+      "name": "브랜드 추가",
+      "disabled": false,
+      "status": "covered"
+    },
+    {
+      "screen": "1272:76071",
+      "index": 2,
+      "name": "모란 실버 브랜드 선택",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "179:27771",
+      "index": 6,
+      "name": "프로필",
+      "disabled": false,
+      "status": "covered"
+    },
+    {
+      "screen": "179:28124",
+      "index": 2,
+      "name": "모란 실버 브랜드 선택",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "179:28588",
+      "index": 6,
+      "name": "프로필",
+      "disabled": false,
+      "status": "covered"
+    },
+    {
+      "screen": "179:27771",
+      "index": 7,
+      "name": "브랜드\n온결 도자\n박서연",
+      "disabled": false,
+      "status": "covered"
+    },
+    {
+      "screen": "179:28588",
+      "index": 7,
+      "name": "브랜드\n온결 도자\n박서연",
+      "disabled": false,
+      "status": "covered"
+    },
+    {
+      "screen": "1272:76071",
+      "index": 3,
+      "name": "소담 패브릭 브랜드 선택",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "179:27771",
+      "index": 8,
+      "name": "홈",
+      "disabled": false,
+      "status": "covered"
+    },
+    {
+      "screen": "179:28124",
+      "index": 3,
+      "name": "소담 패브릭 브랜드 선택",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "179:28588",
+      "index": 8,
+      "name": "홈",
+      "disabled": false,
+      "status": "covered"
+    },
+    {
+      "screen": "179:27771",
+      "index": 9,
+      "name": "프로젝트",
+      "disabled": false,
+      "status": "covered"
+    },
+    {
+      "screen": "179:28588",
+      "index": 9,
+      "name": "프로젝트",
+      "disabled": false,
+      "status": "covered"
+    },
+    {
+      "screen": "1272:76071",
+      "index": 4,
+      "name": "산책 가죽 브랜드 선택",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "179:27771",
+      "index": 10,
+      "name": "제품 관리",
+      "disabled": false,
+      "status": "covered"
+    },
+    {
+      "screen": "179:28124",
+      "index": 4,
+      "name": "산책 가죽 브랜드 선택",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "179:28588",
+      "index": 10,
+      "name": "제품 관리",
+      "disabled": false,
+      "status": "covered"
+    },
+    {
+      "screen": "179:27771",
+      "index": 11,
+      "name": "문서 관리",
+      "disabled": false,
+      "status": "covered"
+    },
+    {
+      "screen": "179:28588",
+      "index": 11,
+      "name": "문서 관리",
+      "disabled": false,
+      "status": "covered"
+    },
+    {
+      "screen": "1272:76071",
+      "index": 5,
+      "name": "브랜드 추가",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:21430",
+      "dialogs": []
+    },
+    {
+      "screen": "179:27771",
+      "index": 12,
+      "name": "일정 관리",
+      "disabled": false,
+      "status": "covered"
+    },
+    {
+      "screen": "179:28124",
+      "index": 5,
+      "name": "브랜드 추가",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:21430",
+      "dialogs": []
+    },
+    {
+      "screen": "179:28588",
+      "index": 12,
+      "name": "일정 관리",
+      "disabled": false,
+      "status": "covered"
+    },
+    {
+      "screen": "179:27771",
+      "index": 13,
+      "name": "정산 관리",
+      "disabled": false,
+      "status": "covered"
+    },
+    {
+      "screen": "1272:76071",
+      "index": 6,
+      "name": "프로필",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#1272:76071",
+      "dialogs": [
+        "내 계정"
+      ]
+    },
+    {
+      "screen": "179:28588",
+      "index": 13,
+      "name": "정산 관리",
+      "disabled": false,
+      "status": "covered"
+    },
+    {
+      "screen": "179:27771",
+      "index": 14,
+      "name": "AI 어시",
+      "disabled": false,
+      "status": "covered"
+    },
+    {
+      "screen": "179:28124",
+      "index": 6,
+      "name": "프로필",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:28124",
+      "dialogs": [
+        "내 계정"
+      ]
+    },
+    {
+      "screen": "179:27771",
+      "index": 15,
+      "name": "알림함",
+      "disabled": false,
+      "status": "covered"
+    },
+    {
+      "screen": "179:28588",
+      "index": 14,
+      "name": "AI 어시",
+      "disabled": false,
+      "status": "covered"
+    },
+    {
+      "screen": "1272:76071",
+      "index": 7,
+      "name": "브랜드\n온결 도자\n박서연",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#1372:65",
+      "dialogs": []
+    },
+    {
+      "screen": "179:27771",
+      "index": 16,
+      "name": "설정",
+      "disabled": false,
+      "status": "covered"
+    },
+    {
+      "screen": "179:28588",
+      "index": 15,
+      "name": "알림함",
+      "disabled": false,
+      "status": "covered"
+    },
+    {
+      "screen": "179:27771",
+      "index": 17,
+      "name": "설정 닫기",
+      "disabled": false,
+      "status": "covered"
+    },
+    {
+      "screen": "179:28124",
+      "index": 7,
+      "name": "브랜드\n온결 도자\n박서연",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#1372:65",
+      "dialogs": []
+    },
+    {
+      "screen": "179:28588",
+      "index": 16,
+      "name": "설정",
+      "disabled": false,
+      "status": "covered"
+    },
+    {
+      "screen": "1272:76071",
+      "index": 8,
+      "name": "홈",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "179:28588",
+      "index": 17,
+      "name": "설정 닫기",
+      "disabled": false,
+      "status": "covered"
+    },
+    {
+      "screen": "179:27771",
+      "index": 18,
+      "name": "Close control",
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "179:28124",
+      "index": 8,
+      "name": "홈",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "1272:76071",
+      "index": 9,
+      "name": "프로젝트",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15416",
+      "dialogs": []
+    },
+    {
+      "screen": "179:28588",
+      "index": 18,
+      "name": "Close control",
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "179:27771",
+      "index": 19,
+      "name": "칠보 팔찌 펀딩 상세페이지",
+      "status": "clicked",
+      "hash": "#179:28124",
+      "dialogs": []
+    },
+    {
+      "screen": "179:28124",
+      "index": 9,
+      "name": "프로젝트",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15416",
+      "dialogs": []
+    },
+    {
+      "screen": "1272:76071",
+      "index": 10,
+      "name": "제품 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:21632",
+      "dialogs": []
+    },
+    {
+      "screen": "179:28588",
+      "index": 19,
+      "name": "취소",
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "179:27771",
+      "index": 20,
+      "name": "칠보 팔찌 제품 사업계획서",
+      "status": "clicked",
+      "hash": "#179:28343",
+      "dialogs": []
+    },
+    {
+      "screen": "179:28124",
+      "index": 10,
+      "name": "제품 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:21632",
+      "dialogs": []
+    },
+    {
+      "screen": "1272:76071",
+      "index": 11,
+      "name": "문서 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:27446",
+      "dialogs": []
+    },
+    {
+      "screen": "179:28588",
+      "index": 20,
+      "name": "확인하고 반영",
+      "status": "clicked",
+      "hash": "#179:28588",
+      "dialogs": [
+        ""
+      ]
+    },
+    {
+      "screen": "179:27771",
+      "index": 21,
+      "name": "참고 자료 목록",
+      "status": "clicked",
+      "hash": "#179:27771",
+      "dialogs": [
+        "",
+        "참고 자료"
+      ]
+    },
+    {
+      "screen": "179:28124",
+      "index": 11,
+      "name": "문서 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:27446",
+      "dialogs": []
+    },
+    {
+      "screen": "1272:76071",
+      "index": 12,
+      "name": "일정 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15681",
+      "dialogs": []
+    },
+    {
+      "screen": "179:40056",
+      "index": 0,
+      "name": "워크스페이스 홈",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "184:15650",
+      "index": 0,
+      "name": "비밀번호 변경",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15650",
+      "dialogs": []
+    },
+    {
+      "screen": "179:28124",
+      "index": 12,
+      "name": "일정 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15681",
+      "dialogs": []
+    },
+    {
+      "screen": "1272:76071",
+      "index": 13,
+      "name": "정산 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:17134",
+      "dialogs": []
+    },
+    {
+      "screen": "179:40056",
+      "index": 1,
+      "name": "온결 도자 브랜드 선택",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "184:15650",
+      "index": 1,
+      "name": "회원가입",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15564",
+      "dialogs": []
+    },
+    {
+      "screen": "179:28124",
+      "index": 13,
+      "name": "정산 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:17134",
+      "dialogs": []
+    },
+    {
+      "screen": "1272:76071",
+      "index": 14,
+      "name": "AI 어시",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:22044",
+      "dialogs": []
+    },
+    {
+      "screen": "179:40056",
+      "index": 2,
+      "name": "모란 실버 브랜드 선택",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "184:15650",
+      "index": 2,
+      "name": "비밀번호 찾기",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15616",
+      "dialogs": []
+    },
+    {
+      "screen": "1272:76071",
+      "index": 15,
+      "name": "알림함",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:40006",
+      "dialogs": []
+    },
+    {
+      "screen": "179:28124",
+      "index": 14,
+      "name": "AI 어시",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:22044",
+      "dialogs": []
+    },
+    {
+      "screen": "179:40056",
+      "index": 3,
+      "name": "소담 패브릭 브랜드 선택",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "184:15650",
+      "index": 3,
+      "name": "로컬 작업 시작",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "179:28124",
+      "index": 15,
+      "name": "알림함",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:40006",
+      "dialogs": []
+    },
+    {
+      "screen": "1272:76071",
+      "index": 16,
+      "name": "설정",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#299:23402",
+      "dialogs": []
+    },
+    {
+      "screen": "179:40056",
+      "index": 4,
+      "name": "산책 가죽 브랜드 선택",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "179:28124",
+      "index": 16,
+      "name": "설정",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#299:23402",
+      "dialogs": []
+    },
+    {
+      "screen": "1272:76071",
+      "index": 17,
+      "name": "브랜드 등록",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:21430",
+      "dialogs": []
+    },
+    {
+      "screen": "184:15862",
+      "index": 0,
+      "name": "워크스페이스 홈",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "179:40056",
+      "index": 5,
+      "name": "브랜드 추가",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:21430",
+      "dialogs": []
+    },
+    {
+      "screen": "179:28124",
+      "index": 17,
+      "name": "문서 관리",
+      "status": "clicked",
+      "hash": "#179:27446",
+      "dialogs": []
+    },
+    {
+      "screen": "1272:76071",
+      "index": 18,
+      "name": "제품 정보 정리\n시작하기 →",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:21680",
+      "dialogs": []
+    },
+    {
+      "screen": "184:15862",
+      "index": 1,
+      "name": "온결 도자 브랜드 선택",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "179:40056",
+      "index": 6,
+      "name": "프로필",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:40056",
+      "dialogs": [
+        "내 계정"
+      ]
+    },
+    {
+      "screen": "1272:76071",
+      "index": 19,
+      "name": "펀딩 페이지 작성\n시작하기 →",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:27912",
+      "dialogs": []
+    },
+    {
+      "screen": "179:28124",
+      "index": 18,
+      "name": "구성·제품 변경",
+      "status": "clicked",
+      "hash": "#337:25115",
+      "dialogs": [
+        ""
+      ]
+    },
+    {
+      "screen": "184:15862",
+      "index": 2,
+      "name": "모란 실버 브랜드 선택",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "179:40056",
+      "index": 7,
+      "name": "브랜드\n온결 도자\n박서연",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#1372:65",
+      "dialogs": []
+    },
+    {
+      "screen": "1272:76071",
+      "index": 20,
+      "name": "프로젝트 사업계획서\n시작하기 →",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:27912",
+      "dialogs": []
+    },
+    {
+      "screen": "179:28124",
+      "index": 19,
+      "name": "검토하기",
+      "status": "clicked",
+      "hash": "#179:34540",
+      "dialogs": [
+        ""
+      ]
+    },
+    {
+      "screen": "184:15862",
+      "index": 3,
+      "name": "소담 패브릭 브랜드 선택",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "179:28124",
+      "index": 20,
+      "name": "변경 내용 저장됨\n\n작성 완료 2/8",
+      "status": "clicked",
+      "hash": "#179:34960",
+      "dialogs": []
+    },
+    {
+      "screen": "1272:76071",
+      "index": 21,
+      "name": "브랜드 사업계획서\n시작하기 →",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:27912",
+      "dialogs": []
+    },
+    {
+      "screen": "179:40056",
+      "index": 8,
+      "name": "홈",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "184:15862",
+      "index": 4,
+      "name": "산책 가죽 브랜드 선택",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "179:28124",
+      "index": 21,
+      "name": "2. 제품 소개",
+      "status": "clicked",
+      "hash": "#1113:49908",
+      "dialogs": []
+    },
+    {
+      "screen": "1272:76071",
+      "index": 22,
+      "name": "SNS 글 작성\n시작하기 →",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:22044",
+      "dialogs": []
+    },
+    {
+      "screen": "179:40056",
+      "index": 9,
+      "name": "프로젝트",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15416",
+      "dialogs": []
+    },
+    {
+      "screen": "184:15862",
+      "index": 5,
+      "name": "브랜드 추가",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:21430",
+      "dialogs": []
+    },
+    {
+      "screen": "1272:76071",
+      "index": 23,
+      "name": "최근 문서 이어가기",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:27446",
+      "dialogs": []
+    },
+    {
+      "screen": "179:28124",
+      "index": 22,
+      "name": "3. 특징·규격",
+      "status": "clicked",
+      "hash": "#1113:49966",
+      "dialogs": []
+    },
+    {
+      "screen": "179:40056",
+      "index": 10,
+      "name": "제품 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:21632",
+      "dialogs": []
+    },
+    {
+      "screen": "1272:76071",
+      "index": 24,
+      "name": "프로젝트 선택",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15416",
+      "dialogs": []
+    },
+    {
+      "screen": "184:15862",
+      "index": 6,
+      "name": "프로필",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15862",
+      "dialogs": [
+        "내 계정"
+      ]
+    },
+    {
+      "screen": "179:28124",
+      "index": 23,
+      "name": "4. 리워드 구성",
+      "status": "clicked",
+      "hash": "#179:28182",
+      "dialogs": []
+    },
+    {
+      "screen": "179:40056",
+      "index": 11,
+      "name": "문서 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:27446",
+      "dialogs": []
+    },
+    {
+      "screen": "1272:76071",
+      "index": 25,
+      "name": "브랜드 정보 정리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:21430",
+      "dialogs": []
+    },
+    {
+      "screen": "184:15862",
+      "index": 7,
+      "name": "브랜드\n온결 도자\n박서연",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#1372:65",
+      "dialogs": []
+    },
+    {
+      "screen": "179:28124",
+      "index": 24,
+      "name": "5. 만든 배경 · 선택",
+      "status": "clicked",
+      "hash": "#1113:50024",
+      "dialogs": []
+    },
+    {
+      "screen": "179:40056",
+      "index": 12,
+      "name": "일정 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15681",
+      "dialogs": []
+    },
+    {
+      "screen": "184:15862",
+      "index": 8,
+      "name": "홈",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "184:15965",
+      "index": 0,
+      "name": "워크스페이스 홈",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "179:28124",
+      "index": 25,
+      "name": "6. 예산 · 선택",
+      "status": "clicked",
+      "hash": "#1113:50082",
+      "dialogs": []
+    },
+    {
+      "screen": "179:40056",
+      "index": 13,
+      "name": "정산 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:17134",
+      "dialogs": []
+    },
+    {
+      "screen": "184:15965",
+      "index": 1,
+      "name": "온결 도자 브랜드 선택",
+      "disabled": false,
+      "status": "covered"
+    },
+    {
+      "screen": "179:28124",
+      "index": 26,
+      "name": "7. 제작·배송",
+      "status": "clicked",
+      "hash": "#179:28238",
+      "dialogs": []
+    },
+    {
+      "screen": "179:40056",
+      "index": 14,
+      "name": "AI 어시",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:22044",
+      "dialogs": []
+    },
+    {
+      "screen": "184:15862",
+      "index": 9,
+      "name": "프로젝트",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15416",
+      "dialogs": []
+    },
+    {
+      "screen": "184:15965",
+      "index": 2,
+      "name": "모란 실버 브랜드 선택",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "179:28124",
+      "index": 27,
+      "name": "8. 안내",
+      "status": "clicked",
+      "hash": "#1113:50140",
+      "dialogs": []
+    },
+    {
+      "screen": "179:40056",
+      "index": 15,
+      "name": "알림함",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:40006",
+      "dialogs": []
+    },
+    {
+      "screen": "184:15862",
+      "index": 10,
+      "name": "제품 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:21632",
+      "dialogs": []
+    },
+    {
+      "screen": "184:15965",
+      "index": 3,
+      "name": "소담 패브릭 브랜드 선택",
+      "disabled": false,
+      "status": "covered"
+    },
+    {
+      "screen": "179:28124",
+      "index": 28,
+      "name": "이미지 추가",
+      "status": "clicked",
+      "hash": "#179:28124",
+      "dialogs": []
+    },
+    {
+      "screen": "179:40056",
+      "index": 16,
+      "name": "설정",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#299:23402",
+      "dialogs": []
+    },
+    {
+      "screen": "184:15862",
+      "index": 11,
+      "name": "문서 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:27446",
+      "dialogs": []
+    },
+    {
+      "screen": "184:15965",
+      "index": 4,
+      "name": "산책 가죽 브랜드 선택",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "179:40056",
+      "index": 17,
+      "name": "담백한",
+      "disabled": false,
+      "status": "covered"
+    },
+    {
+      "screen": "184:15965",
+      "index": 5,
+      "name": "브랜드 추가",
+      "disabled": false,
+      "status": "covered"
+    },
+    {
+      "screen": "179:28124",
+      "index": 29,
+      "name": "선택 이미지 편집",
+      "status": "clicked",
+      "hash": "#179:28746",
+      "dialogs": []
+    },
+    {
+      "screen": "184:15862",
+      "index": 12,
+      "name": "일정 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15681",
+      "dialogs": []
+    },
+    {
+      "screen": "179:40056",
+      "index": 18,
+      "name": "따뜻한",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:40056",
+      "dialogs": []
+    },
+    {
+      "screen": "184:15965",
+      "index": 6,
+      "name": "프로필",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15965",
+      "dialogs": [
+        "내 계정"
+      ]
+    },
+    {
+      "screen": "179:28124",
+      "index": 30,
+      "name": "선택 이미지 제외",
+      "status": "clicked",
+      "hash": "#179:28124",
+      "dialogs": []
+    },
+    {
+      "screen": "184:15862",
+      "index": 13,
+      "name": "정산 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:17134",
+      "dialogs": []
+    },
+    {
+      "screen": "179:40056",
+      "index": 19,
+      "name": "전문적인",
+      "status": "clicked",
+      "hash": "#179:40056",
+      "dialogs": []
+    },
+    {
+      "screen": "184:15965",
+      "index": 7,
+      "name": "브랜드\n온결 도자\n박서연",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#1372:65",
+      "dialogs": []
+    },
+    {
+      "screen": "179:28124",
+      "index": 31,
+      "name": "항목 저장",
+      "status": "clicked",
+      "hash": "#179:28124",
+      "dialogs": []
+    },
+    {
+      "screen": "184:15862",
+      "index": 14,
+      "name": "AI 어시",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:22044",
+      "dialogs": []
+    },
+    {
+      "screen": "184:15965",
+      "index": 8,
+      "name": "홈",
+      "disabled": false,
+      "status": "covered"
+    },
+    {
+      "screen": "179:40056",
+      "index": 20,
+      "name": "경쾌한",
+      "status": "clicked",
+      "hash": "#179:40056",
+      "dialogs": []
+    },
+    {
+      "screen": "179:28124",
+      "index": 32,
+      "name": "AI 도움",
+      "status": "clicked",
+      "hash": "#179:28588",
+      "dialogs": [
+        ""
+      ]
+    },
+    {
+      "screen": "184:15862",
+      "index": 15,
+      "name": "알림함",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:40006",
+      "dialogs": []
+    },
+    {
+      "screen": "184:15965",
+      "index": 9,
+      "name": "프로젝트",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15416",
+      "dialogs": []
+    },
+    {
+      "screen": "184:15965",
+      "index": 10,
+      "name": "제품 관리",
+      "disabled": false,
+      "status": "covered"
+    },
+    {
+      "screen": "179:40056",
+      "index": 21,
+      "name": "파일 선택",
+      "status": "clicked",
+      "hash": "#179:40056",
+      "dialogs": []
+    },
+    {
+      "screen": "179:28124",
+      "index": 33,
+      "name": "이전",
+      "status": "clicked",
+      "hash": "#179:28124",
+      "dialogs": []
+    },
+    {
+      "screen": "184:15862",
+      "index": 16,
+      "name": "설정",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#299:23402",
+      "dialogs": []
+    },
+    {
+      "screen": "179:28124",
+      "index": 34,
+      "name": "다음 단계",
+      "status": "covered"
+    },
+    {
+      "screen": "184:15965",
+      "index": 11,
+      "name": "문서 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:27446",
+      "dialogs": []
+    },
+    {
+      "screen": "179:40056",
+      "index": 22,
+      "name": "파일 선택",
+      "status": "clicked",
+      "hash": "#179:40056",
+      "dialogs": []
+    },
+    {
+      "screen": "184:15862",
+      "index": 17,
+      "name": "할 일 추가",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15862",
+      "dialogs": [
+        "할 일"
+      ]
+    },
+    {
+      "screen": "184:15965",
+      "index": 12,
+      "name": "일정 관리",
+      "disabled": false,
+      "status": "covered"
+    },
+    {
+      "screen": "179:28124",
+      "index": 35,
+      "name": "참고 자료",
+      "status": "clicked",
+      "hash": "#179:28124",
+      "dialogs": [
+        "참고 자료"
+      ]
+    },
+    {
+      "screen": "179:40056",
+      "index": 23,
+      "name": "기본 정보 보기",
+      "status": "clicked",
+      "hash": "#179:21430",
+      "dialogs": []
+    },
+    {
+      "screen": "184:15862",
+      "index": 18,
+      "name": "이전 달",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15862",
+      "dialogs": []
+    },
+    {
+      "screen": "184:15965",
+      "index": 13,
+      "name": "정산 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:17134",
+      "dialogs": []
+    },
+    {
+      "screen": "179:28124",
+      "index": 36,
+      "name": "수정안 비교",
+      "status": "clicked",
+      "hash": "#179:28588",
+      "dialogs": [
+        ""
+      ]
+    },
+    {
+      "screen": "184:15965",
+      "index": 14,
+      "name": "AI 어시",
+      "disabled": false,
+      "status": "covered"
+    },
+    {
+      "screen": "179:40056",
+      "index": 24,
+      "name": "나중에 입력",
+      "status": "clicked",
+      "hash": "#299:23645",
+      "dialogs": [
+        "브랜드 설정"
+      ]
+    },
+    {
+      "screen": "184:15862",
+      "index": 19,
+      "name": "다음 달",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15862",
+      "dialogs": []
+    },
+    {
+      "screen": "184:15965",
+      "index": 15,
+      "name": "알림함",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:40006",
+      "dialogs": []
+    },
+    {
+      "screen": "179:28124",
+      "index": 37,
+      "name": "할 일로 정리",
+      "status": "clicked",
+      "hash": "#179:28124",
+      "dialogs": [
+        "할 일"
+      ]
+    },
+    {
+      "screen": "179:40056",
+      "index": 25,
+      "name": "저장",
+      "status": "clicked",
+      "hash": "#179:40056",
+      "dialogs": []
+    },
+    {
+      "screen": "184:15965",
+      "index": 16,
+      "name": "설정",
+      "disabled": false,
+      "status": "covered"
+    },
+    {
+      "screen": "184:15862",
+      "index": 20,
+      "name": "오늘",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15862",
+      "dialogs": []
+    },
+    {
+      "screen": "179:40056",
+      "index": 26,
+      "name": "Profile / full-page bottom",
+      "disabled": false,
+      "status": "covered"
+    },
+    {
+      "screen": "179:28124",
+      "index": 38,
+      "name": "보내기",
+      "status": "clicked",
+      "hash": "#179:28124",
+      "dialogs": []
+    },
+    {
+      "screen": "184:15965",
+      "index": 17,
+      "name": "할 일 추가",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15965",
+      "dialogs": [
+        "할 일"
+      ]
+    },
+    {
+      "screen": "184:15862",
+      "index": 21,
+      "name": "월",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15681",
+      "dialogs": []
+    },
+    {
+      "screen": "184:16179",
+      "index": 0,
+      "name": "워크스페이스 홈",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "184:16662",
+      "index": 0,
+      "name": "워크스페이스 홈",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "184:15965",
+      "index": 18,
+      "name": "이전 달",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15965",
+      "dialogs": []
+    },
+    {
+      "screen": "184:15862",
+      "index": 22,
+      "name": "주",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#468:33800",
+      "dialogs": []
+    },
+    {
+      "screen": "184:16179",
+      "index": 1,
+      "name": "온결 도자 브랜드 선택",
+      "disabled": false,
+      "status": "covered"
+    },
+    {
+      "screen": "184:16662",
+      "index": 1,
+      "name": "온결 도자 브랜드 선택",
+      "disabled": false,
+      "status": "covered"
+    },
+    {
+      "screen": "184:15965",
+      "index": 19,
+      "name": "다음 달",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15965",
+      "dialogs": []
+    },
+    {
+      "screen": "184:15862",
+      "index": 23,
+      "name": "목록",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15862",
+      "dialogs": []
+    },
+    {
+      "screen": "184:16179",
+      "index": 2,
+      "name": "모란 실버 브랜드 선택",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "184:16662",
+      "index": 2,
+      "name": "모란 실버 브랜드 선택",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "184:16179",
+      "index": 3,
+      "name": "소담 패브릭 브랜드 선택",
+      "disabled": false,
+      "status": "covered"
+    },
+    {
+      "screen": "184:15862",
+      "index": 24,
+      "name": "휴지통",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15862",
+      "dialogs": []
+    },
+    {
+      "screen": "184:15965",
+      "index": 20,
+      "name": "오늘",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15965",
+      "dialogs": []
+    },
+    {
+      "screen": "184:16662",
+      "index": 3,
+      "name": "소담 패브릭 브랜드 선택",
+      "disabled": false,
+      "status": "covered"
+    },
+    {
+      "screen": "184:16179",
+      "index": 4,
+      "name": "산책 가죽 브랜드 선택",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "184:15862",
+      "index": 25,
+      "name": "무광 머그 촬영",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15862",
+      "dialogs": [
+        "할 일"
+      ]
+    },
+    {
+      "screen": "184:16662",
+      "index": 4,
+      "name": "산책 가죽 브랜드 선택",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "184:15965",
+      "index": 21,
+      "name": "월",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15681",
+      "dialogs": []
+    },
+    {
+      "screen": "184:16179",
+      "index": 5,
+      "name": "브랜드 추가",
+      "disabled": false,
+      "status": "covered"
+    },
+    {
+      "screen": "184:16662",
+      "index": 5,
+      "name": "브랜드 추가",
+      "disabled": false,
+      "status": "covered"
+    },
+    {
+      "screen": "184:15965",
+      "index": 22,
+      "name": "주",
+      "disabled": false,
+      "status": "covered"
+    },
+    {
+      "screen": "184:15862",
+      "index": 26,
+      "name": "할 일 추가",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15862",
+      "dialogs": [
+        "할 일"
+      ]
+    },
+    {
+      "screen": "184:16179",
+      "index": 6,
+      "name": "프로필",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:16179",
+      "dialogs": [
+        "내 계정"
+      ]
+    },
+    {
+      "screen": "184:15965",
+      "index": 23,
+      "name": "목록",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15862",
+      "dialogs": []
+    },
+    {
+      "screen": "184:16662",
+      "index": 6,
+      "name": "프로필",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:16662",
+      "dialogs": [
+        "내 계정"
+      ]
+    },
+    {
+      "screen": "184:16846",
+      "index": 0,
+      "name": "워크스페이스 홈",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "184:16179",
+      "index": 7,
+      "name": "브랜드\n온결 도자\n박서연",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#1372:65",
+      "dialogs": []
+    },
+    {
+      "screen": "184:15965",
+      "index": 24,
+      "name": "휴지통",
+      "disabled": false,
+      "status": "covered"
+    },
+    {
+      "screen": "184:15965",
+      "index": 25,
+      "name": "",
+      "disabled": true,
+      "status": "disabled"
+    },
+    {
+      "screen": "184:16662",
+      "index": 7,
+      "name": "브랜드\n온결 도자\n박서연",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#1372:65",
+      "dialogs": []
+    },
+    {
+      "screen": "184:16179",
+      "index": 8,
+      "name": "홈",
+      "disabled": false,
+      "status": "covered"
+    },
+    {
+      "screen": "184:16846",
+      "index": 1,
+      "name": "온결 도자 브랜드 선택",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "184:15965",
+      "index": 26,
+      "name": "1",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15965",
+      "dialogs": []
+    },
+    {
+      "screen": "184:16662",
+      "index": 8,
+      "name": "홈",
+      "disabled": false,
+      "status": "covered"
+    },
+    {
+      "screen": "184:16179",
+      "index": 9,
+      "name": "프로젝트",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15416",
+      "dialogs": []
+    },
+    {
+      "screen": "184:16846",
+      "index": 2,
+      "name": "모란 실버 브랜드 선택",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "184:15965",
+      "index": 27,
+      "name": "2",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15965",
+      "dialogs": []
+    },
+    {
+      "screen": "184:16179",
+      "index": 10,
+      "name": "제품 관리",
+      "disabled": false,
+      "status": "covered"
+    },
+    {
+      "screen": "184:16662",
+      "index": 9,
+      "name": "프로젝트",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15416",
+      "dialogs": []
+    },
+    {
+      "screen": "184:16662",
+      "index": 10,
+      "name": "제품 관리",
+      "disabled": false,
+      "status": "covered"
+    },
+    {
+      "screen": "184:16846",
+      "index": 3,
+      "name": "소담 패브릭 브랜드 선택",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "184:15965",
+      "index": 28,
+      "name": "3",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15965",
+      "dialogs": []
+    },
+    {
+      "screen": "184:16179",
+      "index": 11,
+      "name": "문서 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:27446",
+      "dialogs": []
+    },
+    {
+      "screen": "184:16662",
+      "index": 11,
+      "name": "문서 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:27446",
+      "dialogs": []
+    },
+    {
+      "screen": "184:16179",
+      "index": 12,
+      "name": "일정 관리",
+      "disabled": false,
+      "status": "covered"
+    },
+    {
+      "screen": "184:16846",
+      "index": 4,
+      "name": "산책 가죽 브랜드 선택",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "184:15965",
+      "index": 29,
+      "name": "4",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15965",
+      "dialogs": []
+    },
+    {
+      "screen": "184:16662",
+      "index": 12,
+      "name": "일정 관리",
+      "disabled": false,
+      "status": "covered"
+    },
+    {
+      "screen": "184:16179",
+      "index": 13,
+      "name": "정산 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:17134",
+      "dialogs": []
+    },
+    {
+      "screen": "184:16846",
+      "index": 5,
+      "name": "브랜드 추가",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:21430",
+      "dialogs": []
+    },
+    {
+      "screen": "184:15965",
+      "index": 30,
+      "name": "5",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15965",
+      "dialogs": []
+    },
+    {
+      "screen": "184:16662",
+      "index": 13,
+      "name": "정산 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:17134",
+      "dialogs": []
+    },
+    {
+      "screen": "184:16179",
+      "index": 14,
+      "name": "AI 어시",
+      "disabled": false,
+      "status": "covered"
+    },
+    {
+      "screen": "184:16662",
+      "index": 14,
+      "name": "AI 어시",
+      "disabled": false,
+      "status": "covered"
+    },
+    {
+      "screen": "184:16846",
+      "index": 6,
+      "name": "프로필",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:16846",
+      "dialogs": [
+        "내 계정"
+      ]
+    },
+    {
+      "screen": "184:15965",
+      "index": 31,
+      "name": "6",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15965",
+      "dialogs": []
+    },
+    {
+      "screen": "184:16179",
+      "index": 15,
+      "name": "알림함",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:40006",
+      "dialogs": []
+    },
+    {
+      "screen": "184:16179",
+      "index": 16,
+      "name": "설정",
+      "disabled": false,
+      "status": "covered"
+    },
+    {
+      "screen": "184:16662",
+      "index": 15,
+      "name": "알림함",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:40006",
+      "dialogs": []
+    },
+    {
+      "screen": "184:16846",
+      "index": 7,
+      "name": "브랜드\n온결 도자\n박서연",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#1372:65",
+      "dialogs": []
+    },
+    {
+      "screen": "184:15965",
+      "index": 32,
+      "name": "7",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15965",
+      "dialogs": []
+    },
+    {
+      "screen": "184:16662",
+      "index": 16,
+      "name": "설정",
+      "disabled": false,
+      "status": "covered"
+    },
+    {
+      "screen": "184:16179",
+      "index": 17,
+      "name": "할 일 추가",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:16179",
+      "dialogs": [
+        "할 일"
+      ]
+    },
+    {
+      "screen": "184:16846",
+      "index": 8,
+      "name": "홈",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "184:15965",
+      "index": 33,
+      "name": "8",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15965",
+      "dialogs": []
+    },
+    {
+      "screen": "184:16662",
+      "index": 17,
+      "name": "할 일 추가",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:16662",
+      "dialogs": [
+        "할 일"
+      ]
+    },
+    {
+      "screen": "184:16179",
+      "index": 18,
+      "name": "이전 달",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:16179",
+      "dialogs": []
+    },
+    {
+      "screen": "184:16846",
+      "index": 9,
+      "name": "프로젝트",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15416",
+      "dialogs": []
+    },
+    {
+      "screen": "184:15965",
+      "index": 34,
+      "name": "9",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15965",
+      "dialogs": []
+    },
+    {
+      "screen": "184:16662",
+      "index": 18,
+      "name": "이전 달",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:16662",
+      "dialogs": []
+    },
+    {
+      "screen": "184:16179",
+      "index": 19,
+      "name": "다음 달",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:16179",
+      "dialogs": []
+    },
+    {
+      "screen": "184:16846",
+      "index": 10,
+      "name": "제품 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:21632",
+      "dialogs": []
+    },
+    {
+      "screen": "184:16662",
+      "index": 19,
+      "name": "다음 달",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:16662",
+      "dialogs": []
+    },
+    {
+      "screen": "184:15965",
+      "index": 35,
+      "name": "10\n무광 머그 촬영",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15965",
+      "dialogs": []
+    },
+    {
+      "screen": "184:16179",
+      "index": 20,
+      "name": "오늘",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:16179",
+      "dialogs": []
+    },
+    {
+      "screen": "184:16846",
+      "index": 11,
+      "name": "문서 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:27446",
+      "dialogs": []
+    },
+    {
+      "screen": "184:16662",
+      "index": 20,
+      "name": "오늘",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:16662",
+      "dialogs": []
+    },
+    {
+      "screen": "184:15965",
+      "index": 36,
+      "name": "11",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15965",
+      "dialogs": []
+    },
+    {
+      "screen": "184:16179",
+      "index": 21,
+      "name": "월",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15681",
+      "dialogs": []
+    },
+    {
+      "screen": "184:16846",
+      "index": 12,
+      "name": "일정 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15681",
+      "dialogs": []
+    },
+    {
+      "screen": "184:16662",
+      "index": 21,
+      "name": "월",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15681",
+      "dialogs": []
+    },
+    {
+      "screen": "184:15965",
+      "index": 37,
+      "name": "12",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15965",
+      "dialogs": []
+    },
+    {
+      "screen": "184:16179",
+      "index": 22,
+      "name": "주",
+      "disabled": false,
+      "status": "covered"
+    },
+    {
+      "screen": "184:16662",
+      "index": 22,
+      "name": "주",
+      "disabled": false,
+      "status": "covered"
+    },
+    {
+      "screen": "184:16846",
+      "index": 13,
+      "name": "정산 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:17134",
+      "dialogs": []
+    },
+    {
+      "screen": "184:15965",
+      "index": 38,
+      "name": "13",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15965",
+      "dialogs": []
+    },
+    {
+      "screen": "184:16179",
+      "index": 23,
+      "name": "목록",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15862",
+      "dialogs": []
+    },
+    {
+      "screen": "184:16662",
+      "index": 23,
+      "name": "목록",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15862",
+      "dialogs": []
+    },
+    {
+      "screen": "184:16846",
+      "index": 14,
+      "name": "AI 어시",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:22044",
+      "dialogs": []
+    },
+    {
+      "screen": "184:16179",
+      "index": 24,
+      "name": "휴지통",
+      "disabled": false,
+      "status": "covered"
+    },
+    {
+      "screen": "184:16179",
+      "index": 25,
+      "name": "",
+      "disabled": true,
+      "status": "disabled"
+    },
+    {
+      "screen": "184:15965",
+      "index": 39,
+      "name": "14",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15965",
+      "dialogs": []
+    },
+    {
+      "screen": "184:16662",
+      "index": 24,
+      "name": "휴지통",
+      "disabled": false,
+      "status": "covered"
+    },
+    {
+      "screen": "184:16662",
+      "index": 25,
+      "name": "",
+      "disabled": true,
+      "status": "disabled"
+    },
+    {
+      "screen": "184:16846",
+      "index": 15,
+      "name": "알림함",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:40006",
+      "dialogs": []
+    },
+    {
+      "screen": "184:16179",
+      "index": 26,
+      "name": "1",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:16179",
+      "dialogs": []
+    },
+    {
+      "screen": "184:15965",
+      "index": 40,
+      "name": "15",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15965",
+      "dialogs": []
+    },
+    {
+      "screen": "184:16662",
+      "index": 26,
+      "name": "1",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:16662",
+      "dialogs": []
+    },
+    {
+      "screen": "184:16846",
+      "index": 16,
+      "name": "설정",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#299:23402",
+      "dialogs": []
+    },
+    {
+      "screen": "184:16179",
+      "index": 27,
+      "name": "2",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:16179",
+      "dialogs": []
+    },
+    {
+      "screen": "184:15965",
+      "index": 41,
+      "name": "16",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15965",
+      "dialogs": []
+    },
+    {
+      "screen": "184:16662",
+      "index": 27,
+      "name": "2",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:16662",
+      "dialogs": []
+    },
+    {
+      "screen": "184:16846",
+      "index": 17,
+      "name": "할 일 추가",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:16846",
+      "dialogs": [
+        "할 일"
+      ]
+    },
+    {
+      "screen": "184:16179",
+      "index": 28,
+      "name": "3",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:16179",
+      "dialogs": []
+    },
+    {
+      "screen": "184:15965",
+      "index": 42,
+      "name": "17",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15965",
+      "dialogs": []
+    },
+    {
+      "screen": "184:16662",
+      "index": 28,
+      "name": "3",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:16662",
+      "dialogs": []
+    },
+    {
+      "screen": "184:16846",
+      "index": 18,
+      "name": "이전 달",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:16846",
+      "dialogs": []
+    },
+    {
+      "screen": "184:16179",
+      "index": 29,
+      "name": "4",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:16179",
+      "dialogs": []
+    },
+    {
+      "screen": "184:15965",
+      "index": 43,
+      "name": "18",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15965",
+      "dialogs": []
+    },
+    {
+      "screen": "184:16662",
+      "index": 29,
+      "name": "4",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:16662",
+      "dialogs": []
+    },
+    {
+      "screen": "184:16846",
+      "index": 19,
+      "name": "다음 달",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:16846",
+      "dialogs": []
+    },
+    {
+      "screen": "184:16179",
+      "index": 30,
+      "name": "5",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:16179",
+      "dialogs": []
+    },
+    {
+      "screen": "184:15965",
+      "index": 44,
+      "name": "19",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15965",
+      "dialogs": []
+    },
+    {
+      "screen": "184:16662",
+      "index": 30,
+      "name": "5",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:16662",
+      "dialogs": []
+    },
+    {
+      "screen": "184:16846",
+      "index": 20,
+      "name": "오늘",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:16846",
+      "dialogs": []
+    },
+    {
+      "screen": "184:16179",
+      "index": 31,
+      "name": "6",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:16179",
+      "dialogs": []
+    },
+    {
+      "screen": "184:15965",
+      "index": 45,
+      "name": "20",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15965",
+      "dialogs": []
+    },
+    {
+      "screen": "184:16662",
+      "index": 31,
+      "name": "6",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:16662",
+      "dialogs": []
+    },
+    {
+      "screen": "184:16846",
+      "index": 21,
+      "name": "월",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15681",
+      "dialogs": []
+    },
+    {
+      "screen": "184:16179",
+      "index": 32,
+      "name": "7",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:16179",
+      "dialogs": []
+    },
+    {
+      "screen": "184:15965",
+      "index": 46,
+      "name": "21",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15965",
+      "dialogs": []
+    },
+    {
+      "screen": "184:16662",
+      "index": 32,
+      "name": "7",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:16662",
+      "dialogs": []
+    },
+    {
+      "screen": "184:16846",
+      "index": 22,
+      "name": "주",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#468:33800",
+      "dialogs": []
+    },
+    {
+      "screen": "184:16179",
+      "index": 33,
+      "name": "8",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:16179",
+      "dialogs": []
+    },
+    {
+      "screen": "184:15965",
+      "index": 47,
+      "name": "22",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15965",
+      "dialogs": []
+    },
+    {
+      "screen": "184:16662",
+      "index": 33,
+      "name": "8",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:16662",
+      "dialogs": []
+    },
+    {
+      "screen": "184:16846",
+      "index": 23,
+      "name": "목록",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15862",
+      "dialogs": []
+    },
+    {
+      "screen": "184:16179",
+      "index": 34,
+      "name": "9",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:16179",
+      "dialogs": []
+    },
+    {
+      "screen": "184:15965",
+      "index": 48,
+      "name": "23",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15965",
+      "dialogs": []
+    },
+    {
+      "screen": "184:16662",
+      "index": 34,
+      "name": "9",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:16662",
+      "dialogs": []
+    },
+    {
+      "screen": "184:16846",
+      "index": 24,
+      "name": "휴지통",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:16846",
+      "dialogs": []
+    },
+    {
+      "screen": "184:16179",
+      "index": 35,
+      "name": "10\n무광 머그 촬영",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:16179",
+      "dialogs": []
+    },
+    {
+      "screen": "184:15965",
+      "index": 49,
+      "name": "24",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15965",
+      "dialogs": []
+    },
+    {
+      "screen": "184:16662",
+      "index": 35,
+      "name": "10\n무광 머그 촬영",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:16662",
+      "dialogs": []
+    },
+    {
+      "screen": "184:16846",
+      "index": 25,
+      "name": "할 일 추가",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:16846",
+      "dialogs": [
+        "할 일"
+      ]
+    },
+    {
+      "screen": "184:16179",
+      "index": 36,
+      "name": "11",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:16179",
+      "dialogs": []
+    },
+    {
+      "screen": "184:15965",
+      "index": 50,
+      "name": "25",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15965",
+      "dialogs": []
+    },
+    {
+      "screen": "184:16662",
+      "index": 36,
+      "name": "11",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:16662",
+      "dialogs": []
+    },
+    {
+      "screen": "468:33800",
+      "index": 0,
+      "name": "워크스페이스 홈",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "184:16179",
+      "index": 37,
+      "name": "12",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:16179",
+      "dialogs": []
+    },
+    {
+      "screen": "184:15965",
+      "index": 51,
+      "name": "26",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15965",
+      "dialogs": []
+    },
+    {
+      "screen": "184:16662",
+      "index": 37,
+      "name": "12",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:16662",
+      "dialogs": []
+    },
+    {
+      "screen": "468:33800",
+      "index": 1,
+      "name": "온결 도자 브랜드 선택",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "184:16179",
+      "index": 38,
+      "name": "13",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:16179",
+      "dialogs": []
+    },
+    {
+      "screen": "184:15965",
+      "index": 52,
+      "name": "27",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15965",
+      "dialogs": []
+    },
+    {
+      "screen": "184:16662",
+      "index": 38,
+      "name": "13",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:16662",
+      "dialogs": []
+    },
+    {
+      "screen": "468:33800",
+      "index": 2,
+      "name": "모란 실버 브랜드 선택",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "184:16179",
+      "index": 39,
+      "name": "14",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:16179",
+      "dialogs": []
+    },
+    {
+      "screen": "184:15965",
+      "index": 53,
+      "name": "28",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15965",
+      "dialogs": []
+    },
+    {
+      "screen": "184:16662",
+      "index": 39,
+      "name": "14",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:16662",
+      "dialogs": []
+    },
+    {
+      "screen": "468:33800",
+      "index": 3,
+      "name": "소담 패브릭 브랜드 선택",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "184:16179",
+      "index": 40,
+      "name": "15",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:16179",
+      "dialogs": []
+    },
+    {
+      "screen": "184:15965",
+      "index": 54,
+      "name": "29",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15965",
+      "dialogs": []
+    },
+    {
+      "screen": "184:16662",
+      "index": 40,
+      "name": "15",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:16662",
+      "dialogs": []
+    },
+    {
+      "screen": "468:33800",
+      "index": 4,
+      "name": "산책 가죽 브랜드 선택",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "184:16179",
+      "index": 41,
+      "name": "16",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:16179",
+      "dialogs": []
+    },
+    {
+      "screen": "184:15965",
+      "index": 55,
+      "name": "30",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15965",
+      "dialogs": []
+    },
+    {
+      "screen": "184:16662",
+      "index": 41,
+      "name": "16",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:16662",
+      "dialogs": []
+    },
+    {
+      "screen": "468:33800",
+      "index": 5,
+      "name": "브랜드 추가",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:21430",
+      "dialogs": []
+    },
+    {
+      "screen": "184:16179",
+      "index": 42,
+      "name": "17",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:16179",
+      "dialogs": []
+    },
+    {
+      "screen": "184:15965",
+      "index": 56,
+      "name": "31",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15965",
+      "dialogs": []
+    },
+    {
+      "screen": "184:15965",
+      "index": 57,
+      "name": "",
+      "disabled": true,
+      "status": "disabled"
+    },
+    {
+      "screen": "184:15965",
+      "index": 58,
+      "name": "",
+      "disabled": true,
+      "status": "disabled"
+    },
+    {
+      "screen": "184:15965",
+      "index": 59,
+      "name": "",
+      "disabled": true,
+      "status": "disabled"
+    },
+    {
+      "screen": "184:16662",
+      "index": 42,
+      "name": "17",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:16662",
+      "dialogs": []
+    },
+    {
+      "screen": "468:33800",
+      "index": 6,
+      "name": "프로필",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#468:33800",
+      "dialogs": [
+        "내 계정"
+      ]
+    },
+    {
+      "screen": "184:16179",
+      "index": 43,
+      "name": "18",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:16179",
+      "dialogs": []
+    },
+    {
+      "screen": "184:15965",
+      "index": 60,
+      "name": "할 일 추가",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15965",
+      "dialogs": [
+        "할 일"
+      ]
+    },
+    {
+      "screen": "184:16662",
+      "index": 43,
+      "name": "18",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:16662",
+      "dialogs": []
+    },
+    {
+      "screen": "468:33800",
+      "index": 7,
+      "name": "브랜드\n온결 도자\n박서연",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#1372:65",
+      "dialogs": []
+    },
+    {
+      "screen": "184:16179",
+      "index": 44,
+      "name": "19",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:16179",
+      "dialogs": []
+    },
+    {
+      "screen": "545:43199",
+      "index": 0,
+      "name": "워크스페이스 홈",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "184:16662",
+      "index": 44,
+      "name": "19",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:16662",
+      "dialogs": []
+    },
+    {
+      "screen": "468:33800",
+      "index": 8,
+      "name": "홈",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "184:16179",
+      "index": 45,
+      "name": "20",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:16179",
+      "dialogs": []
+    },
+    {
+      "screen": "545:43199",
+      "index": 1,
+      "name": "온결 도자 브랜드 선택",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "184:16662",
+      "index": 45,
+      "name": "20",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:16662",
+      "dialogs": []
+    },
+    {
+      "screen": "468:33800",
+      "index": 9,
+      "name": "프로젝트",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15416",
+      "dialogs": []
+    },
+    {
+      "screen": "184:16179",
+      "index": 46,
+      "name": "21",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:16179",
+      "dialogs": []
+    },
+    {
+      "screen": "545:43199",
+      "index": 2,
+      "name": "모란 실버 브랜드 선택",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "184:16662",
+      "index": 46,
+      "name": "21",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:16662",
+      "dialogs": []
+    },
+    {
+      "screen": "468:33800",
+      "index": 10,
+      "name": "제품 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:21632",
+      "dialogs": []
+    },
+    {
+      "screen": "184:16179",
+      "index": 47,
+      "name": "22",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:16179",
+      "dialogs": []
+    },
+    {
+      "screen": "545:43199",
+      "index": 3,
+      "name": "소담 패브릭 브랜드 선택",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "184:16662",
+      "index": 47,
+      "name": "22",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:16662",
+      "dialogs": []
+    },
+    {
+      "screen": "468:33800",
+      "index": 11,
+      "name": "문서 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:27446",
+      "dialogs": []
+    },
+    {
+      "screen": "184:16179",
+      "index": 48,
+      "name": "23",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:16179",
+      "dialogs": []
+    },
+    {
+      "screen": "545:43199",
+      "index": 4,
+      "name": "산책 가죽 브랜드 선택",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "184:16662",
+      "index": 48,
+      "name": "23",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:16662",
+      "dialogs": []
+    },
+    {
+      "screen": "468:33800",
+      "index": 12,
+      "name": "일정 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15681",
+      "dialogs": []
+    },
+    {
+      "screen": "184:16179",
+      "index": 49,
+      "name": "24",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:16179",
+      "dialogs": []
+    },
+    {
+      "screen": "545:43199",
+      "index": 5,
+      "name": "브랜드 추가",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:21430",
+      "dialogs": []
+    },
+    {
+      "screen": "184:16662",
+      "index": 49,
+      "name": "24",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:16662",
+      "dialogs": []
+    },
+    {
+      "screen": "468:33800",
+      "index": 13,
+      "name": "정산 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:17134",
+      "dialogs": []
+    },
+    {
+      "screen": "184:16179",
+      "index": 50,
+      "name": "25",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:16179",
+      "dialogs": []
+    },
+    {
+      "screen": "545:43199",
+      "index": 6,
+      "name": "프로필",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#545:43199",
+      "dialogs": [
+        "내 계정"
+      ]
+    },
+    {
+      "screen": "184:16662",
+      "index": 50,
+      "name": "25",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:16662",
+      "dialogs": []
+    },
+    {
+      "screen": "468:33800",
+      "index": 14,
+      "name": "AI 어시",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:22044",
+      "dialogs": []
+    },
+    {
+      "screen": "184:16179",
+      "index": 51,
+      "name": "26",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:16179",
+      "dialogs": []
+    },
+    {
+      "screen": "545:43199",
+      "index": 7,
+      "name": "브랜드\n온결 도자\n박서연",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#1372:65",
+      "dialogs": []
+    },
+    {
+      "screen": "468:33800",
+      "index": 15,
+      "name": "알림함",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:40006",
+      "dialogs": []
+    },
+    {
+      "screen": "184:16662",
+      "index": 51,
+      "name": "26",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:16662",
+      "dialogs": []
+    },
+    {
+      "screen": "184:16179",
+      "index": 52,
+      "name": "27",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:16179",
+      "dialogs": []
+    },
+    {
+      "screen": "545:43199",
+      "index": 8,
+      "name": "홈",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "468:33800",
+      "index": 16,
+      "name": "설정",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#299:23402",
+      "dialogs": []
+    },
+    {
+      "screen": "184:16662",
+      "index": 52,
+      "name": "27",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:16662",
+      "dialogs": []
+    },
+    {
+      "screen": "184:16179",
+      "index": 53,
+      "name": "28",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:16179",
+      "dialogs": []
+    },
+    {
+      "screen": "545:43199",
+      "index": 9,
+      "name": "프로젝트",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15416",
+      "dialogs": []
+    },
+    {
+      "screen": "468:33800",
+      "index": 17,
+      "name": "할 일 추가",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#468:33800",
+      "dialogs": [
+        "할 일"
+      ]
+    },
+    {
+      "screen": "184:16662",
+      "index": 53,
+      "name": "28",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:16662",
+      "dialogs": []
+    },
+    {
+      "screen": "184:16179",
+      "index": 54,
+      "name": "29",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:16179",
+      "dialogs": []
+    },
+    {
+      "screen": "545:43199",
+      "index": 10,
+      "name": "제품 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:21632",
+      "dialogs": []
+    },
+    {
+      "screen": "468:33800",
+      "index": 18,
+      "name": "이전 달",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#468:33800",
+      "dialogs": []
+    },
+    {
+      "screen": "184:16662",
+      "index": 54,
+      "name": "29",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:16662",
+      "dialogs": []
+    },
+    {
+      "screen": "184:16179",
+      "index": 55,
+      "name": "30",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:16179",
+      "dialogs": []
+    },
+    {
+      "screen": "545:43199",
+      "index": 11,
+      "name": "문서 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:27446",
+      "dialogs": []
+    },
+    {
+      "screen": "468:33800",
+      "index": 19,
+      "name": "다음 달",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#468:33800",
+      "dialogs": []
+    },
+    {
+      "screen": "184:16662",
+      "index": 55,
+      "name": "30",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:16662",
+      "dialogs": []
+    },
+    {
+      "screen": "184:16179",
+      "index": 56,
+      "name": "31",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:16179",
+      "dialogs": []
+    },
+    {
+      "screen": "184:16179",
+      "index": 57,
+      "name": "",
+      "disabled": true,
+      "status": "disabled"
+    },
+    {
+      "screen": "184:16179",
+      "index": 58,
+      "name": "",
+      "disabled": true,
+      "status": "disabled"
+    },
+    {
+      "screen": "184:16179",
+      "index": 59,
+      "name": "",
+      "disabled": true,
+      "status": "disabled"
+    },
+    {
+      "screen": "545:43199",
+      "index": 12,
+      "name": "일정 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15681",
+      "dialogs": []
+    },
+    {
+      "screen": "468:33800",
+      "index": 20,
+      "name": "오늘",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#468:33800",
+      "dialogs": []
+    },
+    {
+      "screen": "184:16662",
+      "index": 56,
+      "name": "31",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:16662",
+      "dialogs": []
+    },
+    {
+      "screen": "184:16662",
+      "index": 57,
+      "name": "",
+      "disabled": true,
+      "status": "disabled"
+    },
+    {
+      "screen": "184:16662",
+      "index": 58,
+      "name": "",
+      "disabled": true,
+      "status": "disabled"
+    },
+    {
+      "screen": "184:16662",
+      "index": 59,
+      "name": "",
+      "disabled": true,
+      "status": "disabled"
+    },
+    {
+      "screen": "184:16179",
+      "index": 60,
+      "name": "할 일 추가",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:16179",
+      "dialogs": [
+        "할 일"
+      ]
+    },
+    {
+      "screen": "545:43199",
+      "index": 13,
+      "name": "정산 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:17134",
+      "dialogs": []
+    },
+    {
+      "screen": "468:33800",
+      "index": 21,
+      "name": "월",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15681",
+      "dialogs": []
+    },
+    {
+      "screen": "184:16662",
+      "index": 60,
+      "name": "할 일 추가",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:16662",
+      "dialogs": [
+        "할 일"
+      ]
+    },
+    {
+      "screen": "184:17828",
+      "index": 0,
+      "name": "워크스페이스 홈",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "545:43199",
+      "index": 14,
+      "name": "AI 어시",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:22044",
+      "dialogs": []
+    },
+    {
+      "screen": "468:33800",
+      "index": 22,
+      "name": "주",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#468:33800",
+      "dialogs": []
+    },
+    {
+      "screen": "184:17828",
+      "index": 1,
+      "name": "온결 도자 브랜드 선택",
+      "disabled": false,
+      "status": "covered"
+    },
+    {
+      "screen": "299:23560",
+      "index": 0,
+      "name": "워크스페이스 홈",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "545:43199",
+      "index": 15,
+      "name": "알림함",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:40006",
+      "dialogs": []
+    },
+    {
+      "screen": "468:33800",
+      "index": 23,
+      "name": "목록",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15862",
+      "dialogs": []
+    },
+    {
+      "screen": "184:17828",
+      "index": 2,
+      "name": "모란 실버 브랜드 선택",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "299:23560",
+      "index": 1,
+      "name": "온결 도자 브랜드 선택",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "545:43199",
+      "index": 16,
+      "name": "설정",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#299:23402",
+      "dialogs": []
+    },
+    {
+      "screen": "184:17828",
+      "index": 3,
+      "name": "소담 패브릭 브랜드 선택",
+      "disabled": false,
+      "status": "covered"
+    },
+    {
+      "screen": "468:33800",
+      "index": 24,
+      "name": "휴지통",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#468:33800",
+      "dialogs": []
+    },
+    {
+      "screen": "299:23560",
+      "index": 2,
+      "name": "모란 실버 브랜드 선택",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "545:43199",
+      "index": 17,
+      "name": "할 일 추가",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#545:43199",
+      "dialogs": [
+        "할 일"
+      ]
+    },
+    {
+      "screen": "468:33800",
+      "index": 25,
+      "name": "7",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#468:33800",
+      "dialogs": []
+    },
+    {
+      "screen": "184:17828",
+      "index": 4,
+      "name": "산책 가죽 브랜드 선택",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "299:23560",
+      "index": 3,
+      "name": "소담 패브릭 브랜드 선택",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "184:17828",
+      "index": 5,
+      "name": "브랜드 추가",
+      "disabled": false,
+      "status": "covered"
+    },
+    {
+      "screen": "545:43199",
+      "index": 18,
+      "name": "이전 달",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#545:43199",
+      "dialogs": []
+    },
+    {
+      "screen": "468:33800",
+      "index": 26,
+      "name": "8",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#468:33800",
+      "dialogs": []
+    },
+    {
+      "screen": "299:23560",
+      "index": 4,
+      "name": "산책 가죽 브랜드 선택",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "184:17828",
+      "index": 6,
+      "name": "프로필",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:17828",
+      "dialogs": [
+        "내 계정"
+      ]
+    },
+    {
+      "screen": "468:33800",
+      "index": 27,
+      "name": "9",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#468:33800",
+      "dialogs": []
+    },
+    {
+      "screen": "545:43199",
+      "index": 19,
+      "name": "다음 달",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#545:43199",
+      "dialogs": []
+    },
+    {
+      "screen": "299:23560",
+      "index": 5,
+      "name": "브랜드 추가",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:21430",
+      "dialogs": []
+    },
+    {
+      "screen": "184:17828",
+      "index": 7,
+      "name": "브랜드\n온결 도자\n박서연",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#1372:65",
+      "dialogs": []
+    },
+    {
+      "screen": "468:33800",
+      "index": 28,
+      "name": "10\n무광 머그 촬영",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#468:33800",
+      "dialogs": []
+    },
+    {
+      "screen": "545:43199",
+      "index": 20,
+      "name": "오늘",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#545:43199",
+      "dialogs": []
+    },
+    {
+      "screen": "184:17828",
+      "index": 8,
+      "name": "홈",
+      "disabled": false,
+      "status": "covered"
+    },
+    {
+      "screen": "299:23560",
+      "index": 6,
+      "name": "프로필",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#299:23560",
+      "dialogs": [
+        "내 계정"
+      ]
+    },
+    {
+      "screen": "468:33800",
+      "index": 29,
+      "name": "11",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#468:33800",
+      "dialogs": []
+    },
+    {
+      "screen": "545:43199",
+      "index": 21,
+      "name": "월",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15681",
+      "dialogs": []
+    },
+    {
+      "screen": "184:17828",
+      "index": 9,
+      "name": "프로젝트",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15416",
+      "dialogs": []
+    },
+    {
+      "screen": "299:23560",
+      "index": 7,
+      "name": "브랜드\n온결 도자\n박서연",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#1372:65",
+      "dialogs": []
+    },
+    {
+      "screen": "184:17828",
+      "index": 10,
+      "name": "제품 관리",
+      "disabled": false,
+      "status": "covered"
+    },
+    {
+      "screen": "468:33800",
+      "index": 30,
+      "name": "12",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#468:33800",
+      "dialogs": []
+    },
+    {
+      "screen": "545:43199",
+      "index": 22,
+      "name": "주",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#468:33800",
+      "dialogs": []
+    },
+    {
+      "screen": "299:23560",
+      "index": 8,
+      "name": "홈",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "184:17828",
+      "index": 11,
+      "name": "문서 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:27446",
+      "dialogs": []
+    },
+    {
+      "screen": "468:33800",
+      "index": 31,
+      "name": "13",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#468:33800",
+      "dialogs": []
+    },
+    {
+      "screen": "545:43199",
+      "index": 23,
+      "name": "목록",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15862",
+      "dialogs": []
+    },
+    {
+      "screen": "299:23560",
+      "index": 9,
+      "name": "프로젝트",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15416",
+      "dialogs": []
+    },
+    {
+      "screen": "184:17828",
+      "index": 12,
+      "name": "일정 관리",
+      "disabled": false,
+      "status": "covered"
+    },
+    {
+      "screen": "468:33800",
+      "index": 32,
+      "name": "할 일 추가",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#468:33800",
+      "dialogs": [
+        "할 일"
+      ]
+    },
+    {
+      "screen": "545:43199",
+      "index": 24,
+      "name": "휴지통",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#545:43199",
+      "dialogs": []
+    },
+    {
+      "screen": "545:43199",
+      "index": 25,
+      "name": "",
+      "disabled": true,
+      "status": "disabled"
+    },
+    {
+      "screen": "184:17828",
+      "index": 13,
+      "name": "정산 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:17134",
+      "dialogs": []
+    },
+    {
+      "screen": "299:23560",
+      "index": 10,
+      "name": "제품 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:21632",
+      "dialogs": []
+    },
+    {
+      "screen": "184:17828",
+      "index": 14,
+      "name": "AI 어시",
+      "disabled": false,
+      "status": "covered"
+    },
+    {
+      "screen": "545:43199",
+      "index": 26,
+      "name": "1",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#545:43199",
+      "dialogs": []
+    },
+    {
+      "screen": "299:23718",
+      "index": 0,
+      "name": "워크스페이스 홈",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "299:23560",
+      "index": 11,
+      "name": "문서 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:27446",
+      "dialogs": []
+    },
+    {
+      "screen": "184:17828",
+      "index": 15,
+      "name": "알림함",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:40006",
+      "dialogs": []
+    },
+    {
+      "screen": "545:43199",
+      "index": 27,
+      "name": "2",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#545:43199",
+      "dialogs": []
+    },
+    {
+      "screen": "184:17828",
+      "index": 16,
+      "name": "설정",
+      "disabled": false,
+      "status": "covered"
+    },
+    {
+      "screen": "299:23718",
+      "index": 1,
+      "name": "온결 도자 브랜드 선택",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "299:23560",
+      "index": 12,
+      "name": "일정 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15681",
+      "dialogs": []
+    },
+    {
+      "screen": "184:17828",
+      "index": 17,
+      "name": "수입·지출 추가",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:17828",
+      "dialogs": [
+        "수입·지출 추가"
+      ]
+    },
+    {
+      "screen": "545:43199",
+      "index": 28,
+      "name": "3",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#545:43199",
+      "dialogs": []
+    },
+    {
+      "screen": "299:23718",
+      "index": 2,
+      "name": "모란 실버 브랜드 선택",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "299:23560",
+      "index": 13,
+      "name": "정산 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:17134",
+      "dialogs": []
+    },
+    {
+      "screen": "184:17828",
+      "index": 18,
+      "name": "전체",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:17828",
+      "dialogs": []
+    },
+    {
+      "screen": "545:43199",
+      "index": 29,
+      "name": "4",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#545:43199",
+      "dialogs": []
+    },
+    {
+      "screen": "299:23718",
+      "index": 3,
+      "name": "소담 패브릭 브랜드 선택",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "299:23560",
+      "index": 14,
+      "name": "AI 어시",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:22044",
+      "dialogs": []
+    },
+    {
+      "screen": "184:17828",
+      "index": 19,
+      "name": "수입",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:17828",
+      "dialogs": []
+    },
+    {
+      "screen": "545:43199",
+      "index": 30,
+      "name": "5",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#545:43199",
+      "dialogs": []
+    },
+    {
+      "screen": "299:23718",
+      "index": 4,
+      "name": "산책 가죽 브랜드 선택",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "299:23560",
+      "index": 15,
+      "name": "알림함",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:40006",
+      "dialogs": []
+    },
+    {
+      "screen": "184:17828",
+      "index": 20,
+      "name": "지출",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:17828",
+      "dialogs": []
+    },
+    {
+      "screen": "545:43199",
+      "index": 31,
+      "name": "6",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#545:43199",
+      "dialogs": []
+    },
+    {
+      "screen": "299:23718",
+      "index": 5,
+      "name": "브랜드 추가",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:21430",
+      "dialogs": []
+    },
+    {
+      "screen": "299:23560",
+      "index": 16,
+      "name": "설정",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#299:23402",
+      "dialogs": []
+    },
+    {
+      "screen": "184:17828",
+      "index": 21,
+      "name": "미입금",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:17828",
+      "dialogs": []
+    },
+    {
+      "screen": "545:43199",
+      "index": 32,
+      "name": "7",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#545:43199",
+      "dialogs": []
+    },
+    {
+      "screen": "299:23718",
+      "index": 6,
+      "name": "프로필",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#299:23718",
+      "dialogs": [
+        "내 계정"
+      ]
+    },
+    {
+      "screen": "299:23560",
+      "index": 17,
+      "name": "계정",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#299:23402",
+      "dialogs": []
+    },
+    {
+      "screen": "184:17828",
+      "index": 22,
+      "name": "무광 머그 판매",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:17828",
+      "dialogs": [
+        "거래 상세"
+      ]
+    },
+    {
+      "screen": "545:43199",
+      "index": 33,
+      "name": "8",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#545:43199",
+      "dialogs": []
+    },
+    {
+      "screen": "299:23560",
+      "index": 18,
+      "name": "일반",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#299:23560",
+      "dialogs": []
+    },
+    {
+      "screen": "299:23718",
+      "index": 7,
+      "name": "브랜드\n온결 도자\n박서연",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#1372:65",
+      "dialogs": []
+    },
+    {
+      "screen": "299:23791",
+      "index": 0,
+      "name": "워크스페이스 홈",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "299:23560",
+      "index": 19,
+      "name": "브랜드",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#299:23645",
+      "dialogs": [
+        "브랜드 설정"
+      ]
+    },
+    {
+      "screen": "545:43199",
+      "index": 34,
+      "name": "9",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#545:43199",
+      "dialogs": []
+    },
+    {
+      "screen": "299:23718",
+      "index": 8,
+      "name": "홈",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "299:23791",
+      "index": 1,
+      "name": "온결 도자 브랜드 선택",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "299:23560",
+      "index": 20,
+      "name": "데이터 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#299:23718",
+      "dialogs": []
+    },
+    {
+      "screen": "545:43199",
+      "index": 35,
+      "name": "10\n무광 머그 촬영",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#545:43199",
+      "dialogs": []
+    },
+    {
+      "screen": "299:23718",
+      "index": 9,
+      "name": "프로젝트",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15416",
+      "dialogs": []
+    },
+    {
+      "screen": "299:23791",
+      "index": 2,
+      "name": "모란 실버 브랜드 선택",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "299:23560",
+      "index": 21,
+      "name": "보안",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#299:23791",
+      "dialogs": []
+    },
+    {
+      "screen": "545:43199",
+      "index": 36,
+      "name": "11",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#545:43199",
+      "dialogs": []
+    },
+    {
+      "screen": "299:23718",
+      "index": 10,
+      "name": "제품 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:21632",
+      "dialogs": []
+    },
+    {
+      "screen": "299:23791",
+      "index": 3,
+      "name": "소담 패브릭 브랜드 선택",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "299:23560",
+      "index": 22,
+      "name": "저장",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#299:23560",
+      "dialogs": []
+    },
+    {
+      "screen": "545:43199",
+      "index": 37,
+      "name": "12",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#545:43199",
+      "dialogs": []
+    },
+    {
+      "screen": "299:23718",
+      "index": 11,
+      "name": "문서 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:27446",
+      "dialogs": []
+    },
+    {
+      "screen": "299:23791",
+      "index": 4,
+      "name": "산책 가죽 브랜드 선택",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "545:43199",
+      "index": 38,
+      "name": "13",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#545:43199",
+      "dialogs": []
+    },
+    {
+      "screen": "299:23956",
+      "index": 0,
+      "name": "워크스페이스 홈",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "299:23718",
+      "index": 12,
+      "name": "일정 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15681",
+      "dialogs": []
+    },
+    {
+      "screen": "299:23791",
+      "index": 5,
+      "name": "브랜드 추가",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:21430",
+      "dialogs": []
+    },
+    {
+      "screen": "545:43199",
+      "index": 39,
+      "name": "14",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#545:43199",
+      "dialogs": []
+    },
+    {
+      "screen": "299:23956",
+      "index": 1,
+      "name": "온결 도자 브랜드 선택",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "299:23718",
+      "index": 13,
+      "name": "정산 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:17134",
+      "dialogs": []
+    },
+    {
+      "screen": "299:23791",
+      "index": 6,
+      "name": "프로필",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#299:23791",
+      "dialogs": [
+        "내 계정"
+      ]
+    },
+    {
+      "screen": "545:43199",
+      "index": 40,
+      "name": "15",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#545:43199",
+      "dialogs": []
+    },
+    {
+      "screen": "299:23956",
+      "index": 2,
+      "name": "모란 실버 브랜드 선택",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "299:23718",
+      "index": 14,
+      "name": "AI 어시",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:22044",
+      "dialogs": []
+    },
+    {
+      "screen": "299:23791",
+      "index": 7,
+      "name": "브랜드\n온결 도자\n박서연",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#1372:65",
+      "dialogs": []
+    },
+    {
+      "screen": "545:43199",
+      "index": 41,
+      "name": "16",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#545:43199",
+      "dialogs": []
+    },
+    {
+      "screen": "299:23956",
+      "index": 3,
+      "name": "소담 패브릭 브랜드 선택",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "299:23718",
+      "index": 15,
+      "name": "알림함",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:40006",
+      "dialogs": []
+    },
+    {
+      "screen": "299:23791",
+      "index": 8,
+      "name": "홈",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "545:43199",
+      "index": 42,
+      "name": "17",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#545:43199",
+      "dialogs": []
+    },
+    {
+      "screen": "299:23956",
+      "index": 4,
+      "name": "산책 가죽 브랜드 선택",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "299:23718",
+      "index": 16,
+      "name": "설정",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#299:23402",
+      "dialogs": []
+    },
+    {
+      "screen": "299:23791",
+      "index": 9,
+      "name": "프로젝트",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15416",
+      "dialogs": []
+    },
+    {
+      "screen": "545:43199",
+      "index": 43,
+      "name": "18",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#545:43199",
+      "dialogs": []
+    },
+    {
+      "screen": "299:23956",
+      "index": 5,
+      "name": "브랜드 추가",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:21430",
+      "dialogs": []
+    },
+    {
+      "screen": "299:23718",
+      "index": 17,
+      "name": "계정",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#299:23402",
+      "dialogs": []
+    },
+    {
+      "screen": "299:23791",
+      "index": 10,
+      "name": "제품 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:21632",
+      "dialogs": []
+    },
+    {
+      "screen": "545:43199",
+      "index": 44,
+      "name": "19",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#545:43199",
+      "dialogs": []
+    },
+    {
+      "screen": "299:23956",
+      "index": 6,
+      "name": "프로필",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#299:23956",
+      "dialogs": [
+        "내 계정"
+      ]
+    },
+    {
+      "screen": "299:23718",
+      "index": 18,
+      "name": "일반",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#299:23560",
+      "dialogs": []
+    },
+    {
+      "screen": "299:23791",
+      "index": 11,
+      "name": "문서 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:27446",
+      "dialogs": []
+    },
+    {
+      "screen": "299:23956",
+      "index": 7,
+      "name": "브랜드\n온결 도자\n박서연",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#1372:65",
+      "dialogs": []
+    },
+    {
+      "screen": "545:43199",
+      "index": 45,
+      "name": "20",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#545:43199",
+      "dialogs": []
+    },
+    {
+      "screen": "299:23718",
+      "index": 19,
+      "name": "브랜드",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#299:23645",
+      "dialogs": [
+        "브랜드 설정"
+      ]
+    },
+    {
+      "screen": "299:23791",
+      "index": 12,
+      "name": "일정 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15681",
+      "dialogs": []
+    },
+    {
+      "screen": "299:23956",
+      "index": 8,
+      "name": "홈",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "545:43199",
+      "index": 46,
+      "name": "21",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#545:43199",
+      "dialogs": []
+    },
+    {
+      "screen": "299:23718",
+      "index": 20,
+      "name": "데이터 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#299:23718",
+      "dialogs": []
+    },
+    {
+      "screen": "299:23791",
+      "index": 13,
+      "name": "정산 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:17134",
+      "dialogs": []
+    },
+    {
+      "screen": "299:23956",
+      "index": 9,
+      "name": "프로젝트",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15416",
+      "dialogs": []
+    },
+    {
+      "screen": "299:23718",
+      "index": 21,
+      "name": "보안",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#299:23791",
+      "dialogs": []
+    },
+    {
+      "screen": "545:43199",
+      "index": 47,
+      "name": "22",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#545:43199",
+      "dialogs": []
+    },
+    {
+      "screen": "299:23791",
+      "index": 14,
+      "name": "AI 어시",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:22044",
+      "dialogs": []
+    },
+    {
+      "screen": "299:23718",
+      "index": 22,
+      "name": "백업 다운로드",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#299:23718",
+      "dialogs": []
+    },
+    {
+      "screen": "299:23956",
+      "index": 10,
+      "name": "제품 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:21632",
+      "dialogs": []
+    },
+    {
+      "screen": "545:43199",
+      "index": 48,
+      "name": "23",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#545:43199",
+      "dialogs": []
+    },
+    {
+      "screen": "299:23791",
+      "index": 15,
+      "name": "알림함",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:40006",
+      "dialogs": []
+    },
+    {
+      "screen": "299:23956",
+      "index": 11,
+      "name": "문서 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:27446",
+      "dialogs": []
+    },
+    {
+      "screen": "545:43199",
+      "index": 49,
+      "name": "24",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#545:43199",
+      "dialogs": []
+    },
+    {
+      "screen": "299:24009",
+      "index": 0,
+      "name": "워크스페이스 홈",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "299:23791",
+      "index": 16,
+      "name": "설정",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#299:23402",
+      "dialogs": []
+    },
+    {
+      "screen": "299:23956",
+      "index": 12,
+      "name": "일정 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15681",
+      "dialogs": []
+    },
+    {
+      "screen": "545:43199",
+      "index": 50,
+      "name": "25",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#545:43199",
+      "dialogs": []
+    },
+    {
+      "screen": "299:24009",
+      "index": 1,
+      "name": "온결 도자 브랜드 선택",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "299:23791",
+      "index": 17,
+      "name": "계정",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#299:23402",
+      "dialogs": []
+    },
+    {
+      "screen": "299:23956",
+      "index": 13,
+      "name": "정산 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:17134",
+      "dialogs": []
+    },
+    {
+      "screen": "545:43199",
+      "index": 51,
+      "name": "26",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#545:43199",
+      "dialogs": []
+    },
+    {
+      "screen": "299:24009",
+      "index": 2,
+      "name": "모란 실버 브랜드 선택",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "299:23791",
+      "index": 18,
+      "name": "일반",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#299:23560",
+      "dialogs": []
+    },
+    {
+      "screen": "299:23956",
+      "index": 14,
+      "name": "AI 어시",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:22044",
+      "dialogs": []
+    },
+    {
+      "screen": "545:43199",
+      "index": 52,
+      "name": "27",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#545:43199",
+      "dialogs": []
+    },
+    {
+      "screen": "299:24009",
+      "index": 3,
+      "name": "소담 패브릭 브랜드 선택",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "299:23791",
+      "index": 19,
+      "name": "브랜드",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#299:23645",
+      "dialogs": [
+        "브랜드 설정"
+      ]
+    },
+    {
+      "screen": "299:23956",
+      "index": 15,
+      "name": "알림함",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:40006",
+      "dialogs": []
+    },
+    {
+      "screen": "545:43199",
+      "index": 53,
+      "name": "28",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#545:43199",
+      "dialogs": []
+    },
+    {
+      "screen": "299:24009",
+      "index": 4,
+      "name": "산책 가죽 브랜드 선택",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "299:23791",
+      "index": 20,
+      "name": "데이터 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#299:23718",
+      "dialogs": []
+    },
+    {
+      "screen": "299:23956",
+      "index": 16,
+      "name": "설정",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#299:23402",
+      "dialogs": []
+    },
+    {
+      "screen": "545:43199",
+      "index": 54,
+      "name": "29",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#545:43199",
+      "dialogs": []
+    },
+    {
+      "screen": "299:24009",
+      "index": 5,
+      "name": "브랜드 추가",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:21430",
+      "dialogs": []
+    },
+    {
+      "screen": "299:23791",
+      "index": 21,
+      "name": "보안",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#299:23791",
+      "dialogs": []
+    },
+    {
+      "screen": "299:23956",
+      "index": 17,
+      "name": "전체",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#299:23956",
+      "dialogs": []
+    },
+    {
+      "screen": "545:43199",
+      "index": 55,
+      "name": "30",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#545:43199",
+      "dialogs": []
+    },
+    {
+      "screen": "299:24009",
+      "index": 6,
+      "name": "프로필",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#299:24009",
+      "dialogs": [
+        "내 계정"
+      ]
+    },
+    {
+      "screen": "299:23791",
+      "index": 22,
+      "name": "비밀번호 변경",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#299:23791",
+      "dialogs": []
+    },
+    {
+      "screen": "299:23956",
+      "index": 18,
+      "name": "읽지 않음",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#299:23956",
+      "dialogs": []
+    },
+    {
+      "screen": "545:43199",
+      "index": 56,
+      "name": "31",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#545:43199",
+      "dialogs": []
+    },
+    {
+      "screen": "545:43199",
+      "index": 57,
+      "name": "",
+      "disabled": true,
+      "status": "disabled"
+    },
+    {
+      "screen": "545:43199",
+      "index": 58,
+      "name": "",
+      "disabled": true,
+      "status": "disabled"
+    },
+    {
+      "screen": "545:43199",
+      "index": 59,
+      "name": "",
+      "disabled": true,
+      "status": "disabled"
+    },
+    {
+      "screen": "299:24009",
+      "index": 7,
+      "name": "브랜드\n온결 도자\n박서연",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#1372:65",
+      "dialogs": []
+    },
+    {
+      "screen": "299:23956",
+      "index": 19,
+      "name": "홈으로",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "354:25279",
+      "index": 0,
+      "name": "워크스페이스 홈",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "299:24009",
+      "index": 8,
+      "name": "홈",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "545:43199",
+      "index": 60,
+      "name": "할 일 추가",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#545:43199",
+      "dialogs": [
+        "할 일"
+      ]
+    },
+    {
+      "screen": "354:25291",
+      "index": 0,
+      "name": "워크스페이스 홈",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "354:25279",
+      "index": 1,
+      "name": "온결 도자 브랜드 선택",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "299:24009",
+      "index": 9,
+      "name": "프로젝트",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15416",
+      "dialogs": []
+    },
+    {
+      "screen": "179:21352",
+      "index": 0,
+      "name": "워크스페이스 홈",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "354:25291",
+      "index": 1,
+      "name": "온결 도자 브랜드 선택",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "354:25279",
+      "index": 2,
+      "name": "모란 실버 브랜드 선택",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "299:24009",
+      "index": 10,
+      "name": "제품 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:21632",
+      "dialogs": []
+    },
+    {
+      "screen": "179:21352",
+      "index": 1,
+      "name": "온결 도자 브랜드 선택",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "354:25291",
+      "index": 2,
+      "name": "모란 실버 브랜드 선택",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "354:25279",
+      "index": 3,
+      "name": "소담 패브릭 브랜드 선택",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "299:24009",
+      "index": 11,
+      "name": "문서 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:27446",
+      "dialogs": []
+    },
+    {
+      "screen": "179:21352",
+      "index": 2,
+      "name": "모란 실버 브랜드 선택",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "354:25291",
+      "index": 3,
+      "name": "소담 패브릭 브랜드 선택",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "354:25279",
+      "index": 4,
+      "name": "산책 가죽 브랜드 선택",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "299:24009",
+      "index": 12,
+      "name": "일정 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15681",
+      "dialogs": []
+    },
+    {
+      "screen": "179:21352",
+      "index": 3,
+      "name": "소담 패브릭 브랜드 선택",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "354:25291",
+      "index": 4,
+      "name": "산책 가죽 브랜드 선택",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "354:25279",
+      "index": 5,
+      "name": "브랜드 추가",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:21430",
+      "dialogs": []
+    },
+    {
+      "screen": "299:24009",
+      "index": 13,
+      "name": "정산 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:17134",
+      "dialogs": []
+    },
+    {
+      "screen": "179:21352",
+      "index": 4,
+      "name": "산책 가죽 브랜드 선택",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "354:25291",
+      "index": 5,
+      "name": "브랜드 추가",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:21430",
+      "dialogs": []
+    },
+    {
+      "screen": "299:24009",
+      "index": 14,
+      "name": "AI 어시",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:22044",
+      "dialogs": []
+    },
+    {
+      "screen": "354:25279",
+      "index": 6,
+      "name": "프로필",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#354:25279",
+      "dialogs": [
+        "내 계정"
+      ]
+    },
+    {
+      "screen": "179:21352",
+      "index": 5,
+      "name": "브랜드 추가",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:21430",
+      "dialogs": []
+    },
+    {
+      "screen": "354:25291",
+      "index": 6,
+      "name": "프로필",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#354:25291",
+      "dialogs": [
+        "내 계정"
+      ]
+    },
+    {
+      "screen": "299:24009",
+      "index": 15,
+      "name": "알림함",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:40006",
+      "dialogs": []
+    },
+    {
+      "screen": "354:25279",
+      "index": 7,
+      "name": "브랜드\n온결 도자\n박서연",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#1372:65",
+      "dialogs": []
+    },
+    {
+      "screen": "179:21352",
+      "index": 6,
+      "name": "프로필",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:21430",
+      "dialogs": [
+        "내 계정"
+      ]
+    },
+    {
+      "screen": "354:25291",
+      "index": 7,
+      "name": "브랜드\n온결 도자\n박서연",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#1372:65",
+      "dialogs": []
+    },
+    {
+      "screen": "299:24009",
+      "index": 16,
+      "name": "설정",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#299:23402",
+      "dialogs": []
+    },
+    {
+      "screen": "179:21352",
+      "index": 7,
+      "name": "브랜드\n온결 도자\n박서연",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#1372:65",
+      "dialogs": []
+    },
+    {
+      "screen": "354:25279",
+      "index": 8,
+      "name": "홈",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "354:25291",
+      "index": 8,
+      "name": "홈",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "299:24009",
+      "index": 17,
+      "name": "전체",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#299:24009",
+      "dialogs": []
+    },
+    {
+      "screen": "179:21352",
+      "index": 8,
+      "name": "홈",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "354:25279",
+      "index": 9,
+      "name": "프로젝트",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15416",
+      "dialogs": []
+    },
+    {
+      "screen": "354:25291",
+      "index": 9,
+      "name": "프로젝트",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15416",
+      "dialogs": []
+    },
+    {
+      "screen": "299:24009",
+      "index": 18,
+      "name": "읽지 않음",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#299:24009",
+      "dialogs": []
+    },
+    {
+      "screen": "179:21352",
+      "index": 9,
+      "name": "프로젝트",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15416",
+      "dialogs": []
+    },
+    {
+      "screen": "354:25279",
+      "index": 10,
+      "name": "제품 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:21632",
+      "dialogs": []
+    },
+    {
+      "screen": "354:25291",
+      "index": 10,
+      "name": "제품 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:21632",
+      "dialogs": []
+    },
+    {
+      "screen": "299:24009",
+      "index": 19,
+      "name": "홈으로",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "179:21352",
+      "index": 10,
+      "name": "제품 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:21632",
+      "dialogs": []
+    },
+    {
+      "screen": "354:25279",
+      "index": 11,
+      "name": "문서 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:27446",
+      "dialogs": []
+    },
+    {
+      "screen": "354:25291",
+      "index": 11,
+      "name": "문서 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:27446",
+      "dialogs": []
+    },
+    {
+      "screen": "1036:48503",
+      "index": 0,
+      "name": "워크스페이스 홈",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "179:21352",
+      "index": 11,
+      "name": "문서 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:27446",
+      "dialogs": []
+    },
+    {
+      "screen": "354:25279",
+      "index": 12,
+      "name": "일정 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15681",
+      "dialogs": []
+    },
+    {
+      "screen": "354:25291",
+      "index": 12,
+      "name": "일정 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15681",
+      "dialogs": []
+    },
+    {
+      "screen": "1036:48503",
+      "index": 1,
+      "name": "온결 도자 브랜드 선택",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "179:21352",
+      "index": 12,
+      "name": "일정 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15681",
+      "dialogs": []
+    },
+    {
+      "screen": "354:25279",
+      "index": 13,
+      "name": "정산 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:17134",
+      "dialogs": []
+    },
+    {
+      "screen": "354:25291",
+      "index": 13,
+      "name": "정산 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:17134",
+      "dialogs": []
+    },
+    {
+      "screen": "179:21352",
+      "index": 13,
+      "name": "정산 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:17134",
+      "dialogs": []
+    },
+    {
+      "screen": "354:25279",
+      "index": 14,
+      "name": "AI 어시",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:22044",
+      "dialogs": []
+    },
+    {
+      "screen": "1036:48503",
+      "index": 2,
+      "name": "모란 실버 브랜드 선택",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "354:25291",
+      "index": 14,
+      "name": "AI 어시",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:22044",
+      "dialogs": []
+    },
+    {
+      "screen": "179:21352",
+      "index": 14,
+      "name": "AI 어시",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:22044",
+      "dialogs": []
+    },
+    {
+      "screen": "354:25279",
+      "index": 15,
+      "name": "알림함",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:40006",
+      "dialogs": []
+    },
+    {
+      "screen": "1036:48503",
+      "index": 3,
+      "name": "소담 패브릭 브랜드 선택",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "354:25291",
+      "index": 15,
+      "name": "알림함",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:40006",
+      "dialogs": []
+    },
+    {
+      "screen": "179:21352",
+      "index": 15,
+      "name": "알림함",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:40006",
+      "dialogs": []
+    },
+    {
+      "screen": "354:25279",
+      "index": 16,
+      "name": "설정",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#299:23402",
+      "dialogs": []
+    },
+    {
+      "screen": "1036:48503",
+      "index": 4,
+      "name": "산책 가죽 브랜드 선택",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "354:25291",
+      "index": 16,
+      "name": "설정",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#299:23402",
+      "dialogs": []
+    },
+    {
+      "screen": "179:21352",
+      "index": 16,
+      "name": "설정",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#299:23402",
+      "dialogs": []
+    },
+    {
+      "screen": "354:25279",
+      "index": 17,
+      "name": "Workspace home / 44px hit area",
+      "status": "clicked",
+      "hash": "#1269:76016",
+      "dialogs": []
+    },
+    {
+      "screen": "1036:48503",
+      "index": 5,
+      "name": "브랜드 추가",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:21430",
+      "dialogs": []
+    },
+    {
+      "screen": "354:25291",
+      "index": 17,
+      "name": "서비스 약관과 개인정보 처리 내용에 동의해요(필수)",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#354:25291",
+      "dialogs": []
+    },
+    {
+      "screen": "179:21352",
+      "index": 17,
+      "name": "2. 말투와 표현",
+      "status": "clicked",
+      "hash": "#1036:48952",
+      "dialogs": []
+    },
+    {
+      "screen": "354:25279",
+      "index": 18,
+      "name": "Profile / hover and click / 44px hit area",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#354:25279",
+      "dialogs": []
+    },
+    {
+      "screen": "1036:48503",
+      "index": 6,
+      "name": "프로필",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:21430",
+      "dialogs": [
+        "내 계정"
+      ]
+    },
+    {
+      "screen": "354:25291",
+      "index": 18,
+      "name": "가입하고 이메일 인증",
+      "status": "clicked",
+      "hash": "#184:15598",
+      "dialogs": []
+    },
+    {
+      "screen": "354:25279",
+      "index": 19,
+      "name": "온",
+      "status": "clicked",
+      "hash": "#1269:76016",
+      "dialogs": []
+    },
+    {
+      "screen": "179:21352",
+      "index": 18,
+      "name": "3. 로고와 이미지",
+      "status": "clicked",
+      "hash": "#1036:49144",
+      "dialogs": []
+    },
+    {
+      "screen": "1036:48503",
+      "index": 7,
+      "name": "브랜드\n온결 도자\n박서연",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#1372:65",
+      "dialogs": []
+    },
+    {
+      "screen": "354:25291",
+      "index": 19,
+      "name": "로그인으로",
+      "status": "clicked",
+      "hash": "#184:15512",
+      "dialogs": []
+    },
+    {
+      "screen": "179:21352",
+      "index": 19,
+      "name": "4. 채널과 문의",
+      "status": "clicked",
+      "hash": "#1036:49308",
+      "dialogs": []
+    },
+    {
+      "screen": "354:25279",
+      "index": 20,
+      "name": "Add brand / 44px hit area",
+      "status": "clicked",
+      "hash": "#179:21430",
+      "dialogs": []
+    },
+    {
+      "screen": "1036:48503",
+      "index": 8,
+      "name": "홈",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "179:21352",
+      "index": 20,
+      "name": "장신구",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:21430",
+      "dialogs": []
+    },
+    {
+      "screen": "354:25279",
+      "index": 21,
+      "name": "브랜드 선택·변경\n\n온결 도자\n\n브랜드 전체",
+      "status": "clicked",
+      "hash": "#1372:65",
+      "dialogs": []
+    },
+    {
+      "screen": "1036:48712",
+      "index": 0,
+      "name": "워크스페이스 홈",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "1036:48503",
+      "index": 9,
+      "name": "프로젝트",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15416",
+      "dialogs": []
+    },
+    {
+      "screen": "354:25279",
+      "index": 22,
+      "name": "홈",
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "179:21352",
+      "index": 21,
+      "name": "생활 소품",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:21430",
+      "dialogs": []
+    },
+    {
+      "screen": "1036:48712",
+      "index": 1,
+      "name": "온결 도자 브랜드 선택",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "1036:48503",
+      "index": 10,
+      "name": "제품 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:21632",
+      "dialogs": []
+    },
+    {
+      "screen": "354:25279",
+      "index": 23,
+      "name": "프로젝트",
+      "status": "clicked",
+      "hash": "#184:15416",
+      "dialogs": []
+    },
+    {
+      "screen": "179:21352",
+      "index": 22,
+      "name": "의류",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:21430",
+      "dialogs": []
+    },
+    {
+      "screen": "1036:48712",
+      "index": 2,
+      "name": "모란 실버 브랜드 선택",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "1036:48503",
+      "index": 11,
+      "name": "문서 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:27446",
+      "dialogs": []
+    },
+    {
+      "screen": "354:25279",
+      "index": 24,
+      "name": "제품 관리",
+      "status": "clicked",
+      "hash": "#179:21632",
+      "dialogs": []
+    },
+    {
+      "screen": "179:21352",
+      "index": 23,
+      "name": "직접 입력",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:21430",
+      "dialogs": [
+        "직접 입력한 작업 분야"
+      ]
+    },
+    {
+      "screen": "1036:48712",
+      "index": 3,
+      "name": "소담 패브릭 브랜드 선택",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "1036:48503",
+      "index": 12,
+      "name": "일정 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15681",
+      "dialogs": []
+    },
+    {
+      "screen": "179:21352",
+      "index": 24,
+      "name": "이전",
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "354:25279",
+      "index": 25,
+      "name": "문서 관리",
+      "status": "clicked",
+      "hash": "#179:27446",
+      "dialogs": []
+    },
+    {
+      "screen": "1036:48712",
+      "index": 4,
+      "name": "산책 가죽 브랜드 선택",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "1036:48503",
+      "index": 13,
+      "name": "정산 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:17134",
+      "dialogs": []
+    },
+    {
+      "screen": "179:21352",
+      "index": 25,
+      "name": "이 단계 건너뛰기",
+      "status": "clicked",
+      "hash": "#179:21430",
+      "dialogs": []
+    },
+    {
+      "screen": "1036:48712",
+      "index": 5,
+      "name": "브랜드 추가",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:21430",
+      "dialogs": []
+    },
+    {
+      "screen": "354:25279",
+      "index": 26,
+      "name": "일정 관리",
+      "status": "clicked",
+      "hash": "#184:15681",
+      "dialogs": []
+    },
+    {
+      "screen": "1036:48503",
+      "index": 14,
+      "name": "AI 어시",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:22044",
+      "dialogs": []
+    },
+    {
+      "screen": "1036:48712",
+      "index": 6,
+      "name": "프로필",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:21430",
+      "dialogs": [
+        "내 계정"
+      ]
+    },
+    {
+      "screen": "179:21352",
+      "index": 26,
+      "name": "다음",
+      "status": "clicked",
+      "hash": "#179:21430",
+      "dialogs": []
+    },
+    {
+      "screen": "354:25279",
+      "index": 27,
+      "name": "정산 관리",
+      "status": "clicked",
+      "hash": "#184:17134",
+      "dialogs": []
+    },
+    {
+      "screen": "1036:48503",
+      "index": 15,
+      "name": "알림함",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:40006",
+      "dialogs": []
+    },
+    {
+      "screen": "1036:48712",
+      "index": 7,
+      "name": "브랜드\n온결 도자\n박서연",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#1372:65",
+      "dialogs": []
+    },
+    {
+      "screen": "1205:71252",
+      "index": 0,
+      "name": "워크스페이스 홈",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "354:25279",
+      "index": 28,
+      "name": "AI 어시",
+      "status": "clicked",
+      "hash": "#179:22044",
+      "dialogs": []
+    },
+    {
+      "screen": "1036:48712",
+      "index": 8,
+      "name": "홈",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "1036:48503",
+      "index": 16,
+      "name": "설정",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#299:23402",
+      "dialogs": []
+    },
+    {
+      "screen": "1205:71252",
+      "index": 1,
+      "name": "온결 도자 브랜드 선택",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "354:25279",
+      "index": 29,
+      "name": "알림함",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:40006",
+      "dialogs": []
+    },
+    {
+      "screen": "1036:48712",
+      "index": 9,
+      "name": "프로젝트",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15416",
+      "dialogs": []
+    },
+    {
+      "screen": "1036:48503",
+      "index": 17,
+      "name": "2. 말투와 표현",
+      "status": "clicked",
+      "hash": "#1036:48952",
+      "dialogs": []
+    },
+    {
+      "screen": "1205:71252",
+      "index": 2,
+      "name": "모란 실버 브랜드 선택",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "354:25279",
+      "index": 30,
+      "name": "설정",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#299:23402",
+      "dialogs": []
+    },
+    {
+      "screen": "1036:48712",
+      "index": 10,
+      "name": "제품 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:21632",
+      "dialogs": []
+    },
+    {
+      "screen": "1036:48503",
+      "index": 18,
+      "name": "3. 로고와 이미지",
+      "status": "clicked",
+      "hash": "#1036:49144",
+      "dialogs": []
+    },
+    {
+      "screen": "1205:71252",
+      "index": 3,
+      "name": "소담 패브릭 브랜드 선택",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "1036:48712",
+      "index": 11,
+      "name": "문서 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:27446",
+      "dialogs": []
+    },
+    {
+      "screen": "354:25279",
+      "index": 31,
+      "name": "전체 문서 4",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#354:25279",
+      "dialogs": []
+    },
+    {
+      "screen": "1036:48503",
+      "index": 19,
+      "name": "4. 채널과 문의",
+      "status": "clicked",
+      "hash": "#1036:49308",
+      "dialogs": []
+    },
+    {
+      "screen": "1036:48712",
+      "index": 12,
+      "name": "일정 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15681",
+      "dialogs": []
+    },
+    {
+      "screen": "1205:71252",
+      "index": 4,
+      "name": "산책 가죽 브랜드 선택",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "1036:48503",
+      "index": 20,
+      "name": "장신구",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:21430",
+      "dialogs": []
+    },
+    {
+      "screen": "354:25279",
+      "index": 32,
+      "name": "참고 자료 3",
+      "status": "clicked",
+      "hash": "#354:25279",
+      "dialogs": []
+    },
+    {
+      "screen": "1036:48712",
+      "index": 13,
+      "name": "정산 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:17134",
+      "dialogs": []
+    },
+    {
+      "screen": "1205:71252",
+      "index": 5,
+      "name": "브랜드 추가",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:21430",
+      "dialogs": []
+    },
+    {
+      "screen": "1036:48503",
+      "index": 21,
+      "name": "생활 소품",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:21430",
+      "dialogs": []
+    },
+    {
+      "screen": "354:25279",
+      "index": 33,
+      "name": "현재 프로젝트 + 브랜드 공통",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#354:25279",
+      "dialogs": []
+    },
+    {
+      "screen": "1036:48712",
+      "index": 14,
+      "name": "AI 어시",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:22044",
+      "dialogs": []
+    },
+    {
+      "screen": "1205:71252",
+      "index": 6,
+      "name": "프로필",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#1205:71252",
+      "dialogs": [
+        "내 계정"
+      ]
+    },
+    {
+      "screen": "1036:48503",
+      "index": 22,
+      "name": "의류",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:21430",
+      "dialogs": []
+    },
+    {
+      "screen": "354:25279",
+      "index": 34,
+      "name": "브랜드 전체 보기",
+      "status": "clicked",
+      "hash": "#184:15416",
+      "dialogs": []
+    },
+    {
+      "screen": "1205:71252",
+      "index": 7,
+      "name": "브랜드\n온결 도자\n박서연",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#1372:65",
+      "dialogs": []
+    },
+    {
+      "screen": "1036:48712",
+      "index": 15,
+      "name": "알림함",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:40006",
+      "dialogs": []
+    },
+    {
+      "screen": "354:25279",
+      "index": 35,
+      "name": "새 문서",
+      "status": "clicked",
+      "hash": "#179:27912",
+      "dialogs": []
+    },
+    {
+      "screen": "1036:48503",
+      "index": 23,
+      "name": "직접 입력",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:21430",
+      "dialogs": [
+        "직접 입력한 작업 분야"
+      ]
+    },
+    {
+      "screen": "1205:71252",
+      "index": 8,
+      "name": "홈",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "1036:48712",
+      "index": 16,
+      "name": "설정",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#299:23402",
+      "dialogs": []
+    },
+    {
+      "screen": "354:25279",
+      "index": 36,
+      "name": "전체 4",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#354:25279",
+      "dialogs": []
+    },
+    {
+      "screen": "1036:48503",
+      "index": 24,
+      "name": "이전",
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "1205:71252",
+      "index": 9,
+      "name": "프로젝트",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15416",
+      "dialogs": []
+    },
+    {
+      "screen": "1036:48712",
+      "index": 17,
+      "name": "2. 말투와 표현",
+      "status": "clicked",
+      "hash": "#1036:48952",
+      "dialogs": []
+    },
+    {
+      "screen": "354:25279",
+      "index": 37,
+      "name": "펀딩 1",
+      "status": "clicked",
+      "hash": "#354:25279",
+      "dialogs": []
+    },
+    {
+      "screen": "1036:48503",
+      "index": 25,
+      "name": "이 단계 건너뛰기",
+      "status": "clicked",
+      "hash": "#179:21430",
+      "dialogs": []
+    },
+    {
+      "screen": "1205:71252",
+      "index": 10,
+      "name": "제품 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:21632",
+      "dialogs": []
+    },
+    {
+      "screen": "1036:48712",
+      "index": 18,
+      "name": "3. 로고와 이미지",
+      "status": "clicked",
+      "hash": "#1036:49144",
+      "dialogs": []
+    },
+    {
+      "screen": "1036:48503",
+      "index": 26,
+      "name": "다음",
+      "status": "clicked",
+      "hash": "#179:21430",
+      "dialogs": []
+    },
+    {
+      "screen": "354:25279",
+      "index": 38,
+      "name": "사업계획서 2",
+      "status": "clicked",
+      "hash": "#354:25279",
+      "dialogs": []
+    },
+    {
+      "screen": "1205:71252",
+      "index": 11,
+      "name": "문서 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:27446",
+      "dialogs": []
+    },
+    {
+      "screen": "1036:48712",
+      "index": 19,
+      "name": "4. 채널과 문의",
+      "status": "clicked",
+      "hash": "#1036:49308",
+      "dialogs": []
+    },
+    {
+      "screen": "1240:128141",
+      "index": 0,
+      "name": "워크스페이스 홈",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "354:25279",
+      "index": 39,
+      "name": "SNS 글 1",
+      "status": "clicked",
+      "hash": "#179:22547",
+      "dialogs": []
+    },
+    {
+      "screen": "1205:71252",
+      "index": 12,
+      "name": "일정 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15681",
+      "dialogs": []
+    },
+    {
+      "screen": "1036:48712",
+      "index": 20,
+      "name": "장신구",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:21430",
+      "dialogs": []
+    },
+    {
+      "screen": "1240:128141",
+      "index": 1,
+      "name": "온결 도자 브랜드 선택",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "1205:71252",
+      "index": 13,
+      "name": "정산 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:17134",
+      "dialogs": []
+    },
+    {
+      "screen": "354:25279",
+      "index": 40,
+      "name": "전체 상태",
+      "status": "clicked",
+      "hash": "#354:25279",
+      "dialogs": []
+    },
+    {
+      "screen": "1036:48712",
+      "index": 21,
+      "name": "생활 소품",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:21430",
+      "dialogs": []
+    },
+    {
+      "screen": "1240:128141",
+      "index": 2,
+      "name": "모란 실버 브랜드 선택",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "1205:71252",
+      "index": 14,
+      "name": "AI 어시",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:22044",
+      "dialogs": []
+    },
+    {
+      "screen": "354:25279",
+      "index": 41,
+      "name": "관리하기",
+      "status": "clicked",
+      "hash": "#179:28124",
+      "dialogs": []
+    },
+    {
+      "screen": "1036:48712",
+      "index": 22,
+      "name": "의류",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:21430",
+      "dialogs": []
+    },
+    {
+      "screen": "1240:128141",
+      "index": 3,
+      "name": "소담 패브릭 브랜드 선택",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "1205:71252",
+      "index": 15,
+      "name": "알림함",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:40006",
+      "dialogs": []
+    },
+    {
+      "screen": "354:25279",
+      "index": 42,
+      "name": "관리하기",
+      "status": "clicked",
+      "hash": "#179:28124",
+      "dialogs": []
+    },
+    {
+      "screen": "1036:48712",
+      "index": 23,
+      "name": "직접 입력",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:21430",
+      "dialogs": [
+        "직접 입력한 작업 분야"
+      ]
+    },
+    {
+      "screen": "1240:128141",
+      "index": 4,
+      "name": "산책 가죽 브랜드 선택",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "354:25279",
+      "index": 43,
+      "name": "관리하기",
+      "status": "clicked",
+      "hash": "#179:28124",
+      "dialogs": []
+    },
+    {
+      "screen": "1205:71252",
+      "index": 16,
+      "name": "설정",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#299:23402",
+      "dialogs": []
+    },
+    {
+      "screen": "1036:48712",
+      "index": 24,
+      "name": "이전",
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "1240:128141",
+      "index": 5,
+      "name": "브랜드 추가",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:21430",
+      "dialogs": []
+    },
+    {
+      "screen": "1205:71252",
+      "index": 17,
+      "name": "1. 이름과 작가",
+      "status": "clicked",
+      "hash": "#179:21430",
+      "dialogs": []
+    },
+    {
+      "screen": "354:25279",
+      "index": 44,
+      "name": "관리하기",
+      "status": "clicked",
+      "hash": "#179:28124",
+      "dialogs": []
+    },
+    {
+      "screen": "1036:48712",
+      "index": 25,
+      "name": "이 단계 건너뛰기",
+      "status": "clicked",
+      "hash": "#179:21430",
+      "dialogs": []
+    },
+    {
+      "screen": "1240:128141",
+      "index": 6,
+      "name": "프로필",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#1240:128141",
+      "dialogs": [
+        "내 계정"
+      ]
+    },
+    {
+      "screen": "1205:71252",
+      "index": 18,
+      "name": "장신구",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#1205:71252",
+      "dialogs": []
+    },
+    {
+      "screen": "1036:48712",
+      "index": 26,
+      "name": "다음",
+      "status": "clicked",
+      "hash": "#179:21430",
+      "dialogs": []
+    },
+    {
+      "screen": "1240:128141",
+      "index": 7,
+      "name": "브랜드\n온결 도자\n박서연",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#1372:65",
+      "dialogs": []
+    },
+    {
+      "screen": "1151:79",
+      "index": 0,
+      "name": "워크스페이스 홈",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "1205:71252",
+      "index": 19,
+      "name": "생활 소품",
+      "status": "clicked",
+      "hash": "#1205:71252",
+      "dialogs": []
+    },
+    {
+      "screen": "299:23645",
+      "index": 0,
+      "name": "워크스페이스 홈",
+      "disabled": false,
+      "status": "covered"
+    },
+    {
+      "screen": "1240:128141",
+      "index": 8,
+      "name": "홈",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "1151:79",
+      "index": 1,
+      "name": "온결 도자 브랜드 선택",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "299:23645",
+      "index": 1,
+      "name": "온결 도자 브랜드 선택",
+      "disabled": false,
+      "status": "covered"
+    },
+    {
+      "screen": "1205:71252",
+      "index": 20,
+      "name": "의류",
+      "status": "clicked",
+      "hash": "#1205:71252",
+      "dialogs": []
+    },
+    {
+      "screen": "299:23645",
+      "index": 2,
+      "name": "모란 실버 브랜드 선택",
+      "disabled": false,
+      "status": "covered"
+    },
+    {
+      "screen": "1240:128141",
+      "index": 9,
+      "name": "프로젝트",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15416",
+      "dialogs": []
+    },
+    {
+      "screen": "1151:79",
+      "index": 2,
+      "name": "모란 실버 브랜드 선택",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "299:23645",
+      "index": 3,
+      "name": "소담 패브릭 브랜드 선택",
+      "disabled": false,
+      "status": "covered"
+    },
+    {
+      "screen": "1205:71252",
+      "index": 21,
+      "name": "직접 입력",
+      "status": "clicked",
+      "hash": "#1205:71252",
+      "dialogs": [
+        "직접 입력한 작업 분야"
+      ]
+    },
+    {
+      "screen": "299:23645",
+      "index": 4,
+      "name": "산책 가죽 브랜드 선택",
+      "disabled": false,
+      "status": "covered"
+    },
+    {
+      "screen": "1240:128141",
+      "index": 10,
+      "name": "제품 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:21632",
+      "dialogs": []
+    },
+    {
+      "screen": "299:23645",
+      "index": 5,
+      "name": "브랜드 추가",
+      "disabled": false,
+      "status": "covered"
+    },
+    {
+      "screen": "1151:79",
+      "index": 3,
+      "name": "소담 패브릭 브랜드 선택",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "1205:71252",
+      "index": 22,
+      "name": "직접 입력한 분야(필수)",
+      "status": "clicked",
+      "hash": "#1205:71252",
+      "dialogs": []
+    },
+    {
+      "screen": "299:23645",
+      "index": 6,
+      "name": "프로필",
+      "disabled": false,
+      "status": "covered"
+    },
+    {
+      "screen": "1240:128141",
+      "index": 11,
+      "name": "문서 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:27446",
+      "dialogs": []
+    },
+    {
+      "screen": "299:23645",
+      "index": 7,
+      "name": "브랜드\n온결 도자\n박서연",
+      "disabled": false,
+      "status": "covered"
+    },
+    {
+      "screen": "1151:79",
+      "index": 4,
+      "name": "산책 가죽 브랜드 선택",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "1205:71252",
+      "index": 23,
+      "name": "이전",
+      "status": "clicked",
+      "hash": "#1372:65",
+      "dialogs": []
+    },
+    {
+      "screen": "299:23645",
+      "index": 8,
+      "name": "홈",
+      "disabled": false,
+      "status": "covered"
+    },
+    {
+      "screen": "1240:128141",
+      "index": 12,
+      "name": "일정 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15681",
+      "dialogs": []
+    },
+    {
+      "screen": "299:23645",
+      "index": 9,
+      "name": "프로젝트",
+      "disabled": false,
+      "status": "covered"
+    },
+    {
+      "screen": "1151:79",
+      "index": 5,
+      "name": "브랜드 추가",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:21430",
+      "dialogs": []
+    },
+    {
+      "screen": "1205:71252",
+      "index": 24,
+      "name": "기본 정보 확인",
+      "status": "clicked",
+      "hash": "#1240:128141",
+      "dialogs": []
+    },
+    {
+      "screen": "299:23645",
+      "index": 10,
+      "name": "제품 관리",
+      "disabled": false,
+      "status": "covered"
+    },
+    {
+      "screen": "1240:128141",
+      "index": 13,
+      "name": "정산 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:17134",
+      "dialogs": []
+    },
+    {
+      "screen": "299:23645",
+      "index": 11,
+      "name": "문서 관리",
+      "disabled": false,
+      "status": "covered"
+    },
+    {
+      "screen": "1151:79",
+      "index": 6,
+      "name": "프로필",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#1151:79",
+      "dialogs": [
+        "내 계정"
+      ]
+    },
+    {
+      "screen": "299:23645",
+      "index": 12,
+      "name": "일정 관리",
+      "disabled": false,
+      "status": "covered"
+    },
+    {
+      "screen": "184:15416",
+      "index": 0,
+      "name": "워크스페이스 홈",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "1240:128141",
+      "index": 14,
+      "name": "AI 어시",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:22044",
+      "dialogs": []
+    },
+    {
+      "screen": "299:23645",
+      "index": 13,
+      "name": "정산 관리",
+      "disabled": false,
+      "status": "covered"
+    },
+    {
+      "screen": "1151:79",
+      "index": 7,
+      "name": "브랜드\n온결 도자\n박서연",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#1372:65",
+      "dialogs": []
+    },
+    {
+      "screen": "299:23645",
+      "index": 14,
+      "name": "AI 어시",
+      "disabled": false,
+      "status": "covered"
+    },
+    {
+      "screen": "184:15416",
+      "index": 1,
+      "name": "온결 도자 브랜드 선택",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "1240:128141",
+      "index": 15,
+      "name": "알림함",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:40006",
+      "dialogs": []
+    },
+    {
+      "screen": "299:23645",
+      "index": 15,
+      "name": "알림함",
+      "disabled": false,
+      "status": "covered"
+    },
+    {
+      "screen": "1151:79",
+      "index": 8,
+      "name": "홈",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "299:23645",
+      "index": 16,
+      "name": "설정",
+      "disabled": false,
+      "status": "covered"
+    },
+    {
+      "screen": "184:15416",
+      "index": 2,
+      "name": "모란 실버 브랜드 선택",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "1240:128141",
+      "index": 16,
+      "name": "설정",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#299:23402",
+      "dialogs": []
+    },
+    {
+      "screen": "299:23645",
+      "index": 17,
+      "name": "설정 닫기",
+      "disabled": false,
+      "status": "covered"
+    },
+    {
+      "screen": "1151:79",
+      "index": 9,
+      "name": "프로젝트",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15416",
+      "dialogs": []
+    },
+    {
+      "screen": "184:15416",
+      "index": 3,
+      "name": "소담 패브릭 브랜드 선택",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "1240:128141",
+      "index": 17,
+      "name": "1. 이름과 작가",
+      "status": "clicked",
+      "hash": "#179:21430",
+      "dialogs": []
+    },
+    {
+      "screen": "299:23645",
+      "index": 18,
+      "name": "일반",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#299:23560",
+      "dialogs": []
+    },
+    {
+      "screen": "1151:79",
+      "index": 10,
+      "name": "제품 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:21632",
+      "dialogs": []
+    },
+    {
+      "screen": "184:15416",
+      "index": 4,
+      "name": "산책 가죽 브랜드 선택",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "1240:128141",
+      "index": 18,
+      "name": "장신구",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#1240:128141",
+      "dialogs": []
+    },
+    {
+      "screen": "299:23645",
+      "index": 19,
+      "name": "데이터 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#299:23718",
+      "dialogs": []
+    },
+    {
+      "screen": "1151:79",
+      "index": 11,
+      "name": "문서 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:27446",
+      "dialogs": []
+    },
+    {
+      "screen": "184:15416",
+      "index": 5,
+      "name": "브랜드 추가",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:21430",
+      "dialogs": []
+    },
+    {
+      "screen": "1240:128141",
+      "index": 19,
+      "name": "생활 소품",
+      "status": "clicked",
+      "hash": "#1240:128141",
+      "dialogs": []
+    },
+    {
+      "screen": "299:23645",
+      "index": 20,
+      "name": "보안",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#299:23791",
+      "dialogs": []
+    },
+    {
+      "screen": "1151:79",
+      "index": 12,
+      "name": "일정 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15681",
+      "dialogs": []
+    },
+    {
+      "screen": "184:15416",
+      "index": 6,
+      "name": "프로필",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15416",
+      "dialogs": [
+        "내 계정"
+      ]
+    },
+    {
+      "screen": "1240:128141",
+      "index": 20,
+      "name": "의류",
+      "status": "clicked",
+      "hash": "#1240:128141",
+      "dialogs": []
+    },
+    {
+      "screen": "299:23645",
+      "index": 21,
+      "name": "계정",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#299:23402",
+      "dialogs": []
+    },
+    {
+      "screen": "1151:79",
+      "index": 13,
+      "name": "정산 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:17134",
+      "dialogs": []
+    },
+    {
+      "screen": "184:15416",
+      "index": 7,
+      "name": "브랜드\n온결 도자\n박서연",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#1372:65",
+      "dialogs": []
+    },
+    {
+      "screen": "1240:128141",
+      "index": 21,
+      "name": "직접 입력",
+      "status": "clicked",
+      "hash": "#1240:128141",
+      "dialogs": [
+        "직접 입력한 작업 분야"
+      ]
+    },
+    {
+      "screen": "299:23645",
+      "index": 22,
+      "name": "Close",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "1151:79",
+      "index": 14,
+      "name": "AI 어시",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:22044",
+      "dialogs": []
+    },
+    {
+      "screen": "184:15416",
+      "index": 8,
+      "name": "홈",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "1240:128141",
+      "index": 22,
+      "name": "이전",
+      "status": "clicked",
+      "hash": "#1205:71252",
+      "dialogs": []
+    },
+    {
+      "screen": "299:23645",
+      "index": 23,
+      "name": "수정",
+      "status": "clicked",
+      "hash": "#179:21352",
+      "dialogs": []
+    },
+    {
+      "screen": "184:15416",
+      "index": 9,
+      "name": "프로젝트",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15416",
+      "dialogs": []
+    },
+    {
+      "screen": "1151:79",
+      "index": 15,
+      "name": "알림함",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:40006",
+      "dialogs": []
+    },
+    {
+      "screen": "1240:128141",
+      "index": 23,
+      "name": "기본 정보 확인",
+      "status": "clicked",
+      "hash": "#1240:128147",
+      "dialogs": []
+    },
+    {
+      "screen": "299:23645",
+      "index": 24,
+      "name": "보완하기",
+      "status": "clicked",
+      "hash": "#179:21430",
+      "dialogs": []
+    },
+    {
+      "screen": "184:15416",
+      "index": 10,
+      "name": "제품 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:21632",
+      "dialogs": []
+    },
+    {
+      "screen": "1151:79",
+      "index": 16,
+      "name": "설정",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#299:23402",
+      "dialogs": []
+    },
+    {
+      "screen": "299:23645",
+      "index": 25,
+      "name": "보기",
+      "status": "clicked",
+      "hash": "#184:15416",
+      "dialogs": []
+    },
+    {
+      "screen": "1151:79",
+      "index": 17,
+      "name": "Workspace home / 44px hit area",
+      "status": "covered"
+    },
+    {
+      "screen": "1240:128023",
+      "index": 0,
+      "name": "워크스페이스 홈",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "1151:79",
+      "index": 18,
+      "name": "Profile / hover and click / 44px hit area",
+      "disabled": false,
+      "status": "covered"
+    },
+    {
+      "screen": "184:15416",
+      "index": 11,
+      "name": "문서 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:27446",
+      "dialogs": []
+    },
+    {
+      "screen": "1240:128023",
+      "index": 1,
+      "name": "온결 도자 브랜드 선택",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "1151:79",
+      "index": 19,
+      "name": "온",
+      "status": "covered"
+    },
+    {
+      "screen": "179:21476",
+      "index": 0,
+      "name": "워크스페이스 홈",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "184:15416",
+      "index": 12,
+      "name": "일정 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15681",
+      "dialogs": []
+    },
+    {
+      "screen": "1151:79",
+      "index": 20,
+      "name": "Add brand / 44px hit area",
+      "status": "covered"
+    },
+    {
+      "screen": "1240:128023",
+      "index": 2,
+      "name": "모란 실버 브랜드 선택",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "179:21476",
+      "index": 1,
+      "name": "온결 도자 브랜드 선택",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "1151:79",
+      "index": 21,
+      "name": "브랜드 선택·변경\n\n온결 도자\n\n브랜드 전체",
+      "status": "covered"
+    },
+    {
+      "screen": "184:15416",
+      "index": 13,
+      "name": "정산 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:17134",
+      "dialogs": []
+    },
+    {
+      "screen": "1151:79",
+      "index": 22,
+      "name": "홈",
+      "status": "covered"
+    },
+    {
+      "screen": "1240:128023",
+      "index": 3,
+      "name": "소담 패브릭 브랜드 선택",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "179:21476",
+      "index": 2,
+      "name": "모란 실버 브랜드 선택",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "1151:79",
+      "index": 23,
+      "name": "프로젝트",
+      "status": "covered"
+    },
+    {
+      "screen": "184:15416",
+      "index": 14,
+      "name": "AI 어시",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:22044",
+      "dialogs": []
+    },
+    {
+      "screen": "1151:79",
+      "index": 24,
+      "name": "제품 관리",
+      "status": "covered"
+    },
+    {
+      "screen": "179:21476",
+      "index": 3,
+      "name": "소담 패브릭 브랜드 선택",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "1240:128023",
+      "index": 4,
+      "name": "산책 가죽 브랜드 선택",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "1151:79",
+      "index": 25,
+      "name": "문서 관리",
+      "status": "covered"
+    },
+    {
+      "screen": "184:15416",
+      "index": 15,
+      "name": "알림함",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:40006",
+      "dialogs": []
+    },
+    {
+      "screen": "1151:79",
+      "index": 26,
+      "name": "일정 관리",
+      "status": "covered"
+    },
+    {
+      "screen": "179:21476",
+      "index": 4,
+      "name": "산책 가죽 브랜드 선택",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "1240:128023",
+      "index": 5,
+      "name": "브랜드 추가",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:21430",
+      "dialogs": []
+    },
+    {
+      "screen": "1151:79",
+      "index": 27,
+      "name": "정산 관리",
+      "status": "covered"
+    },
+    {
+      "screen": "184:15416",
+      "index": 16,
+      "name": "설정",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#299:23402",
+      "dialogs": []
+    },
+    {
+      "screen": "1151:79",
+      "index": 28,
+      "name": "AI 어시",
+      "status": "covered"
+    },
+    {
+      "screen": "179:21476",
+      "index": 5,
+      "name": "브랜드 추가",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:21430",
+      "dialogs": []
+    },
+    {
+      "screen": "1240:128023",
+      "index": 6,
+      "name": "프로필",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#1240:128023",
+      "dialogs": [
+        "내 계정"
+      ]
+    },
+    {
+      "screen": "1151:79",
+      "index": 29,
+      "name": "알림함",
+      "disabled": false,
+      "status": "covered"
+    },
+    {
+      "screen": "184:15416",
+      "index": 17,
+      "name": "프로젝트 생성",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:21389",
+      "dialogs": []
+    },
+    {
+      "screen": "1151:79",
+      "index": 30,
+      "name": "설정",
+      "disabled": false,
+      "status": "covered"
+    },
+    {
+      "screen": "179:21476",
+      "index": 6,
+      "name": "프로필",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:21476",
+      "dialogs": [
+        "내 계정"
+      ]
+    },
+    {
+      "screen": "1240:128023",
+      "index": 7,
+      "name": "브랜드\n온결 도자\n박서연",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#1372:65",
+      "dialogs": []
+    },
+    {
+      "screen": "1151:79",
+      "index": 31,
+      "name": "문서 관리",
+      "status": "covered"
+    },
+    {
+      "screen": "184:15416",
+      "index": 18,
+      "name": "전체 1",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15416",
+      "dialogs": []
+    },
+    {
+      "screen": "1151:79",
+      "index": 32,
+      "name": "참고 제품",
+      "status": "covered"
+    },
+    {
+      "screen": "179:21476",
+      "index": 7,
+      "name": "브랜드\n온결 도자\n박서연",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#1372:65",
+      "dialogs": []
+    },
+    {
+      "screen": "1240:128023",
+      "index": 8,
+      "name": "홈",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "1151:79",
+      "index": 33,
+      "name": "검토하기",
+      "status": "covered"
+    },
+    {
+      "screen": "184:15416",
+      "index": 19,
+      "name": "작성 중 0",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15416",
+      "dialogs": []
+    },
+    {
+      "screen": "1151:79",
+      "index": 34,
+      "name": "변경 내용 저장됨\n\n작성 완료 2/8",
+      "status": "covered"
+    },
+    {
+      "screen": "179:21476",
+      "index": 8,
+      "name": "홈",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "1240:128023",
+      "index": 9,
+      "name": "프로젝트",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15416",
+      "dialogs": []
+    },
+    {
+      "screen": "1151:79",
+      "index": 35,
+      "name": "1. 사진",
+      "status": "covered"
+    },
+    {
+      "screen": "184:15416",
+      "index": 20,
+      "name": "등록 완료 1",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15416",
+      "dialogs": []
+    },
+    {
+      "screen": "1151:79",
+      "index": 36,
+      "name": "2. 제품 소개",
+      "status": "covered"
+    },
+    {
+      "screen": "179:21476",
+      "index": 9,
+      "name": "프로젝트",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15416",
+      "dialogs": []
+    },
+    {
+      "screen": "1240:128023",
+      "index": 10,
+      "name": "제품 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:21632",
+      "dialogs": []
+    },
+    {
+      "screen": "1151:79",
+      "index": 37,
+      "name": "3. 특징·규격",
+      "status": "covered"
+    },
+    {
+      "screen": "184:15416",
+      "index": 21,
+      "name": "휴지통 0",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15416",
+      "dialogs": []
+    },
+    {
+      "screen": "1151:79",
+      "index": 38,
+      "name": "4. 리워드 구성",
+      "status": "covered"
+    },
+    {
+      "screen": "179:21476",
+      "index": 10,
+      "name": "제품 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:21632",
+      "dialogs": []
+    },
+    {
+      "screen": "1240:128023",
+      "index": 11,
+      "name": "문서 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:27446",
+      "dialogs": []
+    },
+    {
+      "screen": "184:15416",
+      "index": 22,
+      "name": "프로젝트 정보",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:21576",
+      "dialogs": []
+    },
+    {
+      "screen": "1151:79",
+      "index": 39,
+      "name": "5. 만든 배경",
+      "status": "covered"
+    },
+    {
+      "screen": "1151:79",
+      "index": 40,
+      "name": "6. 예산",
+      "status": "covered"
+    },
+    {
+      "screen": "179:21476",
+      "index": 11,
+      "name": "문서 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:27446",
+      "dialogs": []
+    },
+    {
+      "screen": "1240:128023",
+      "index": 12,
+      "name": "일정 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15681",
+      "dialogs": []
+    },
+    {
+      "screen": "1151:79",
+      "index": 41,
+      "name": "7. 제작·배송",
+      "status": "covered"
+    },
+    {
+      "screen": "179:21525",
+      "index": 0,
+      "name": "워크스페이스 홈",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "1151:79",
+      "index": 42,
+      "name": "8. 안내",
+      "status": "covered"
+    },
+    {
+      "screen": "179:21476",
+      "index": 12,
+      "name": "일정 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15681",
+      "dialogs": []
+    },
+    {
+      "screen": "1240:128023",
+      "index": 13,
+      "name": "정산 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:17134",
+      "dialogs": []
+    },
+    {
+      "screen": "1151:79",
+      "index": 43,
+      "name": "이미지 추가",
+      "status": "covered"
+    },
+    {
+      "screen": "179:21525",
+      "index": 1,
+      "name": "온결 도자 브랜드 선택",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "1151:79",
+      "index": 44,
+      "name": "선택 이미지 편집",
+      "status": "covered"
+    },
+    {
+      "screen": "179:21476",
+      "index": 13,
+      "name": "정산 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:17134",
+      "dialogs": []
+    },
+    {
+      "screen": "1240:128023",
+      "index": 14,
+      "name": "AI 어시",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:22044",
+      "dialogs": []
+    },
+    {
+      "screen": "1151:79",
+      "index": 45,
+      "name": "선택 이미지 제외",
+      "status": "covered"
+    },
+    {
+      "screen": "179:21525",
+      "index": 2,
+      "name": "모란 실버 브랜드 선택",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "1151:79",
+      "index": 46,
+      "name": "항목 저장",
+      "status": "covered"
+    },
+    {
+      "screen": "179:21476",
+      "index": 14,
+      "name": "AI 어시",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:22044",
+      "dialogs": []
+    },
+    {
+      "screen": "1240:128023",
+      "index": 15,
+      "name": "알림함",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:40006",
+      "dialogs": []
+    },
+    {
+      "screen": "1151:79",
+      "index": 47,
+      "name": "AI 도움",
+      "status": "covered"
+    },
+    {
+      "screen": "179:21525",
+      "index": 3,
+      "name": "소담 패브릭 브랜드 선택",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "1151:79",
+      "index": 48,
+      "name": "이전",
+      "status": "covered"
+    },
+    {
+      "screen": "179:21476",
+      "index": 15,
+      "name": "알림함",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:40006",
+      "dialogs": []
+    },
+    {
+      "screen": "1240:128023",
+      "index": 16,
+      "name": "설정",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#299:23402",
+      "dialogs": []
+    },
+    {
+      "screen": "1151:79",
+      "index": 49,
+      "name": "다음 단계",
+      "status": "covered"
+    },
+    {
+      "screen": "179:21525",
+      "index": 4,
+      "name": "산책 가죽 브랜드 선택",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "1151:79",
+      "index": 50,
+      "name": "참고 자료",
+      "status": "covered"
+    },
+    {
+      "screen": "179:21476",
+      "index": 16,
+      "name": "설정",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#299:23402",
+      "dialogs": []
+    },
+    {
+      "screen": "1151:79",
+      "index": 51,
+      "name": "수정안 비교",
+      "status": "covered"
+    },
+    {
+      "screen": "1240:128023",
+      "index": 17,
+      "name": "상세페이지 초안 작성\n\n연결한 제품의 사진·소개를 활용해요.\n\n첫 문서 준비\n\n시작하기",
+      "status": "clicked",
+      "hash": "#179:21576",
+      "dialogs": []
+    },
+    {
+      "screen": "179:21525",
+      "index": 5,
+      "name": "브랜드 추가",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:21430",
+      "dialogs": []
+    },
+    {
+      "screen": "1151:79",
+      "index": 52,
+      "name": "할 일로 정리",
+      "status": "covered"
+    },
+    {
+      "screen": "179:21476",
+      "index": 17,
+      "name": "첫 제품 등록하기",
+      "status": "clicked",
+      "hash": "#179:21680",
+      "dialogs": []
+    },
+    {
+      "screen": "1240:128023",
+      "index": 18,
+      "name": "온결 도자 · 아침의 그릇 컬렉션\n\n목표 · 첫 펀딩 공개와 SNS 홍보   /   목표일 미정",
+      "status": "clicked",
+      "hash": "#179:21576",
+      "dialogs": []
+    },
+    {
+      "screen": "1151:79",
+      "index": 53,
+      "name": "보내기",
+      "status": "covered"
+    },
+    {
+      "screen": "179:21525",
+      "index": 6,
+      "name": "프로필",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:21525",
+      "dialogs": [
+        "내 계정"
+      ]
+    },
+    {
+      "screen": "179:21476",
+      "index": 18,
+      "name": "온결 도자 · 아침의 그릇 컬렉션\n\n목표 · 첫 펀딩 공개와 SNS 홍보   /   목표일 미정",
+      "status": "clicked",
+      "hash": "#179:21576",
+      "dialogs": []
+    },
+    {
+      "screen": "1240:128023",
+      "index": 19,
+      "name": "할 일 보기",
+      "status": "clicked",
+      "hash": "#184:15862",
+      "dialogs": []
+    },
+    {
+      "screen": "1151:79",
+      "index": 54,
+      "name": "Close editor",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "179:21525",
+      "index": 7,
+      "name": "브랜드\n온결 도자\n박서연",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#1372:65",
+      "dialogs": []
+    },
+    {
+      "screen": "179:21476",
+      "index": 19,
+      "name": "메모 추가",
+      "status": "clicked",
+      "hash": "#334:24777",
+      "dialogs": [
+        ""
+      ]
+    },
+    {
+      "screen": "1151:79",
+      "index": 55,
+      "name": "원본 보기",
+      "status": "clicked",
+      "hash": "#179:28746",
+      "dialogs": []
+    },
+    {
+      "screen": "1240:128023",
+      "index": 20,
+      "name": "제품 정보",
+      "status": "clicked",
+      "hash": "#179:21632",
+      "dialogs": []
+    },
+    {
+      "screen": "179:21525",
+      "index": 8,
+      "name": "홈",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "179:21476",
+      "index": 20,
+      "name": "프로젝트 정보 수정",
+      "status": "clicked",
+      "hash": "#1205:71258",
+      "dialogs": []
+    },
+    {
+      "screen": "1151:79",
+      "index": 56,
+      "name": "보정",
+      "status": "clicked",
+      "hash": "#179:28746",
+      "dialogs": []
+    },
+    {
+      "screen": "1240:128023",
+      "index": 21,
+      "name": "제품 정보 열기",
+      "status": "clicked",
+      "hash": "#179:21632",
+      "dialogs": []
+    },
+    {
+      "screen": "179:21525",
+      "index": 9,
+      "name": "프로젝트",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15416",
+      "dialogs": []
+    },
+    {
+      "screen": "1151:79",
+      "index": 57,
+      "name": "필터",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:28746",
+      "dialogs": []
+    },
+    {
+      "screen": "1240:128023",
+      "index": 22,
+      "name": "메모 추가",
+      "status": "clicked",
+      "hash": "#334:24777",
+      "dialogs": []
+    },
+    {
+      "screen": "179:21576",
+      "index": 0,
+      "name": "워크스페이스 홈",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "179:21525",
+      "index": 10,
+      "name": "제품 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:21632",
+      "dialogs": []
+    },
+    {
+      "screen": "1151:79",
+      "index": 58,
+      "name": "자르기",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:28746",
+      "dialogs": []
+    },
+    {
+      "screen": "1240:128023",
+      "index": 23,
+      "name": "프로젝트 정보 수정",
+      "status": "clicked",
+      "hash": "#1205:71258",
+      "dialogs": []
+    },
+    {
+      "screen": "179:21576",
+      "index": 1,
+      "name": "온결 도자 브랜드 선택",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "179:21525",
+      "index": 11,
+      "name": "문서 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:27446",
+      "dialogs": []
+    },
+    {
+      "screen": "1151:79",
+      "index": 59,
+      "name": "세부 보정 보기",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:28746",
+      "dialogs": []
+    },
+    {
+      "screen": "179:21576",
+      "index": 2,
+      "name": "모란 실버 브랜드 선택",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "179:35774",
+      "index": 0,
+      "name": "워크스페이스 홈",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "179:21525",
+      "index": 12,
+      "name": "일정 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15681",
+      "dialogs": []
+    },
+    {
+      "screen": "1151:79",
+      "index": 60,
+      "name": "초기화",
+      "status": "clicked",
+      "hash": "#179:28746",
+      "dialogs": []
+    },
+    {
+      "screen": "179:21576",
+      "index": 3,
+      "name": "소담 패브릭 브랜드 선택",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "179:35774",
+      "index": 1,
+      "name": "온결 도자 브랜드 선택",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "179:21525",
+      "index": 13,
+      "name": "정산 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:17134",
+      "dialogs": []
+    },
+    {
+      "screen": "1151:79",
+      "index": 61,
+      "name": "취소",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "179:21576",
+      "index": 4,
+      "name": "산책 가죽 브랜드 선택",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "179:35774",
+      "index": 2,
+      "name": "모란 실버 브랜드 선택",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "179:21525",
+      "index": 14,
+      "name": "AI 어시",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:22044",
+      "dialogs": []
+    },
+    {
+      "screen": "1151:79",
+      "index": 62,
+      "name": "편집본 적용",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#1151:79",
+      "dialogs": []
+    },
+    {
+      "screen": "179:21576",
+      "index": 5,
+      "name": "브랜드 추가",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:21430",
+      "dialogs": []
+    },
+    {
+      "screen": "179:35774",
+      "index": 3,
+      "name": "소담 패브릭 브랜드 선택",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "179:21525",
+      "index": 15,
+      "name": "알림함",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:40006",
+      "dialogs": []
+    },
+    {
+      "screen": "179:21576",
+      "index": 6,
+      "name": "프로필",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:21576",
+      "dialogs": [
+        "내 계정"
+      ]
+    },
+    {
+      "screen": "1205:71503",
+      "index": 0,
+      "name": "워크스페이스 홈",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "179:35774",
+      "index": 4,
+      "name": "산책 가죽 브랜드 선택",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "179:21525",
+      "index": 16,
+      "name": "설정",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#299:23402",
+      "dialogs": []
+    },
+    {
+      "screen": "179:21576",
+      "index": 7,
+      "name": "브랜드\n온결 도자\n박서연",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#1372:65",
+      "dialogs": []
+    },
+    {
+      "screen": "1205:71503",
+      "index": 1,
+      "name": "온결 도자 브랜드 선택",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "179:35774",
+      "index": 5,
+      "name": "브랜드 추가",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:21430",
+      "dialogs": []
+    },
+    {
+      "screen": "179:21525",
+      "index": 17,
+      "name": "이어서 입력",
+      "status": "clicked",
+      "hash": "#179:21798",
+      "dialogs": []
+    },
+    {
+      "screen": "179:21576",
+      "index": 8,
+      "name": "홈",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "1205:71503",
+      "index": 2,
+      "name": "모란 실버 브랜드 선택",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "179:35774",
+      "index": 6,
+      "name": "프로필",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:35774",
+      "dialogs": [
+        "내 계정"
+      ]
+    },
+    {
+      "screen": "179:21525",
+      "index": 18,
+      "name": "온결 도자 · 아침의 그릇 컬렉션\n\n목표 · 첫 펀딩 공개와 SNS 홍보   /   목표일 미정",
+      "status": "clicked",
+      "hash": "#179:21576",
+      "dialogs": []
+    },
+    {
+      "screen": "179:21576",
+      "index": 9,
+      "name": "프로젝트",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15416",
+      "dialogs": []
+    },
+    {
+      "screen": "1205:71503",
+      "index": 3,
+      "name": "소담 패브릭 브랜드 선택",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "179:35774",
+      "index": 7,
+      "name": "브랜드\n온결 도자\n박서연",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#1372:65",
+      "dialogs": []
+    },
+    {
+      "screen": "179:21525",
+      "index": 19,
+      "name": "이어서 입력",
+      "status": "clicked",
+      "hash": "#179:21798",
+      "dialogs": []
+    },
+    {
+      "screen": "1205:71503",
+      "index": 4,
+      "name": "산책 가죽 브랜드 선택",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "179:21576",
+      "index": 10,
+      "name": "제품 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:21632",
+      "dialogs": []
+    },
+    {
+      "screen": "179:35774",
+      "index": 8,
+      "name": "홈",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "179:21525",
+      "index": 20,
+      "name": "메모 추가",
+      "status": "clicked",
+      "hash": "#334:24777",
+      "dialogs": [
+        ""
+      ]
+    },
+    {
+      "screen": "1205:71503",
+      "index": 5,
+      "name": "브랜드 추가",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:21430",
+      "dialogs": []
+    },
+    {
+      "screen": "179:21576",
+      "index": 11,
+      "name": "문서 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:27446",
+      "dialogs": []
+    },
+    {
+      "screen": "179:35774",
+      "index": 9,
+      "name": "프로젝트",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15416",
+      "dialogs": []
+    },
+    {
+      "screen": "179:21525",
+      "index": 21,
+      "name": "프로젝트 정보 수정",
+      "status": "clicked",
+      "hash": "#1205:71258",
+      "dialogs": []
+    },
+    {
+      "screen": "1205:71503",
+      "index": 6,
+      "name": "프로필",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#1205:71503",
+      "dialogs": [
+        "내 계정"
+      ]
+    },
+    {
+      "screen": "179:21576",
+      "index": 12,
+      "name": "일정 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15681",
+      "dialogs": []
+    },
+    {
+      "screen": "179:35774",
+      "index": 10,
+      "name": "제품 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:21632",
+      "dialogs": []
+    },
+    {
+      "screen": "1205:71503",
+      "index": 7,
+      "name": "브랜드\n온결 도자\n박서연",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#1372:65",
+      "dialogs": []
+    },
+    {
+      "screen": "179:21576",
+      "index": 13,
+      "name": "정산 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:17134",
+      "dialogs": []
+    },
+    {
+      "screen": "179:35774",
+      "index": 11,
+      "name": "문서 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:27446",
+      "dialogs": []
+    },
+    {
+      "screen": "1205:71503",
+      "index": 8,
+      "name": "홈",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15300",
+      "dialogs": []
+    },
+    {
+      "screen": "179:21576",
+      "index": 14,
+      "name": "AI 어시",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:22044",
+      "dialogs": []
+    },
+    {
+      "screen": "179:35774",
+      "index": 12,
+      "name": "일정 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15681",
+      "dialogs": []
+    },
+    {
+      "screen": "1205:71503",
+      "index": 9,
+      "name": "프로젝트",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15416",
+      "dialogs": []
+    },
+    {
+      "screen": "179:21576",
+      "index": 15,
+      "name": "알림함",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:40006",
+      "dialogs": []
+    },
+    {
+      "screen": "179:35774",
+      "index": 13,
+      "name": "정산 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:17134",
+      "dialogs": []
+    },
+    {
+      "screen": "1205:71503",
+      "index": 10,
+      "name": "제품 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:21632",
+      "dialogs": []
+    },
+    {
+      "screen": "179:21576",
+      "index": 16,
+      "name": "설정",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#299:23402",
+      "dialogs": []
+    },
+    {
+      "screen": "179:35774",
+      "index": 14,
+      "name": "AI 어시",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:22044",
+      "dialogs": []
+    },
+    {
+      "screen": "1205:71503",
+      "index": 11,
+      "name": "문서 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:27446",
+      "dialogs": []
+    },
+    {
+      "screen": "179:21576",
+      "index": 17,
+      "name": "프로젝트 정보 수정",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#1205:71258",
+      "dialogs": []
+    },
+    {
+      "screen": "179:35774",
+      "index": 15,
+      "name": "알림함",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:40006",
+      "dialogs": []
+    },
+    {
+      "screen": "179:21576",
+      "index": 18,
+      "name": "무광 머그\n재고 28개 →",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:21890",
+      "dialogs": []
+    },
+    {
+      "screen": "1205:71503",
+      "index": 12,
+      "name": "일정 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15681",
+      "dialogs": []
+    },
+    {
+      "screen": "179:35774",
+      "index": 16,
+      "name": "설정",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#299:23402",
+      "dialogs": []
+    },
+    {
+      "screen": "179:21576",
+      "index": 19,
+      "name": "제품 등록",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:21680",
+      "dialogs": []
+    },
+    {
+      "screen": "1205:71503",
+      "index": 13,
+      "name": "정산 관리",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:17134",
+      "dialogs": []
+    },
+    {
+      "screen": "179:35774",
+      "index": 17,
+      "name": "AI에서 할 일 정리",
+      "status": "clicked",
+      "hash": "#179:22069",
+      "dialogs": []
+    },
+    {
+      "screen": "179:21576",
+      "index": 20,
+      "name": "펀딩 페이지 작성 →",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:27912",
+      "dialogs": []
+    },
+    {
+      "screen": "1205:71503",
+      "index": 14,
+      "name": "AI 어시",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:22044",
+      "dialogs": []
+    },
+    {
+      "screen": "179:21576",
+      "index": 21,
+      "name": "AI 어시와 이야기하기 →",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:22044",
+      "dialogs": []
+    },
+    {
+      "screen": "179:35774",
+      "index": 18,
+      "name": "제품 정보",
+      "status": "clicked",
+      "hash": "#179:21632",
+      "dialogs": []
+    },
+    {
+      "screen": "1205:71503",
+      "index": 15,
+      "name": "알림함",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#179:40006",
+      "dialogs": []
+    },
+    {
+      "screen": "179:21576",
+      "index": 22,
+      "name": "일정 관리 →",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:15965",
+      "dialogs": [
+        "할 일"
+      ]
+    },
+    {
+      "screen": "179:35774",
+      "index": 19,
+      "name": "제품 정보",
+      "status": "clicked",
+      "hash": "#179:21632",
+      "dialogs": []
+    },
+    {
+      "screen": "1205:71503",
+      "index": 16,
+      "name": "설정",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#299:23402",
+      "dialogs": []
+    },
+    {
+      "screen": "179:21576",
+      "index": 23,
+      "name": "정산 관리 →",
+      "disabled": false,
+      "status": "clicked",
+      "hash": "#184:17233",
+      "dialogs": [
+        "수입·지출 추가"
+      ]
+    },
+    {
+      "screen": "179:35774",
+      "index": 20,
+      "name": "AI 제안 이어보기",
+      "status": "clicked",
+      "hash": "#179:22069",
+      "dialogs": []
+    },
+    {
+      "screen": "1205:71503",
+      "index": 17,
+      "name": "상세페이지 초안 작성\n\n연결한 제품의 사진·소개를 활용해요.\n\n첫 문서 준비\n\n시작하기",
+      "status": "clicked",
+      "hash": "#179:21576",
+      "dialogs": []
+    },
+    {
+      "screen": "179:35774",
+      "index": 21,
+      "name": "메모 추가",
+      "status": "clicked",
+      "hash": "#334:24777",
+      "dialogs": [
+        ""
+      ]
+    },
+    {
+      "screen": "1205:71503",
+      "index": 18,
+      "name": "온결 도자 · 아침의 그릇 컬렉션\n\n목표 · 첫 펀딩 공개와 SNS 홍보   /   목표일 미정",
+      "status": "clicked",
+      "hash": "#179:21576",
+      "dialogs": []
+    },
+    {
+      "screen": "179:35774",
+      "index": 22,
+      "name": "이어서 입력",
+      "status": "clicked",
+      "hash": "#179:21798",
+      "dialogs": []
+    },
+    {
+      "screen": "1205:71503",
+      "index": 19,
+      "name": "할 일 보기",
+      "status": "clicked",
+      "hash": "#184:15862",
+      "dialogs": []
+    },
+    {
+      "screen": "179:35774",
+      "index": 23,
+      "name": "프로젝트 정보 수정",
+      "status": "clicked",
+      "hash": "#1205:71258",
+      "dialogs": []
+    },
+    {
+      "screen": "1205:71503",
+      "index": 20,
+      "name": "제품 정보",
+      "status": "clicked",
+      "hash": "#179:21632",
+      "dialogs": []
+    },
+    {
+      "screen": "1205:71503",
+      "index": 21,
+      "name": "제품 정보 열기",
+      "status": "clicked",
+      "hash": "#179:21632",
+      "dialogs": []
+    },
+    {
+      "screen": "1205:71503",
+      "index": 22,
+      "name": "메모 추가",
+      "status": "clicked",
+      "hash": "#334:24777",
+      "dialogs": [
+        ""
+      ]
+    },
+    {
+      "screen": "1205:71503",
+      "index": 23,
+      "name": "프로젝트 정보 수정",
+      "status": "clicked",
+      "hash": "#1205:71258",
+      "dialogs": []
+    }
+  ],
+  "errors": []
+}

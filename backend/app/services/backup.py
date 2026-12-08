@@ -25,7 +25,7 @@ VERSION = 1
 # 계정(user_id)에 딸린 자료. 실행 기록·사용량·중복 요청 기록처럼 다시 만들 필요 없는 것은 넣지 않는다.
 COLLECTIONS = (
     "brands", "projects", "products", "contacts", "stock_records", "ledger_entries", "tasks",
-    "structured_docs", "doc_sections", "sns_posts", "conversations", "messages", "items", "assets", "ui_meta",
+    "structured_docs", "doc_sections", "sns_posts", "conversations", "messages", "items", "assets", "ui_meta", "hf_state",
 )
 USER_FIELDS = ("email", "creator_name", "theme", "onboarding", "created_at")
 MAX_RESTORE_BYTES = 200 * 1024 * 1024

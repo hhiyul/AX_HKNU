@@ -1,0 +1,47 @@
+[
+  {
+    "mode": "개발용 상태",
+    "screens": 290,
+    "counts": {
+      "clicked": 5335,
+      "covered": 3589,
+      "blocked": 1
+    },
+    "errors": 0,
+    "file": "all-actions.json"
+  },
+  {
+    "mode": "실제 서비스",
+    "screens": 290,
+    "counts": {
+      "clicked": 7525,
+      "blocked": 5,
+      "covered": 3276,
+      "disabled": 10,
+      "hidden": 32
+    },
+    "errors": 0,
+    "file": "service-actions.json"
+  },
+  {
+    "mode": "개발용 재검사",
+    "screens": 35,
+    "counts": {
+      "covered": 315,
+      "clicked": 717
+    },
+    "errors": 0,
+    "file": "all-actions-retest.json"
+  },
+  {
+    "mode": "서비스 재검사",
+    "screens": 35,
+    "counts": {
+      "covered": 132,
+      "clicked": 899,
+      "disabled": 16
+    },
+    "errors": 0,
+    "file": "service-actions-retest.json"
+  }
+]

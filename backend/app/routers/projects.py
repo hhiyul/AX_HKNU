@@ -16,12 +16,14 @@ async def list_projects(
     brand_id: str | None = None,
     status: Status = "active",
     q: str | None = None,
+    include_common: bool = False,
     page: Page = Depends(),
     user: dict = Depends(current_user),
     db: AsyncDatabase = Depends(get_db),
 ):
-    """brand_id를 비우면 모든 브랜드, none이면 브랜드 없는 프로젝트만 나온다. q는 이름 검색이다."""
-    return to_api(await service.list_projects(db, user["_id"], brand_id, status, q, page))
+    """brand_id를 비우면 모든 브랜드, none이면 브랜드 없는 프로젝트만 나온다. q는 이름 검색이다.
+    브랜드 공통 작업 공간은 include_common=true일 때만 함께 나온다."""
+    return to_api(await service.list_projects(db, user["_id"], brand_id, status, q, page, include_common))
 
 
 @router.post("", response_model=ProjectOut, status_code=201)
