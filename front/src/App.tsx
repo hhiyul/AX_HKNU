@@ -261,7 +261,9 @@ export default function App() {
   const stateRef = useRef(state);
   stateRef.current = state;
   // 화면 모드: 밝게·어둡게·기기 설정. <html data-theme>로 색 토큰을 바꾼다.
-  const themeSetting = state.account.theme || "system";
+  // 로그인 전(로그인·회원가입 등)은 계정 설정이 없으니 Figma처럼 밝은 화면으로 둔다.
+  const themeSetting =
+    session === "ready" ? state.account.theme || "system" : "light";
   useEffect(() => {
     const media = window.matchMedia("(prefers-color-scheme: dark)");
     const apply = () => {
