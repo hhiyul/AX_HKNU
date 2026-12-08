@@ -1,17 +1,38 @@
 // 설정 · 계정 (Figma 수정본 'GL / 계정 / 기본 · 저장 완료 · 개인정보 수정', 'PROFILE IMAGE')
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { CircleCheck, X } from 'lucide-react'
+import { CircleCheck, ImageUp, X } from 'lucide-react'
 import { simulate, update, useStore } from '../../../data/store.js'
 import { toast } from '../../../ui/overlay.jsx'
 import { Button, Input } from '../../../ui/kit.jsx'
 import Avatar from '../../../ui/Avatar.jsx'
-import { AVATARS } from '../avatars.js'
+import { AVATARS, photoToAvatar } from '../avatars.js'
 import { settle } from '../../../data/sync.js'
 
-// 프로필 이미지 고르기 (640 창). 고르면 바로 적용하고 닫는다.
+// 프로필 이미지 고르기 (640 창). 예시 이미지는 고르면 바로 적용하고 닫는다.
+// '사진 올리기'는 잘라 줄인 사진을 먼저 미리 보여 주고 '이 사진으로 바꾸기'로 적용한다.
 function AvatarPicker({ current, onPick, onClose }) {
   const ref = useRef(null)
+  const fileRef = useRef(null)
+  const [photo, setPhoto] = useState(null) // 미리보기 data URL
+  const [photoError, setPhotoError] = useState('')
+  const [reading, setReading] = useState(false)
+  const choosePhoto = async (e) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    setPhotoError('')
+    setReading(true)
+    try {
+      setPhoto(await photoToAvatar(file))
+    } catch (err) {
+      setPhoto(null)
+      setPhotoError(err.message)
+    } finally {
+      setReading(false)
+    }
+  }
+  const uploaded = current && !current.startsWith('preset:')
   useEffect(() => {
     const prev = document.activeElement
     ref.current?.querySelector('[aria-pressed="true"]')?.focus()
@@ -55,7 +76,42 @@ function AvatarPicker({ current, onPick, onClose }) {
               <Avatar user={{ avatar: value }} size={64} />
             </button>
           ))}
+          {uploaded && (
+            <button type="button" className="gl-pick__choice" aria-label="올린 사진" aria-pressed="true" onClick={onClose}>
+              <Avatar user={{ avatar: current }} size={64} />
+            </button>
+          )}
+          <button
+            type="button"
+            className="gl-pick__choice gl-pick__upload"
+            aria-label="사진 올리기"
+            disabled={reading}
+            onClick={() => fileRef.current?.click()}
+          >
+            <ImageUp size={24} aria-hidden />
+          </button>
+          <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden onChange={choosePhoto} />
         </div>
+        {photoError && (
+          <p className="gl-pick__error" role="alert">
+            {photoError}
+          </p>
+        )}
+        {photo && (
+          <div className="gl-pick__preview" aria-live="polite">
+            <Avatar user={{ avatar: photo }} size={96} />
+            <div className="gl-pick__preview-body">
+              <p className="t-16s">미리보기</p>
+              <p className="gl-sub">가운데를 정사각형으로 잘라 256px로 줄였어요.</p>
+              <div className="gl-pick__preview-actions">
+                <Button variant="secondary" onClick={() => fileRef.current?.click()}>
+                  다른 사진 고르기
+                </Button>
+                <Button variant="primary" onClick={() => onPick(photo)}>이 사진으로 바꾸기</Button>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     </div>,
     document.body,
@@ -106,12 +162,12 @@ export default function Account() {
     }
   }
 
-  const pick = (value) => {
+  const pick = async (value) => {
     update((d) => {
       d.user = { ...d.user, avatar: value || null }
     })
     setPicker(false)
-    toast('프로필 이미지를 바꿨어요.')
+    toast((await settle()) ? '프로필 이미지를 바꿨어요.' : '프로필 이미지를 저장하지 못했어요. 잠시 후 다시 시도해 주세요.')
   }
 
   return (
