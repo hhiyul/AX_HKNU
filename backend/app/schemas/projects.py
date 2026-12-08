@@ -86,6 +86,8 @@ class ProjectOut(BaseModel):
     current_step: str
     stage: Stage = "planning"
     status: Status
+    # 브랜드 공통 작업 공간(브랜드마다 하나, 프로젝트 목록에는 나오지 않음)
+    common: bool = False
     archived_at: datetime | None = None
     deleted_at: datetime | None = None
     note: str | None = None

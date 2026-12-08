@@ -103,6 +103,8 @@ COLLECTIONS = {
             "target_date": ["string"],
             # 필요한 결과물(상세페이지·SNS 글…)
             "deliverables": ["array"],
+            # 브랜드 공통 작업 공간(브랜드마다 하나)
+            "common": ["bool"],
             "note": ["string"],
             "next_action": ["string"],
             # 보관함·휴지통에 들어간 시각. 둘 다 없으면 진행 중이다.
@@ -365,6 +367,8 @@ INDEXES = {
         ([("brand_id", ASCENDING), ("created_at", DESCENDING)], {}),
         ([("chip_refs", ASCENDING)], {}),
         ([("file_refs", ASCENDING)], {}),
+        # 브랜드 공통 작업 공간은 브랜드마다 하나
+        ([("user_id", ASCENDING), ("brand_id", ASCENDING)], {"unique": True, "partialFilterExpression": {"common": True}, "name": "one_common_per_brand"}),
     ],
     "assets": [
         ([("user_id", ASCENDING), ("created_at", DESCENDING)], {}),
