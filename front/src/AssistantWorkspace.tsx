@@ -62,6 +62,8 @@ export default function AssistantWorkspace({
     [allHistory, setAllHistory] = useState(false),
     [mobilePanel, setMobilePanel] = useState<"info" | "history" | null>(null),
     [query, setQuery] = useState("");
+  const stateRef = useRef(state);
+  stateRef.current = state;
   const generation = useRef(0),
     viewport = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -183,6 +185,7 @@ export default function AssistantWorkspace({
         return token !== generation.current;
       },
     };
+    const chat = (entries: Entry[]) => entries.find((e) => e.id === id);
     const finish = (fields: Record<string, string>) =>
       mutate((s) =>
         s.activeBrandId !== brandId
@@ -192,9 +195,12 @@ export default function AssistantWorkspace({
             }),
       );
     try {
-      const { answer, conversationId } = await askAi({
-        brandId: brandId || "",
-        conversationId: current?.fields.serverConversationId,
+      // 방금 만든 대화 항목이 화면 상태에 들어온 뒤 읽는다.
+      await new Promise((r) => setTimeout(r, 0));
+      const saved = chat(stateRef.current.entries);
+      if (!saved) return;
+      const { answer, conversationId, projectId } = await askAi({
+        chat: saved,
         text: prompt,
         context,
         signal,
@@ -210,6 +216,7 @@ export default function AssistantWorkspace({
         : [];
       finish({
         serverConversationId: conversationId,
+        serverProjectId: projectId,
         messages: JSON.stringify([
           ...sent,
           { role: "assistant", text: answer, ...(nextTasks.length ? { proposalId: nextTasks[0].id } : {}) },

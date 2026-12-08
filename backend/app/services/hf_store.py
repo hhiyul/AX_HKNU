@@ -1,28 +1,45 @@
-"""HF 화면(front, hf-web)의 작업 공간 저장소.
+"""HF 화면(front)의 작업 공간 저장소. 기존 자료(brands·projects·products·tasks…)를 그대로 읽고 쓴다.
 
-화면은 브랜드·항목(프로젝트·제품·문서·일정·정산·대화·참고 자료)을 화면에서 만든 id(UUID)로 다룬다.
-여기서는 그 id 그대로 계정별로 저장한다. 항목의 세부 값은 화면 라벨을 키로 한 fields(문자열 사전)에 둔다.
-
-브랜드는 실제 brands 문서도 함께 만들어(brand_ref) AI 실행이 쓰는 브랜드 공통 작업 공간을 열 수 있게 한다.
+화면은 브랜드와 항목(프로젝트·제품·문서·일정·정산·대화·참고 자료)을 화면 id로 다룬다.
+- 화면 id는 화면에서 만든 자료면 ui_cid, 예전 자료면 Mongo id(문자열)다.
+- 프로젝트 없이 브랜드에 둔 항목은 브랜드 공통 작업 공간(숨은 프로젝트)에 저장한다.
+- 화면 값 전체는 ui에, 화면 상태 문구는 ui_status에 함께 둔다. 기존 필드도 채워 AI·내보내기가 같은 자료를 본다.
+변환 규칙은 hf_mapping.py에 있다.
 """
+import datetime as dt
 import json
-from datetime import datetime, timezone
 from typing import Any
 
-from bson import ObjectId
+from bson import Int64, ObjectId
 from pymongo import ReturnDocument
+from pymongo.errors import DuplicateKeyError
 from pymongo.asynchronous.database import AsyncDatabase
 
 from app.errors import AppError
+from app.schemas.stock import StockLine, StockRecordCreate
+from app.services import brands as brands_service
 from app.services import projects as projects_service
+from app.services import stock as stock_service
+from app.services.hf_mapping import (
+    brand_columns, brand_fields, by_fid, contact_fields, doc_kind, fid, is_contact, item_fields, iso,
+    ledger_columns, ledger_fields, product_columns, product_fields, product_options, project_columns,
+    project_fields, sns_fields, structured_fields, task_columns, task_fields, task_status, template_of, value_of,
+    short,
+)
 
-KINDS = ("project", "product", "document", "schedule", "accounting", "chat", "reference")
 # 사진을 data URL로 담는 항목이 있어 넉넉히 두되, Mongo 문서 한도(16MB)보다는 작게.
 MAX_ENTRY_BYTES = 8 * 1024 * 1024
 MAX_STATE_BYTES = 8 * 1024 * 1024
 MAX_BRANDS = 50
-MAX_ENTRIES = 20000
-NAME_LIMIT = 100
+KIND_COLLECTIONS = {
+    "project": ("projects",), "product": ("products",), "document": ("structured_docs", "sns_posts"),
+    "schedule": ("tasks",), "accounting": ("ledger_entries",), "chat": ("conversations",),
+    "reference": ("items", "contacts"),
+}
+REVISIONED = {"projects", "products", "structured_docs", "sns_posts", "tasks", "ledger_entries", "conversations",
+              "items", "contacts"}
+DEFAULT_STATUS = {"product": "등록 완료", "document": "작성 중", "schedule": "예정", "accounting": "등록 완료",
+                  "chat": "등록 완료", "reference": "등록 완료", "project": "등록 완료"}
 
 
 def _size(value: Any) -> int:
@@ -33,144 +50,349 @@ def _too_large() -> AppError:
     return AppError(413, "HF_TOO_LARGE", "저장할 내용이 너무 커요. 사진을 줄이거나 나눠서 저장해 주세요.")
 
 
-def _now() -> datetime:
-    return datetime.now(timezone.utc)
+def _now() -> dt.datetime:
+    return dt.datetime.now(dt.timezone.utc)
 
 
-def brand_view(doc: dict) -> dict:
-    return {
-        "id": doc["cid"],
-        "name": doc.get("name") or "",
-        "author": doc.get("author") or "",
-        "image": doc.get("image"),
-        "fields": doc.get("fields") or {},
-    }
-
-
-def entry_view(doc: dict) -> dict:
+# ── 불러오기 ──
+def _entry(doc: dict, kind: str, brand_fid: str, project_fid: str | None, name: str, fields: dict,
+           status: str | None = None) -> dict:
     out = {
-        "id": doc["cid"],
-        "brandId": doc["brand_cid"],
-        "kind": doc["kind"],
-        "name": doc.get("name") or "",
-        "status": doc.get("status") or "",
-        "fields": doc.get("fields") or {},
-        "created": doc.get("created") or "",
+        "id": fid(doc), "brandId": brand_fid, "kind": kind, "name": name or "이름 없음",
+        "status": status or doc.get("ui_status") or DEFAULT_STATUS[kind], "fields": fields,
+        "created": iso(doc.get("created_at")),
     }
-    if doc.get("project_cid"):
-        out["projectId"] = doc["project_cid"]
-    if doc.get("deleted"):
+    if doc.get("updated_at"):
+        out["updated"] = iso(doc["updated_at"])
+    if project_fid:
+        out["projectId"] = project_fid
+    if doc.get("deleted_at"):
         out["deleted"] = True
-    if doc.get("updated"):
-        out["updated"] = doc["updated"]
+    return out
+
+
+def brand_view(brand: dict) -> dict:
+    return {"id": fid(brand), "name": brand.get("name") or "이름 없는 브랜드", "author": brand.get("artist_name") or "",
+            "image": brand.get("ui_image"), "fields": brand_fields(brand)}
+
+
+async def _adopt_brandless(db: AsyncDatabase, user_id: ObjectId) -> None:
+    """브랜드 없이 만든 예전 프로젝트는 화면에서 보이도록 '내 작업' 브랜드에 묶는다."""
+    query = {"user_id": user_id, "brand_id": None, "common": {"$ne": True}}
+    if not await db.projects.find_one(query, {"_id": 1}):
+        return
+    now = _now()
+    brand = await db.brands.find_one({"user_id": user_id, "ui_adopted": True})
+    if brand is None:
+        brand = {"user_id": user_id, "brand_type": "existing", "name": "내 작업", "keywords": [], "colors": [],
+                 "categories": [], "tones": [], "status": "completed", "ui_adopted": True,
+                 "created_at": now, "updated_at": now}
+        brand["_id"] = (await db.brands.insert_one(brand)).inserted_id
+    await db.projects.update_many(query, {"$set": {"brand_id": brand["_id"]}})
+    await db.products.update_many({"user_id": user_id, "brand_id": None}, {"$set": {"brand_id": brand["_id"]}})
+
+
+async def _grouped(db: AsyncDatabase, name: str, query: dict, key: str) -> dict:
+    out: dict = {}
+    async for doc in db[name].find(query).sort("_id", 1):
+        out.setdefault(doc.get(key), []).append(doc)
     return out
 
 
 async def load(db: AsyncDatabase, user_id: ObjectId) -> dict:
-    brands = await db.hf_brands.find({"user_id": user_id}).sort("created_at", 1).to_list(MAX_BRANDS)
-    entries = await db.hf_entries.find({"user_id": user_id}).sort("created_at", 1).to_list(MAX_ENTRIES)
+    await _adopt_brandless(db, user_id)
+    brands = await db.brands.find({"user_id": user_id}).sort("created_at", 1).to_list(MAX_BRANDS)
+    bfid = {b["_id"]: fid(b) for b in brands}
+    projects = await db.projects.find(
+        {"user_id": user_id, "brand_id": {"$in": list(bfid)}, "purging": {"$ne": True}}
+    ).to_list(None)
+    # 프로젝트 id → (브랜드 화면 id, 프로젝트 화면 id(공통이면 없음), 공통 여부)
+    where = {p["_id"]: (bfid[p["brand_id"]], None if p.get("common") else fid(p), bool(p.get("common"))) for p in projects}
+    entries = [_entry(p, "project", where[p["_id"]][0], None, p.get("name") or "", project_fields(p))
+               for p in projects if not p.get("common")]
+    owned = {"user_id": user_id, "project_id": {"$in": list(where)}}
+
+    records = await _grouped(db, "stock_records", owned, "product_id")
+    async for p in db.products.find(owned):
+        b, pf, _ = where[p["project_id"]]
+        entries.append(_entry(p, "product", b, pf, p.get("name") or "", product_fields(p, records.get(p["_id"], [])),
+                              p.get("ui_status") or ("등록 완료" if p.get("status") == "registered" else "작성 중")))
+
+    docs = await db.structured_docs.find(owned).to_list(None)
+    sections = await _grouped(db, "doc_sections", {"doc_id": {"$in": [d["_id"] for d in docs]}}, "doc_id")
+    for d in docs:
+        b, pf, common = where[d["project_id"]]
+        entries.append(_entry(d, "document", b, pf, d.get("title") or "", structured_fields(d, sections.get(d["_id"], []), common)))
+    async for s in db.sns_posts.find(owned):
+        b, pf, _ = where[s["project_id"]]
+        entries.append(_entry(s, "document", b, pf, s.get("title") or "", sns_fields(s),
+                              s.get("ui_status") or ("작성 완료" if s.get("status") == "saved" else "작성 중")))
+    async for t in db.tasks.find(owned):
+        b, pf, _ = where[t["project_id"]]
+        entries.append(_entry(t, "schedule", b, pf, t.get("title") or "", task_fields(t), task_status(t)))
+    async for e in db.ledger_entries.find(owned):
+        b, pf, _ = where[e["project_id"]]
+        entries.append(_entry(e, "accounting", b, pf, e.get("title") or "", ledger_fields(e)))
+
+    convs = await db.conversations.find(owned).to_list(None)
+    legacy = [c["_id"] for c in convs if not c.get("ui")]
+    messages = await _grouped(db, "messages", {"conversation_id": {"$in": legacy}}, "conversation_id") if legacy else {}
+    for c in convs:
+        b, pf, _ = where[c["project_id"]]
+        fields = dict(c.get("ui") or {})
+        if not c.get("ui"):
+            rows = sorted(messages.get(c["_id"], []), key=lambda m: m.get("ordinal", 0))
+            fields["messages"] = json.dumps([{"role": "user" if m["role"] == "USER" else "assistant", "text": m["content"]}
+                                             for m in rows if m.get("content")], ensure_ascii=False)
+        fields["serverConversationId"] = str(c["_id"])
+        fields["serverProjectId"] = str(c["project_id"])
+        entries.append(_entry(c, "chat", b, pf, c.get("title") or "새 대화", fields))
+
+    async for i in db.items.find({**owned, "kind": "record"}):
+        b, pf, _ = where[i["project_id"]]
+        entries.append(_entry(i, "reference", b, pf, i.get("title") or "기록", item_fields(i)))
+    contact_query = {"user_id": user_id, "$or": [{"project_id": {"$in": list(where)}},
+                                                {"project_id": None, "brand_id": {"$in": list(bfid)}}]}
+    async for c in db.contacts.find(contact_query):
+        if c.get("project_id"):
+            b, pf, _ = where[c["project_id"]]
+        else:
+            b, pf = bfid[c["brand_id"]], None
+        entries.append(_entry(c, "reference", b, pf, c.get("name") or "", contact_fields(c)))
+
+    entries.sort(key=lambda e: e["created"])
     state = await db.hf_state.find_one({"user_id": user_id}) or {}
-    return {
-        "brands": [brand_view(b) for b in brands],
-        "entries": [entry_view(e) for e in entries],
-        "state": state.get("data") or {},
-    }
+    return {"brands": [brand_view(b) for b in brands], "entries": entries, "state": state.get("data") or {}}
 
 
-async def _sync_real_brand(db: AsyncDatabase, user_id: ObjectId, doc: dict | None, name: str, author: str) -> ObjectId:
-    """AI 실행용 실제 brands 문서를 만들거나 이름을 맞춘다."""
-    now = _now()
-    values = {"name": name[:NAME_LIMIT] or None, "artist_name": author[:NAME_LIMIT] or None}
-    ref = (doc or {}).get("brand_ref")
-    if ref and await db.brands.find_one_and_update(
-        {"_id": ref, "user_id": user_id}, {"$set": {**values, "updated_at": now}}, return_document=ReturnDocument.AFTER
-    ):
-        return ref
-    real = {
-        "user_id": user_id, "brand_type": "existing", "keywords": [], "colors": [], "categories": [], "tones": [],
-        "description": None, "target_customer": None, "value": None, "expression_example": None,
-        "avoid_expressions": None, "sns_url": None, "website": None, "contact": None, "logo_asset_id": None,
-        "status": "completed" if values["name"] else "draft", "created_at": now, "updated_at": now, **values,
-    }
-    result = await db.brands.insert_one(real)
-    return result.inserted_id
+# ── 브랜드 ──
+async def _brand(db: AsyncDatabase, user_id: ObjectId, cid: str) -> dict:
+    brand = await db.brands.find_one(by_fid(user_id, cid))
+    if brand is None:
+        # 막 만든 브랜드가 아직 저장되지 않았을 수 있다: 화면이 다시 보내게 503.
+        raise AppError(503, "BRAND_NOT_READY", "브랜드를 저장하는 중이에요. 잠시 후 다시 시도해 주세요.")
+    return brand
 
 
 async def save_brand(db: AsyncDatabase, user_id: ObjectId, cid: str, body: dict) -> dict:
     if _size(body) > MAX_ENTRY_BYTES:
         raise _too_large()
-    found = {"user_id": user_id, "cid": cid}
-    old = await db.hf_brands.find_one(found)
-    if old is None and await db.hf_brands.count_documents({"user_id": user_id}) >= MAX_BRANDS:
-        raise AppError(409, "HF_LIMIT", f"브랜드는 {MAX_BRANDS}개까지 등록할 수 있어요.")
-    ref = await _sync_real_brand(db, user_id, old, body["name"], body.get("author") or "")
     now = _now()
-    values = {
-        "name": body["name"], "author": body.get("author") or "", "image": body.get("image"),
-        "fields": body.get("fields") or {}, "brand_ref": ref, "updated_at": now,
-    }
-    doc = await db.hf_brands.find_one_and_update(
-        found, {"$set": values, "$setOnInsert": {"created_at": now}}, upsert=True, return_document=ReturnDocument.AFTER
-    )
-    return brand_view(doc)
+    fields = body.get("fields") or {}
+    values = {**brand_columns(body["name"], body.get("author") or "", fields), "ui": fields,
+              "ui_image": body.get("image"), "status": "completed", "updated_at": now}
+    old = await db.brands.find_one(by_fid(user_id, cid))
+    if old:
+        brand = await db.brands.find_one_and_update({"_id": old["_id"]}, {"$set": values}, return_document=ReturnDocument.AFTER)
+        return brand_view(brand)
+    if await db.brands.count_documents({"user_id": user_id}) >= MAX_BRANDS:
+        raise AppError(409, "HF_LIMIT", f"브랜드는 {MAX_BRANDS}개까지 등록할 수 있어요.")
+    brand = {"user_id": user_id, "brand_type": "existing", "keywords": [], "logo_asset_id": None, "ui_cid": cid,
+             "created_at": now, **values}
+    brand["_id"] = (await db.brands.insert_one(brand)).inserted_id
+    return brand_view(brand)
 
 
 async def delete_brand(db: AsyncDatabase, user_id: ObjectId, cid: str) -> None:
-    doc = await db.hf_brands.find_one_and_delete({"user_id": user_id, "cid": cid})
-    await db.hf_entries.delete_many({"user_id": user_id, "brand_cid": cid})
-    if doc and doc.get("brand_ref"):
-        # AI 실행용으로 만든 실제 브랜드는 숨은 공통 작업 공간과 함께 지운다.
-        await db.projects.delete_many({"user_id": user_id, "brand_id": doc["brand_ref"], "common": True})
-        await db.brands.delete_one({"_id": doc["brand_ref"], "user_id": user_id})
+    brand = await db.brands.find_one(by_fid(user_id, cid))
+    if brand:
+        await brands_service.delete_brand(db, user_id, str(brand["_id"]))
 
 
-async def _owned_brand(db: AsyncDatabase, user_id: ObjectId, cid: str) -> dict:
-    brand = await db.hf_brands.find_one({"user_id": user_id, "cid": cid})
-    if brand is None:
-        raise AppError(404, "NOT_FOUND", "브랜드를 찾을 수 없어요. 새로고침 후 다시 시도해 주세요.")
-    return brand
+async def common_project(db: AsyncDatabase, user_id: ObjectId, cid: str) -> dict:
+    """브랜드 공통 작업 공간(숨은 프로젝트). 없으면 만든다."""
+    brand = await _brand(db, user_id, cid)
+    await projects_service.common_project(db, user_id, str(brand["_id"]))
+    return await db.projects.find_one({"user_id": user_id, "brand_id": brand["_id"], "common": True})
+
+
+async def _project_for(db: AsyncDatabase, user_id: ObjectId, brand: dict, project_cid: str | None) -> dict:
+    if not project_cid:
+        return await common_project(db, user_id, fid(brand))
+    project = await db.projects.find_one({**by_fid(user_id, project_cid), "brand_id": brand["_id"]})
+    if project is None:
+        raise AppError(503, "PROJECT_NOT_READY", "프로젝트를 저장하는 중이에요. 잠시 후 다시 시도해 주세요.")
+    return project
+
+
+# ── 항목 저장 ──
+async def _find(db: AsyncDatabase, user_id: ObjectId, kind: str, cid: str) -> tuple[str, dict | None]:
+    for name in KIND_COLLECTIONS[kind]:
+        query = by_fid(user_id, cid)
+        if name == "projects":
+            query["common"] = {"$ne": True}
+        doc = await db[name].find_one(query)
+        if doc:
+            return name, doc
+    return "", None
+
+
+async def _upsert(db: AsyncDatabase, name: str, old: dict | None, values: dict, insert: dict) -> dict:
+    if old:
+        update: dict = {"$set": values}
+        if name in REVISIONED:
+            update["$inc"] = {"revision": 1}
+        return await db[name].find_one_and_update({"_id": old["_id"]}, update, return_document=ReturnDocument.AFTER)
+    doc = {**insert, **values}
+    if name in REVISIONED:
+        doc.setdefault("revision", 1)
+    try:
+        doc["_id"] = (await db[name].insert_one(doc)).inserted_id
+    except DuplicateKeyError:
+        # 같은 화면 id를 두 요청이 동시에 만들었다: 먼저 만든 것을 고친다.
+        found = await db[name].find_one({"user_id": doc["user_id"], "ui_cid": doc.get("ui_cid")})
+        if found is None:
+            raise
+        return await _upsert(db, name, found, values, insert)
+    return doc
 
 
 async def save_entry(db: AsyncDatabase, user_id: ObjectId, cid: str, body: dict) -> dict:
     if _size(body) > MAX_ENTRY_BYTES:
         raise _too_large()
-    await _owned_brand(db, user_id, body["brandId"])
-    found = {"user_id": user_id, "cid": cid}
-    old = await db.hf_entries.find_one(found, {"brand_cid": 1, "kind": 1})
-    if old is None and await db.hf_entries.count_documents({"user_id": user_id}) >= MAX_ENTRIES:
-        raise AppError(409, "HF_LIMIT", "저장할 수 있는 항목 수를 넘었어요. 휴지통을 비워 주세요.")
-    if old and old["brand_cid"] != body["brandId"]:
-        raise AppError(409, "HF_BRAND_MISMATCH", "다른 브랜드의 항목은 바꿀 수 없어요.")
+    brand = await _brand(db, user_id, body["brandId"])
+    kind, fields, name, status = body["kind"], body.get("fields") or {}, body["name"], body.get("status") or ""
+    found_in, old = await _find(db, user_id, kind, cid)
     now = _now()
-    values = {
-        "brand_cid": body["brandId"], "project_cid": body.get("projectId") or None, "kind": body["kind"],
-        "name": body["name"], "status": body.get("status") or "", "fields": body.get("fields") or {},
-        "deleted": bool(body.get("deleted")), "created": body.get("created") or now.isoformat(),
-        "updated": body.get("updated"), "updated_at": now,
+    deleted_at = ((old or {}).get("deleted_at") or now) if body.get("deleted") else None
+    common = {"ui": fields, "ui_status": status, "updated_at": now, "deleted_at": deleted_at}
+    base_insert = {"user_id": user_id, "ui_cid": cid, "created_at": now}
+
+    if kind == "project":
+        values = {**project_columns(name, fields), **common, "brand_id": brand["_id"]}
+        insert = projects_service._new_project(user_id, {"current_step": "overview", "stage": "planning",
+                                                         "deliverables": [], "common": False}, brand["_id"])
+        await _upsert(db, "projects", old, values, {**insert, "ui_cid": cid})
+        return {"id": cid}
+
+    project = await _project_for(db, user_id, brand, body.get("projectId"))
+    owned = {"project_id": project["_id"]}
+    if kind == "product":
+        await _save_product(db, user_id, cid, project, brand, old, name, status, fields, {**common, **owned}, base_insert)
+    elif kind == "document":
+        name_ = found_in or doc_kind(fields)
+        if name_ == "sns_posts":
+            body_text = value_of(fields, "본문", "내용")
+            values = {"title": short(name, 200), "body": body_text, "status": "saved" if body_text.strip() else "draft",
+                      "hashtags": short(value_of(fields, "해시태그"), 500) or None, **common, **owned}
+            await _upsert(db, "sns_posts", old, values, {**base_insert, "images": [], "product_ids": []})
+        else:
+            values = {"title": short(name, 200), **common, **owned}
+            insert = {**base_insert, "template_id": template_of(fields), "template_version": 1, "images": []}
+            await _upsert(db, "structured_docs", old, values, insert)
+    elif kind == "schedule":
+        await _upsert(db, "tasks", old, {**task_columns(name, status, fields), **common, **owned},
+                      {**base_insert, "repeat": "none"})
+    elif kind == "accounting":
+        values = ledger_columns(name, fields)
+        if not values["amount"] or values["amount"] < 1:
+            raise AppError(422, "AMOUNT_REQUIRED", "금액을 1원 이상 입력해 주세요.")
+        values["amount"] = Int64(values["amount"])
+        await _upsert(db, "ledger_entries", old, {**values, **common, **owned},
+                      {**base_insert, "evidence_ids": [], "contact_id": None, "sale_id": None})
+    elif kind == "chat":
+        await _upsert(db, "conversations", old, {"title": short(name, 200), **common, **owned},
+                      {**base_insert, "message_count": 0, "preview": ""})
+    elif kind == "reference":
+        if (found_in or ("contacts" if is_contact(fields) else "items")) == "contacts":
+            scope_brand = bool(project.get("common"))
+            values = {"name": short(name, 200), "category": "거래처", "contact": "", "note": short(value_of(fields, "내용")),
+                      "scope": "brand" if scope_brand else "project", "brand_id": brand["_id"],
+                      "project_id": None if scope_brand else project["_id"], **common}
+            await _upsert(db, "contacts", old, values, base_insert)
+        else:
+            content = "\n".join(x for x in (value_of(fields, "URL"), value_of(fields, "내용")) if x)
+            values = {"title": short(name, 200), "content": content, **common, **owned}
+            await _upsert(db, "items", old, values, {**base_insert, "kind": "record", "key": f"ui-{cid}"})
+    return {"id": cid}
+
+
+async def _save_product(db, user_id, cid, project, brand, old, name, status, fields, common, base_insert) -> None:
+    registered = status != "작성 중"
+    locked = bool(old and old.get("quantity_initialized_at"))
+    values = {**product_columns(name, fields), **common, "brand_id": brand["_id"],
+              "options": product_options(fields, (old or {}).get("options") or [], locked),
+              "status": "registered" if registered or locked else "draft"}
+    if values["status"] == "registered" and not locked:
+        values["quantity_initialized_at"] = _now()
+    insert = {**base_insert, "photo_ids": [], "quantity_date": dt.date.today().isoformat()}
+    product = await _upsert(db, "products", old, values, insert)
+    if product["status"] == "registered":
+        await _record_quantities(db, user_id, project, product, fields)
+
+
+async def _record_quantities(db, user_id, project, product, fields) -> None:
+    """화면의 누적 제작·판매·조정 수량이 늘었으면 그만큼 기존 기록(stock_records)을 남긴다."""
+    options = product.get("options") or []
+    current = {
+        "production": sum(o.get("recorded_produced") or 0 for o in options),
+        "sale": sum(o.get("recorded_sold") or 0 for o in options),
+        "adjust": sum(o.get("adjusted_quantity") or 0 for o in options),
     }
-    doc = await db.hf_entries.find_one_and_update(
-        found, {"$set": values, "$setOnInsert": {"created_at": now}}, upsert=True, return_document=ReturnDocument.AFTER
-    )
-    return entry_view(doc)
+    wanted = {"production": "produced", "sale": "sold", "adjust": "adjustment"}
+    for kind, key in wanted.items():
+        try:
+            target = int(float(fields.get(key) or 0))
+        except ValueError:
+            continue
+        delta = target - current[kind]
+        if delta == 0 or (kind != "adjust" and delta < 0):
+            continue
+        body = StockRecordCreate(
+            type=kind, date=dt.date.today(), lines=_lines(options, abs(delta), kind == "sale" or delta < 0),
+            direction=("increase" if delta > 0 else "decrease") if kind == "adjust" else None,
+            reason="화면에서 재고 조정" if kind == "adjust" else "",
+        )
+        await stock_service.create_record(db, project, user_id, str(product["_id"]), body)
+
+
+def _lines(options: list[dict], quantity: int, taking: bool) -> list[StockLine]:
+    """늘리는 기록은 첫 옵션에, 줄이는 기록(판매·감소)은 재고가 있는 옵션부터 나눠 담는다."""
+    if not taking:
+        return [StockLine(option_index=0, quantity=quantity)]
+    lines, left = [], quantity
+    for i, option in enumerate(options):
+        take = min(max(option.get("inventory") or 0, 0), left)
+        if take:
+            lines.append(StockLine(option_index=i, quantity=take))
+            left -= take
+        if not left:
+            return lines
+    raise AppError(422, "NOT_ENOUGH_STOCK", "현재 재고보다 많이 줄일 수 없어요.")
 
 
 async def delete_entry(db: AsyncDatabase, user_id: ObjectId, cid: str) -> None:
-    await db.hf_entries.delete_one({"user_id": user_id, "cid": cid})
+    """휴지통에서 완전히 지운 항목. 프로젝트는 기존 완전 삭제 절차(자료 포함)를 따른다."""
+    for kind, names in KIND_COLLECTIONS.items():
+        for name in names:
+            query = by_fid(user_id, cid)
+            if name == "projects":
+                query["common"] = {"$ne": True}
+                project = await db.projects.find_one(query)
+                if project:
+                    if not project.get("deleted_at"):
+                        await db.projects.update_one({"_id": project["_id"]}, {"$set": {"deleted_at": _now()}})
+                    await projects_service.delete_project(db, user_id, str(project["_id"]), True)
+                    return
+                continue
+            doc = await db[name].find_one_and_delete(query)
+            if doc:
+                if name == "structured_docs":
+                    await db.doc_sections.delete_many({"doc_id": doc["_id"]})
+                return
 
 
 async def save_state(db: AsyncDatabase, user_id: ObjectId, data: dict) -> dict:
     if _size(data) > MAX_STATE_BYTES:
         raise _too_large()
-    await db.hf_state.update_one(
-        {"user_id": user_id}, {"$set": {"data": data, "updated_at": _now()}}, upsert=True
-    )
+    await db.hf_state.update_one({"user_id": user_id}, {"$set": {"data": data, "updated_at": _now()}}, upsert=True)
     return data
 
 
-async def common_project(db: AsyncDatabase, user_id: ObjectId, cid: str) -> dict:
-    """브랜드의 AI 대화용 공통 작업 공간(숨은 프로젝트)."""
-    brand = await _owned_brand(db, user_id, cid)
-    if not brand.get("brand_ref"):
-        brand["brand_ref"] = await _sync_real_brand(db, user_id, None, brand.get("name") or "", brand.get("author") or "")
-        await db.hf_brands.update_one({"_id": brand["_id"]}, {"$set": {"brand_ref": brand["brand_ref"]}})
-    return await projects_service.common_project(db, user_id, str(brand["brand_ref"]))
+async def chat_target(db: AsyncDatabase, user_id: ObjectId, cid: str, body: dict) -> dict:
+    """AI에 물을 대화: 화면 대화 항목에 맞는 프로젝트·대화 id. 없으면 지금 저장한다."""
+    _, conv = await _find(db, user_id, "chat", cid)
+    if conv is None:
+        await save_entry(db, user_id, cid, {**body, "kind": "chat"})
+        _, conv = await _find(db, user_id, "chat", cid)
+    return {"project_id": str(conv["project_id"]), "conversation_id": str(conv["_id"])}

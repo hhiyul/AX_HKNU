@@ -340,6 +340,12 @@ COLLECTIONS.update({
         {"field": ["string"], "input_chars": ["int"], "output_chars": ["int"], "usage": ["object"], "error": ["string"]}),
 })
 
+# 화면에서 만든 자료의 화면 id(ui_cid). 같은 화면 id는 한 번만 저장된다.
+UI_CID = ([("user_id", ASCENDING), ("ui_cid", ASCENDING)],
+          {"unique": True, "partialFilterExpression": {"ui_cid": {"$type": "string"}}, "name": "user_ui_cid"})
+UI_CID_COLLECTIONS = ("brands", "projects", "products", "structured_docs", "sns_posts", "tasks", "ledger_entries",
+                      "conversations", "items", "contacts")
+
 INDEXES = {
     "products": [([("project_id", ASCENDING), ("updated_at", DESCENDING)], {})],
     "contacts": [([("user_id", ASCENDING), ("project_id", ASCENDING), ("brand_id", ASCENDING)], {})],
@@ -348,10 +354,7 @@ INDEXES = {
                       ([("project_id", ASCENDING), ("type", ASCENDING), ("date", DESCENDING)], {})],
     "sns_posts": [([("project_id", ASCENDING), ("updated_at", DESCENDING)], {})],
     "ui_meta": [([("user_id", ASCENDING), ("coll", ASCENDING), ("key", ASCENDING)], UNIQUE)],
-    # HF 화면(front)의 작업 공간: 화면이 만든 id(cid)로 계정별 브랜드·항목·화면 상태를 둔다.
-    "hf_brands": [([("user_id", ASCENDING), ("cid", ASCENDING)], UNIQUE)],
-    "hf_entries": [([("user_id", ASCENDING), ("cid", ASCENDING)], UNIQUE),
-                   ([("user_id", ASCENDING), ("brand_cid", ASCENDING)], {})],
+    # HF 화면(front)의 화면 상태(선택·입력 중 초안). 자료는 기존 모음에 화면 id(ui_cid)와 함께 둔다.
     "hf_state": [([("user_id", ASCENDING)], UNIQUE)],
     # AI 실행 진행 사건(서버 여러 대일 때 스트림을 이어 보내는 용도). 하루 뒤 지운다.
     "run_events": [
@@ -418,6 +421,8 @@ INDEXES = {
         ([("created_at", ASCENDING)], {"expireAfterSeconds": 7 * 24 * 60 * 60}),
     ],
 }
+for _name in UI_CID_COLLECTIONS:
+    INDEXES.setdefault(_name, []).append(UI_CID)
 
 
 def migrate(db):

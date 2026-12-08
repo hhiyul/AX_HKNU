@@ -82,6 +82,22 @@ const ACCOUNT_ONLY = ["name", "email", "passwordHash", "loggedIn"];
 
 type Workspace = { brands: Brand[]; entries: Entry[]; state: Record<string, unknown> };
 
+// 예전 화면에서 올린 사진은 서버가 'asset:<id>'로 준다. 화면에서는 파일 주소로 보여주고, 저장할 때 되돌린다.
+const ASSET_URL = (id: string) => `${BASE}/assets/${id}/file`;
+const escapeRe = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const ASSET_RE = new RegExp(`^${escapeRe(BASE)}/assets/([0-9a-f]{24})/file$`);
+const showAssets = (fields: Fields): Fields =>
+  Object.fromEntries(
+    Object.entries(fields || {}).map(([k, v]) => [k, typeof v === "string" && v.startsWith("asset:") ? ASSET_URL(v.slice(6)) : v]),
+  );
+const keepAssets = (fields: Fields): Fields =>
+  Object.fromEntries(
+    Object.entries(fields || {}).map(([k, v]) => {
+      const m = typeof v === "string" ? v.match(ASSET_RE) : null;
+      return [k, m ? `asset:${m[1]}` : v];
+    }),
+  );
+
 export async function loadWorkspace(user: User): Promise<Store> {
   const ws = await api<Workspace>("/hf/workspace");
   const base = fresh();
@@ -92,8 +108,8 @@ export async function loadWorkspace(user: User): Promise<Store> {
       : ws.brands[0]?.id || null;
   return {
     ...base,
-    brands: ws.brands,
-    entries: ws.entries,
+    brands: ws.brands.map((b) => ({ ...b, fields: showAssets(b.fields) })),
+    entries: ws.entries.map((e) => ({ ...e, fields: showAssets(e.fields) })),
     activeBrandId,
     drafts: (saved.drafts as Store["drafts"]) || {},
     selected: (saved.selected as Store["selected"]) || {},
@@ -119,7 +135,7 @@ const brandBody = (b: Brand) => ({
   name: b.name,
   author: b.author || "",
   image: b.image ?? null,
-  fields: b.fields || {},
+  fields: keepAssets(b.fields || {}),
 });
 
 const entryBody = (e: Entry) => ({
@@ -128,7 +144,7 @@ const entryBody = (e: Entry) => ({
   kind: e.kind,
   name: e.name,
   status: e.status || "",
-  fields: e.fields || {},
+  fields: keepAssets(e.fields || {}),
   deleted: !!e.deleted,
   created: e.created,
   updated: e.updated ?? null,
@@ -253,30 +269,24 @@ const AI_FAIL: Record<string, string> = {
 const aiFail = (code?: string | null) =>
   (code && AI_FAIL[code]) || "AI 답변을 받지 못했어요. 잠시 후 다시 시도해 주세요.";
 
-const commonProjects = new Map<string, string>();
-async function commonProject(brandId: string) {
-  const cached = commonProjects.get(brandId);
-  if (cached) return cached;
-  const project = await api<{ id: string }>(`/hf/brands/${encodeURIComponent(brandId)}/common`, { method: "POST" });
-  commonProjects.set(brandId, project.id);
-  return project.id;
-}
 
 type Run = { status: string; error_code?: string | null; assistant_message_id?: string | null };
 type Message = { id: string; content: string };
 
-/** 서버 AI에 묻고 답 글을 돌려준다. conversationId가 없으면 새 대화를 만든다. */
+/** 서버 AI에 묻고 답 글을 돌려준다. 대화 항목의 프로젝트(없으면 브랜드 공통 작업 공간) 대화에 이어서 묻는다. */
 export async function askAi(input: {
-  brandId: string;
-  conversationId?: string;
+  chat: Entry;
   text: string;
   context: string;
   signal: { cancelled: boolean };
-}): Promise<{ answer: string; conversationId: string }> {
-  const pid = await commonProject(input.brandId);
+}): Promise<{ answer: string; conversationId: string; projectId: string }> {
+  const target = await api<{ project_id: string; conversation_id: string }>(
+    `/hf/entries/${encodeURIComponent(input.chat.id)}/chat`,
+    { method: "POST", body: entryBody(input.chat) },
+  );
+  const pid = target.project_id;
   const P = `/projects/${pid}`;
-  let cid = input.conversationId;
-  if (!cid) cid = (await api<{ id: string }>(`${P}/conversations`, { method: "POST", body: {} })).id;
+  const cid = target.conversation_id;
   const text = input.context ? `${input.context}\n\n[질문]\n${input.text}` : input.text;
   let run: { run_id: string };
   try {
@@ -304,5 +314,5 @@ export async function askAi(input: {
   const list = await api<Message[]>(`${P}/messages?limit=100&conversation_id=${cid}`);
   const found = list.find((m) => m.id === state.assistant_message_id);
   if (!found) throw new Error(aiFail());
-  return { answer: found.content, conversationId: cid };
+  return { answer: found.content, conversationId: cid, projectId: pid };
 }

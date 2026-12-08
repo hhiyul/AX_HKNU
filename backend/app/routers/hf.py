@@ -1,7 +1,8 @@
-"""HF 화면(front)의 작업 공간 API.
+"""HF 화면(front)의 작업 공간 API. 자료는 기존 모음(brands·projects·products·tasks…)에 그대로 둔다.
 
 화면은 로그인 뒤 GET /hf/workspace로 전부 불러오고, 바뀐 브랜드·항목만 PUT/DELETE로 보낸다.
-id는 화면이 만든 UUID를 그대로 쓴다(같은 요청을 다시 보내도 한 번만 저장된다).
+화면에서 만든 자료는 화면 id(UUID)를 함께 저장해, 같은 요청을 다시 보내도 한 번만 저장된다.
+예전 자료의 화면 id는 Mongo id다.
 """
 from typing import Annotated, Any, Literal
 
@@ -94,7 +95,16 @@ async def brand_common(cid: ClientId, user: dict = Depends(current_user), db: As
     return to_api(await service.common_project(db, user["_id"], cid))
 
 
-@router.put("/entries/{cid}", response_model=EntryOut, response_model_exclude_none=True)
+class Saved(BaseModel):
+    id: str
+
+
+class ChatTarget(BaseModel):
+    project_id: str
+    conversation_id: str
+
+
+@router.put("/entries/{cid}", response_model=Saved)
 async def put_entry(cid: ClientId, body: EntryIn, user: dict = Depends(current_user), db: AsyncDatabase = Depends(get_db)):
     return await service.save_entry(db, user["_id"], cid, body.model_dump())
 
@@ -102,6 +112,12 @@ async def put_entry(cid: ClientId, body: EntryIn, user: dict = Depends(current_u
 @router.delete("/entries/{cid}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_entry(cid: ClientId, user: dict = Depends(current_user), db: AsyncDatabase = Depends(get_db)):
     await service.delete_entry(db, user["_id"], cid)
+
+
+@router.post("/entries/{cid}/chat", response_model=ChatTarget)
+async def chat_target(cid: ClientId, body: EntryIn, user: dict = Depends(current_user), db: AsyncDatabase = Depends(get_db)):
+    """AI에 물을 서버 프로젝트·대화. 화면 대화 항목이 아직 저장 전이면 지금 저장한다."""
+    return await service.chat_target(db, user["_id"], cid, body.model_dump())
 
 
 @router.put("/state")

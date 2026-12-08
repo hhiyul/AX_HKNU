@@ -1,0 +1,338 @@
+"""HF 화면 항목(fields: 화면 라벨 → 문자열)과 기존 자료(brands·projects·products…) 사이의 변환.
+
+- 화면에서 만든 자료는 화면 값 전체를 ui에, 화면 id를 ui_cid에 함께 둔다(다시 열 때 화면 그대로).
+- 예전 화면·AI가 만든 자료(ui 없음)는 기존 필드에서 화면 값을 만들어 보여준다.
+"""
+import datetime as dt
+import json
+import re
+
+from bson import ObjectId
+
+FUNDING = "펀딩 상세페이지"
+PROJECT_PLAN = "프로젝트 사업계획서"
+BRAND_PLAN = "브랜드 사업계획서"
+SNS = "SNS 글"
+
+
+def label_key(text: str) -> str:
+    return re.sub(r"\s*\((필수|선택)\)|[＊*]|\s+", "", text or "").strip()
+
+
+def value_of(fields: dict, *names: str) -> str:
+    """화면 valueOf와 같다: 띄어쓰기·(필수) 표시가 달라도 같은 라벨로 찾는다."""
+    for name in names:
+        for key in (label_key(name), name):
+            if key in fields:
+                return str(fields[key] or "")
+        for key in fields:
+            if label_key(key) == label_key(name):
+                return str(fields[key] or "")
+    return ""
+
+
+def fid(doc: dict) -> str:
+    """화면 id: 화면이 만든 자료는 그 id, 예전 자료는 Mongo id."""
+    return doc.get("ui_cid") or str(doc["_id"])
+
+
+def by_fid(user_id: ObjectId, cid: str) -> dict:
+    if ObjectId.is_valid(cid):
+        return {"user_id": user_id, "$or": [{"ui_cid": cid}, {"_id": ObjectId(cid)}]}
+    return {"user_id": user_id, "ui_cid": cid}
+
+
+def iso(value) -> str:
+    if isinstance(value, dt.datetime):
+        return value.replace(tzinfo=dt.timezone.utc).isoformat() if value.tzinfo is None else value.isoformat()
+    return str(value or "")
+
+
+def day(value: str) -> str | None:
+    try:
+        return dt.date.fromisoformat((value or "")[:10]).isoformat()
+    except ValueError:
+        return None
+
+
+def number(value, default: int | None = None) -> int | None:
+    try:
+        return int(float(str(value).replace(",", "").strip()))
+    except (TypeError, ValueError):
+        return default
+
+
+def split_list(value: str) -> list[str]:
+    return [x.strip() for x in re.split(r"[,，]", value or "") if x.strip()]
+
+
+def short(value: str, limit: int = 2000) -> str:
+    return (value or "").strip()[:limit]
+
+
+# ── 브랜드 ──
+def brand_columns(name: str, author: str, fields: dict) -> dict:
+    colors = []
+    try:
+        colors = [c for c in json.loads(fields.get("brandColors") or "[]") if isinstance(c, str)]
+    except (ValueError, TypeError):
+        colors = []
+    return {
+        "name": short(name, 100) or None,
+        "artist_name": short(author, 100) or None,
+        "description": short(value_of(fields, "한 줄 소개")) or None,
+        "target_customer": short(value_of(fields, "주요 고객", "주요고객")) or None,
+        "value": short(value_of(fields, "작업 이야기·제작 가치", "브랜드이야기")) or None,
+        "categories": split_list(value_of(fields, "작업 분야")),
+        "tones": split_list(value_of(fields, "브랜드 말투", "브랜드말투")),
+        "expression_example": short(value_of(fields, "표현 예시")) or None,
+        "avoid_expressions": short(value_of(fields, "피할 표현")) or None,
+        "sns_url": short(value_of(fields, "SNS 주소"), 300) or None,
+        "website": short(value_of(fields, "웹사이트"), 300) or None,
+        "contact": short(value_of(fields, "문의 연락처"), 300) or None,
+        "colors": colors[:10],
+    }
+
+
+def brand_fields(brand: dict) -> dict:
+    if brand.get("ui"):
+        return brand["ui"]
+    fields = {
+        "브랜드명": brand.get("name") or "",
+        "작가명": brand.get("artist_name") or "",
+        "한줄소개": brand.get("description") or "",
+        "주요고객": brand.get("target_customer") or "",
+        "작업이야기·제작가치": brand.get("value") or "",
+        "작업분야": ", ".join(brand.get("categories") or []),
+        "브랜드말투": ", ".join(brand.get("tones") or []),
+        "표현예시": brand.get("expression_example") or "",
+        "피할표현": brand.get("avoid_expressions") or "",
+        "SNS주소": brand.get("sns_url") or "",
+        "웹사이트": brand.get("website") or "",
+        "문의연락처": brand.get("contact") or "",
+    }
+    if brand.get("colors"):
+        fields["brandColors"] = json.dumps(brand["colors"], ensure_ascii=False)
+    return {k: v for k, v in fields.items() if v}
+
+
+# ── 프로젝트 ──
+def project_columns(name: str, fields: dict) -> dict:
+    return {
+        "name": short(name, 200),
+        "goal": short(value_of(fields, "목표")) or None,
+        "description": short(value_of(fields, "소개", "설명", "프로젝트 설명")) or None,
+        "target_date": day(value_of(fields, "목표일")),
+        "purposes": split_list(value_of(fields, "목적")),
+    }
+
+
+def project_fields(project: dict) -> dict:
+    if project.get("ui"):
+        return project["ui"]
+    fields = {"프로젝트명": project.get("name") or "", "목표": project.get("goal") or "",
+              "소개": project.get("description") or "", "목표일": project.get("target_date") or "",
+              "목적": ", ".join(project.get("purposes") or [])}
+    return {k: v for k, v in fields.items() if v}
+
+
+# ── 제품 ──
+def product_options(fields: dict, old_options: list[dict], locked: bool) -> list[dict]:
+    """화면의 컬러×크기 조합을 기존 옵션 목록으로. 등록 후에는 기존 옵션의 기초 수량을 바꾸지 않는다."""
+    colors, sizes = split_list(fields.get("컬러", "")), split_list(fields.get("크기", ""))
+    base_price, base_cost = number(value_of(fields, "기본 판매가")), number(value_of(fields, "제작 원가"))
+    combos = [(c, s) for c in colors for s in sizes]
+    if not combos:
+        combos = [("", "")]
+        initial = [number(fields.get("initialStock"), 0)]
+    else:
+        initial = [number(fields.get(f"수량:{c} / {s}"), 0) for c, s in combos]
+        # 옵션별 수량을 넣지 않았으면 현재 재고를 첫 옵션에 둔다.
+        if not any(initial):
+            initial[0] = number(fields.get("initialStock"), 0)
+    options = []
+    for i, ((color, size), quantity) in enumerate(zip(combos, initial)):
+        name = f"{color} / {size}" if color or size else "기본"
+        old = old_options[i] if i < len(old_options) else {}
+        option = {
+            "name": name, "color": color or "기본", "size": size or "기본",
+            "sale_price": number(fields.get(f"판매가:{name}"), base_price),
+            "cost": number(fields.get(f"원가:{name}"), base_cost),
+            "initial_quantity": quantity, "produced_quantity": 0, "sold_quantity": 0,
+            "replenishment_threshold": old.get("replenishment_threshold") or 0,
+            "recorded_produced": old.get("recorded_produced") or 0,
+            "recorded_sold": old.get("recorded_sold") or 0,
+            "adjusted_quantity": old.get("adjusted_quantity") or 0,
+        }
+        if locked and i < len(old_options):
+            for key in ("initial_quantity", "produced_quantity", "sold_quantity"):
+                option[key] = old.get(key) or 0
+        option["inventory"] = inventory_of(option)
+        options.append(option)
+    # 등록 후 옵션은 뒤에만 덧붙는다(기록이 옵션 순서를 가리킨다).
+    if locked and len(old_options) > len(options):
+        options += old_options[len(options):]
+    return options
+
+
+def inventory_of(option: dict) -> int:
+    return ((option.get("initial_quantity") or 0) + (option.get("produced_quantity") or 0) - (option.get("sold_quantity") or 0)
+            + (option.get("recorded_produced") or 0) - (option.get("recorded_sold") or 0) + (option.get("adjusted_quantity") or 0))
+
+
+def product_columns(name: str, fields: dict) -> dict:
+    return {
+        "name": short(name, 200),
+        "intent": short(value_of(fields, "제작 의도")),
+        "material": short(value_of(fields, "소재")),
+        "process": short(value_of(fields, "제작 과정")),
+        "sale_price": number(value_of(fields, "기본 판매가")),
+        "cost": number(value_of(fields, "제작 원가")),
+        "price_estimated": fields.get("가격기준") != "실제 기록",
+    }
+
+
+def counted(product: dict) -> dict:
+    """화면 수량 값: 기초 재고와 등록 후 제작·판매·조정 누적."""
+    options = product.get("options") or []
+    total = lambda key: sum(o.get(key) or 0 for o in options)  # noqa: E731
+    return {
+        "initialStock": str(total("initial_quantity") + total("produced_quantity") - total("sold_quantity")),
+        "produced": str(total("recorded_produced")),
+        "sold": str(total("recorded_sold")),
+        "adjustment": str(total("adjusted_quantity")),
+    }
+
+
+HISTORY_MODE = {"production": "produced", "sale": "sold", "adjust": "adjustment"}
+
+
+def history_of(records: list[dict]) -> str:
+    rows = []
+    for r in records:
+        quantity = sum(line.get("quantity") or 0 for line in r.get("lines") or [])
+        if r["type"] == "adjust" and r.get("direction") == "decrease":
+            quantity = -quantity
+        rows.append({"mode": HISTORY_MODE[r["type"]], "amount": quantity, "date": iso(r.get("created_at")) or r.get("date")})
+    return json.dumps(rows, ensure_ascii=False)
+
+
+def product_fields(product: dict, records: list[dict]) -> dict:
+    if product.get("ui"):
+        fields = dict(product["ui"])
+    else:
+        options = product.get("options") or []
+        fields = {
+            "제품명": product.get("name") or "", "제작의도": product.get("intent") or "",
+            "소재": product.get("material") or "", "제작과정": product.get("process") or "",
+            "기본판매가": "" if product.get("sale_price") is None else str(product["sale_price"]),
+            "제작원가": "" if product.get("cost") is None else str(product["cost"]),
+            "가격기준": "예상·예정" if product.get("price_estimated", True) else "실제 기록",
+        }
+        named = [o for o in options if (o.get("color") or "기본") != "기본" or (o.get("size") or "기본") != "기본"]
+        if named:
+            fields["컬러"] = ", ".join(dict.fromkeys(o.get("color") or "" for o in named))
+            fields["크기"] = ", ".join(dict.fromkeys(o.get("size") or "" for o in named))
+            for o in named:
+                label = f"{o.get('color') or ''} / {o.get('size') or ''}"
+                if o.get("sale_price") is not None:
+                    fields[f"판매가:{label}"] = str(o["sale_price"])
+                if o.get("cost") is not None:
+                    fields[f"원가:{label}"] = str(o["cost"])
+                fields[f"수량:{label}"] = str((o.get("initial_quantity") or 0) + (o.get("produced_quantity") or 0)
+                                            - (o.get("sold_quantity") or 0))
+        if product.get("photo_ids"):
+            fields["image"] = f"asset:{product['photo_ids'][0]}"
+        fields = {k: v for k, v in fields.items() if v}
+    fields.update(counted(product))
+    fields["history"] = history_of(records)
+    return fields
+
+
+# ── 문서 ──
+def doc_kind(fields: dict) -> str:
+    return "sns_posts" if value_of(fields, "양식") == SNS else "structured_docs"
+
+
+def template_of(fields: dict) -> str:
+    return "funding" if "펀딩" in value_of(fields, "양식") else "business_plan"
+
+
+def structured_fields(doc: dict, sections: list[dict], common: bool) -> dict:
+    if doc.get("ui"):
+        return doc["ui"]
+    form = FUNDING if doc.get("template_id") == "funding" else BRAND_PLAN if common else PROJECT_PLAN
+    from app.services import templates
+    try:
+        template = templates.get(doc["template_id"], doc.get("template_version") or 1)
+        titles = {s.section_id: s.title for s in template.sections}
+    except KeyError:
+        titles = {}
+    body = "\n\n".join(f"{titles.get(s['section_id'], s['section_id'])}\n{s.get('text') or ''}"
+                       for s in sorted(sections, key=lambda s: s["section_id"]) if (s.get("text") or "").strip())
+    return {"양식": form, "문서명": doc.get("title") or "", "본문": body}
+
+
+def sns_fields(post: dict) -> dict:
+    if post.get("ui"):
+        return post["ui"]
+    fields = {"양식": SNS, "문서명": post.get("title") or "", "본문": post.get("body") or "",
+              "해시태그": post.get("hashtags") or ""}
+    return {k: v for k, v in fields.items() if v}
+
+
+# ── 일정 ──
+def task_columns(name: str, status: str, fields: dict) -> dict:
+    return {"title": short(name, 200), "date": day(value_of(fields, "날짜")) or "", "done": status == "완료",
+            "note": short(value_of(fields, "내용"), 2000) or ""}
+
+
+def task_fields(task: dict) -> dict:
+    fields = dict(task.get("ui") or {})
+    fields["날짜"] = task.get("date") or ""
+    fields["내용"] = task.get("note") or fields.get("내용") or ""
+    return fields
+
+
+def task_status(task: dict) -> str:
+    if task.get("done"):
+        return "완료"
+    return (task.get("ui_status") if task.get("ui_status") in ("예정", "진행 중") else None) or "예정"
+
+
+# ── 정산 ──
+def ledger_columns(name: str, fields: dict) -> dict:
+    amount = number(value_of(fields, "금액"))
+    return {"type": "expense" if value_of(fields, "유형") == "지출" else "income", "title": short(name, 200),
+            "amount": amount, "date": day(value_of(fields, "날짜")) or dt.date.today().isoformat(),
+            "note": short(value_of(fields, "메모", "내용"), 1000) or ""}
+
+
+def ledger_fields(entry: dict) -> dict:
+    fields = dict(entry.get("ui") or {})
+    income = entry.get("type") == "income"
+    fields.update({"유형": "수입" if income else "지출", "금액": str(entry.get("amount") or 0), "날짜": entry.get("date") or ""})
+    if not entry.get("ui"):
+        # 예전 수입 내역은 받은 돈을 적은 것이다.
+        fields["입금액"] = str(entry.get("amount") or 0) if income else "0"
+        if entry.get("note"):
+            fields["메모"] = entry["note"]
+    return fields
+
+
+# ── 참고 자료 ──
+def is_contact(fields: dict) -> bool:
+    return value_of(fields, "유형") == "거래처"
+
+
+def item_fields(item: dict) -> dict:
+    if item.get("ui"):
+        return item["ui"]
+    return {k: v for k, v in {"자료이름": item.get("title") or "", "내용": item.get("content") or "", "유형": "기록"}.items() if v}
+
+
+def contact_fields(contact: dict) -> dict:
+    if contact.get("ui"):
+        return contact["ui"]
+    detail = "\n".join(x for x in (contact.get("category"), contact.get("contact"), contact.get("note")) if x)
+    return {k: v for k, v in {"자료이름": contact.get("name") or "", "유형": "거래처", "내용": detail}.items() if v}
