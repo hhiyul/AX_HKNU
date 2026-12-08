@@ -46,6 +46,15 @@
         "set AX_API_PROXY_TARGET=http://localhost:8001&& node front/node_modules/vite/bin/vite.js front --port 5173 --strictPort"
       ],
       "port": 5173
+    },
+    {
+      "name": "front-demo",
+      "runtimeExecutable": "cmd",
+      "runtimeArgs": [
+        "/c",
+        "set VITE_DATA_MODE=demo&& node front/node_modules/vite/bin/vite.js front --port 5174 --strictPort"
+      ],
+      "port": 5174
     }
   ]
 }

@@ -1,0 +1,258 @@
+/* 프로젝트 홈 · 제품 관리 · 수량 기록 전용 (PRD-01 ~ 14) */
+
+/* 제품 목록 필터 탭 (밑줄형) + 휴지통 필터 */
+.prd-tabs {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  border-bottom: 1px solid var(--ax-border-default);
+}
+.prd-tab {
+  height: 44px;
+  padding: 0 16px;
+  display: inline-flex;
+  align-items: center;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ax-text-primary);
+  border-bottom: 2px solid transparent;
+}
+.prd-tab[aria-pressed='true'] {
+  color: var(--ax-button-fg-accent);
+  border-bottom-color: var(--ax-button-bg-default);
+}
+.prd-tab--trash {
+  background: var(--ax-bg-surface);
+  border-bottom-color: var(--ax-border-default);
+}
+
+/* 표 공용 열 너비 */
+.w88 { width: 88px; flex-shrink: 0; }
+.w96 { width: 96px; flex-shrink: 0; }
+.w104 { width: 104px; flex-shrink: 0; }
+.w120 { width: 120px; flex-shrink: 0; }
+.w136 { width: 136px; flex-shrink: 0; }
+.w144 { width: 144px; flex-shrink: 0; }
+.w160 { width: 160px; flex-shrink: 0; }
+.w168 { width: 168px; flex-shrink: 0; }
+
+.badge--brand { background: var(--ax-bg-brand-subtle); color: var(--ax-color-brand-700); }
+
+/* 프로젝트 홈 · 다음 작업 줄 */
+.home-next {
+  height: 72px;
+  padding: 0 16px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  text-align: left;
+  background: var(--ax-bg-surface);
+  border: 1px solid var(--ax-border-subtle);
+}
+.home-next:hover { background: var(--ax-bg-subtle); }
+.home-empty-task { height: 232px; justify-content: center; border-radius: 0; }
+.home-recent-empty { height: 141px; justify-content: center; }
+.home-stock-row { height: 88px; border-bottom: 1px solid var(--ax-border-subtle); }
+.home-photo {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.home-photo__img {
+  width: 100%;
+  height: 248px;
+  border-radius: var(--ax-radius-12);
+  background: var(--ax-bg-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+img.home-photo__img { object-fit: contain; background: var(--ax-bg-surface); border: 1px solid var(--ax-border-subtle); }
+
+/* 등록 · 입력 필요 안내 상자 */
+.reg-missing {
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  border: 1px solid var(--ax-button-bg-default);
+  border-radius: var(--ax-radius-8);
+  background: var(--ax-bg-surface);
+  color: var(--ax-button-bg-default);
+}
+.reg-missing .t-13r { color: var(--ax-text-primary); }
+.c-accent { color: var(--ax-button-bg-default); }
+.c-secondary-text { color: var(--ax-text-secondary); }
+.cell-input[readonly] { background: var(--ax-bg-surface); }
+.spin { animation: prd-spin 1s linear infinite; }
+@keyframes prd-spin { to { transform: rotate(360deg); } }
+
+/* 도움말 동그라미 (?) */
+.help-dot {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 1px solid var(--ax-border-subtle);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  color: var(--ax-text-secondary);
+  cursor: help;
+}
+
+/* 제품 사진 선택 (GL / PRODUCT PHOTO) */
+.photo-pick {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: center;
+}
+.photo-pick img {
+  width: 100%;
+  height: 248px;
+  object-fit: contain;
+  border-radius: var(--ax-radius-8);
+  border: 2px solid transparent;
+  background: var(--ax-bg-surface);
+}
+.photo-pick[aria-pressed='true'] img { border-color: var(--ax-button-bg-default); }
+
+/* 기록 대화상자 (PRD-11 · 12 · 13) */
+.rec-fields {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+}
+.rec-fields .input { height: 56px; }
+.rec-head {
+  height: 40px;
+  padding: 0 16px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  font-size: 14px;
+  font-weight: 500;
+}
+.rec-row {
+  height: 64px;
+  padding: 0 16px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  border-top: 1px solid var(--ax-border-subtle);
+}
+.rec-row .cell-input { height: 44px; background: var(--ax-bg-surface); }
+
+/* 수량 변동 이력 (PRD-14 · 11S · 13S) */
+.hist-card {
+  display: flex;
+  flex-direction: column;
+  background: var(--ax-bg-surface);
+  border: 1px solid var(--ax-border-subtle);
+}
+.hist-bar {
+  height: 72px;
+  padding: 16px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.hist-filter {
+  height: 40px;
+  min-width: 60px;
+  padding: 0 16px;
+  border-radius: var(--ax-radius-8);
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.32px;
+}
+.hist-filter[aria-pressed='true'] { background: var(--ax-button-fg-accent); color: var(--ax-bg-surface); }
+.hist-select { position: relative; }
+.hist-select__btn {
+  width: 200px;
+  height: 40px;
+  padding: 0 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border: 1px solid var(--ax-border-subtle);
+  border-radius: var(--ax-radius-8);
+  background: var(--ax-bg-surface);
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.32px;
+}
+.hist-menu {
+  position: absolute;
+  top: 48px;
+  right: 0;
+  z-index: 20;
+  width: 240px;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  background: var(--ax-bg-surface);
+  border: 1px solid var(--ax-border-subtle);
+  border-radius: var(--ax-radius-8);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+}
+.hist-menu > button {
+  height: 40px;
+  padding: 0 12px;
+  text-align: left;
+  font-size: 16px;
+  border-radius: var(--ax-radius-6);
+}
+.hist-menu > button:hover,
+.hist-menu > button[aria-pressed='true'] { background: var(--ax-bg-subtle); }
+.hist-head,
+.hist-row {
+  padding: 0 24px;
+  display: flex;
+  align-items: center;
+}
+.hist-head { height: 48px; background: var(--ax-bg-subtle); font-size: 14px; font-weight: 500; }
+.hist-row { height: 72px; background: var(--ax-bg-surface); font-size: 16px; line-height: 1.35; letter-spacing: -0.48px; }
+.hist-row--click { cursor: pointer; width: 100%; text-align: left; }
+.hist-row--click:hover { background: var(--ax-bg-subtle); }
+.hist-c-date { width: 168px; flex-shrink: 0; }
+.hist-c-type { width: 104px; flex-shrink: 0; }
+.hist-c-opt { width: 160px; flex-shrink: 0; }
+.hist-c-delta { width: 120px; flex-shrink: 0; text-align: right; }
+.hist-c-after { width: 160px; flex-shrink: 0; text-align: right; }
+.hist-c-text { flex: 1 1 0; min-width: 0; padding-left: 24px; }
+.hist-empty {
+  min-height: 160px;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.hist-linked {
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  background: var(--ax-bg-canvas);
+  color: var(--ax-text-secondary);
+}
+.hist-linked__values { display: flex; gap: 24px; }
+.hist-linked__values > div { display: flex; flex-direction: column; gap: 8px; }
+.hist-linked__values .t-18sb { color: var(--ax-text-primary); }
+.hist-basis {
+  padding: 16px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  font-size: 13px;
+  color: var(--ax-text-secondary);
+  background: var(--ax-bg-surface);
+}
