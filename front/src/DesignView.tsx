@@ -3,6 +3,15 @@ import BrandColors from "./BrandColors";
 import DocumentImages, { type DocumentImage } from "./DocumentImages";
 import DocumentAiThread, { type AiMessage } from "./DocumentAiThread";
 import {
+  DocumentTable,
+  ExtraRewards,
+  FinanceSummary,
+  ImportedFacts,
+  RewardSummary,
+  type DocProduct,
+} from "./DocumentTable";
+import { DOC_PLACEHOLDERS, tableKind } from "./documentTables";
+import {
   FileText,
   FolderOpen,
   Package,
@@ -68,6 +77,7 @@ export interface DesignProps {
     dirty: boolean;
     images?: DocumentImage[];
     aiThread?: AiMessage[];
+    products?: DocProduct[];
   };
 }
 // 'AI 도움' 패널의 예시 요청 문장: 실제 화면에서는 입력칸으로 바꾼다.
@@ -362,6 +372,31 @@ function Element({
       />
     );
   if (!api.preview && api.documentMeta && name === "Image actions") return null;
+  // 문서 작성 단계: Figma 예시 표·제품 정보·합계 대신 사용자가 입력한 값
+  if (!api.preview && api.documentMeta) {
+    const meta = api.documentMeta;
+    if (name === "Structured table") {
+      const kind = tableKind(textOf(childrenOf(node)[0]));
+      if (kind)
+        return (
+          <DocumentTable
+            kind={kind}
+            fields={api.fields}
+            change={api.setField}
+            products={meta.products}
+          />
+        );
+    }
+    if (name === "Imported facts")
+      return <ImportedFacts products={meta.products || []} />;
+    if (name === "Discount calculation") return <RewardSummary fields={api.fields} />;
+    if (name === "Finance summary") return <FinanceSummary fields={api.fields} />;
+    if (name === "Action / 구성 제품 추가") return null;
+    if (name === "Action / 리워드 추가")
+      return <ExtraRewards fields={api.fields} change={api.setField} />;
+    if (/^참고 · (제품 원가|제작 기록)/.test(txt) && !childrenOf(node).length)
+      return null;
+  }
   const childNodes = childrenOf(node);
   if (name === "Payment status choices")
     return (
@@ -579,7 +614,8 @@ function Element({
         {React.createElement(multiline ? "textarea" : "input", {
           className: "native-field",
           value: val,
-          placeholder: replace(txt),
+          placeholder:
+            (api.documentMeta && DOC_PLACEHOLDERS[txt]) || replace(txt),
           type: /비밀번호/.test(label)
             ? "password"
             : /이메일/.test(label)

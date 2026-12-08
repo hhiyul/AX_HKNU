@@ -414,3 +414,23 @@ async def test_backup_keeps_screen_state(client):
     import io, json, zipfile
     payload = json.loads(zipfile.ZipFile(io.BytesIO(res.content)).read("data.json"))
     assert len(payload["collections"]["hf_state"]) == 1
+
+
+def test_document_tables_round_trip_through_section_text():
+    """문서 입력 표는 항목 글에 '칸 | 칸' 줄로 적히고, 불러올 때 같은 표로 돌아온다."""
+    import json
+
+    from app.services.hf_mapping import FUNDING_SECTIONS, PLAN_SECTIONS, _fields_from_section, section_texts
+
+    rows = [["머그컵 · 흰색", "12000", "2"]]
+    fields = {"리워드명": "기본 세트", "리워드구성품": json.dumps(rows), "제작·배송조건": "주문 후 7일",
+              "제작·배송일정": json.dumps([["제작", "작가", "2026-12-20", "확정"]])}
+    texts = section_texts("funding", fields)
+    assert "머그컵 · 흰색 | 12000 | 2" in texts["F05"]
+    back = _fields_from_section(FUNDING_SECTIONS["F05"], texts["F05"])
+    assert json.loads(back["리워드구성품"]) == rows and back["리워드명"] == "기본 세트"
+    back = _fields_from_section(FUNDING_SECTIONS["F06"], texts["F06"])
+    assert back["제작·배송조건"] == "주문 후 7일"
+    assert json.loads(back["제작·배송일정"]) == [["제작", "작가", "2026-12-20", "확정"]]
+    # '[라벨]' 머리가 없는 예전 글은 표가 아닌 입력칸으로 들어간다.
+    assert _fields_from_section(PLAN_SECTIONS["B05"], "예전 근거 글") == {"원가·비용근거": "예전 근거 글"}

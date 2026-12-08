@@ -262,12 +262,14 @@ def template_of(fields: dict) -> str:
 
 # 화면 문서 작성 단계의 입력칸 → 서버 문서 항목(F01~F08 펀딩, B01~B08 사업계획서).
 # 화면에 짝이 없는 항목(F02 고객과 구매 가치)은 건드리지 않는다.
+# 첫 라벨은 '[라벨]' 머리가 없는 예전 글을 받으므로 표가 아닌 입력칸을 둔다.
 FUNDING_SECTIONS = {
     "F01": ["제품 한 줄 소개", "작품 소개", "이미지 설명"],
     "F03": ["제작 의도와 배경", "제작 과정"],
     "F04": ["소재·규격", "컬러·구성", "제품의 특징과 사용 장면"],
-    "F05": ["리워드명", "할인 방식", "할인율", "제공 수량", "펀딩 목표금액", "산출 근거와 확인 내용"],
-    "F06": ["제작·배송 조건"],
+    "F05": ["리워드명", "리워드 구성품", "할인 방식", "할인율", "제공 수량", "추가 리워드",
+            "펀딩 목표금액", "예산 항목", "산출 근거와 확인 내용"],
+    "F06": ["제작·배송 조건", "제작·배송 일정"],
     "F07": ["후원자 안내"],
     "F08": ["확인한 위험과 대응"],
 }
@@ -276,11 +278,51 @@ PLAN_SECTIONS = {
     "B02": ["주요 고객", "고객의 필요와 문제"],
     "B03": ["제품 설명", "차별점"],
     "B04": ["시장·기회", "근거 자료·출처·조사 시점"],
-    "B05": ["원가·비용 근거"],
+    "B05": ["원가·비용 근거", "예상 매출", "예상 비용"],
     "B06": ["판매 채널", "홍보 실행 계획"],
     "B07": ["추진 일정", "단계별 확인 기준"],
     "B08": ["운영 방법·역할", "검증·기록 방법"],
 }
+
+
+# 화면 문서의 입력 표(값은 JSON 배열의 배열). 항목 글에는 '칸 | 칸' 줄로 적고 불러올 때 되돌린다.
+# 화면 front/src/documentTables.ts 와 열 순서가 같다.
+TABLES = {
+    "리워드구성품": ["제품·옵션", "기본 판매가", "포함 수량"],
+    "추가리워드": ["리워드명", "구성", "금액", "제공 수량"],
+    "예산항목": ["비용 항목", "산출 기준", "기준 단위", "예상 비용"],
+    "제작·배송일정": ["단계", "담당·확인처", "예정일", "확정 여부"],
+    "예상매출": ["예상 매출 항목", "판매가 가정", "수량 가정"],
+    "예상비용": ["비용 항목", "산출 기준", "기준", "예상 비용"],
+}
+
+
+def table_text(key: str, value: str) -> str:
+    """표 JSON → 항목 글. 첫 줄은 열 이름."""
+    try:
+        rows = json.loads(value or "[]")
+    except ValueError:
+        return value
+    if not isinstance(rows, list):
+        return value
+    lines = [" | ".join(TABLES[key])]
+    for row in rows:
+        if isinstance(row, list) and any(str(c).strip() for c in row):
+            lines.append(" | ".join(str(c).replace("|", "/").replace("\n", " ").strip() for c in row))
+    return "\n".join(lines) if len(lines) > 1 else ""
+
+
+def table_value(key: str, text: str) -> str:
+    """table_text의 반대. 열 이름 줄은 건너뛴다."""
+    head = " | ".join(TABLES[key])
+    rows = []
+    for line in text.split("\n"):
+        line = line.strip()
+        if not line or line == head:
+            continue
+        cells = [c.strip() for c in line.split("|")]
+        rows.append((cells + [""] * len(TABLES[key]))[: len(TABLES[key])])
+    return json.dumps(rows, ensure_ascii=False) if rows else ""
 
 
 def section_table(template_id: str) -> dict[str, list[str]]:
@@ -325,6 +367,8 @@ def section_texts(template_id: str, fields: dict) -> dict[str, str]:
         parts = []
         for label in labels:
             value = value_of(fields, label).strip()
+            if value and label_key(label) in TABLES:
+                value = table_text(label_key(label), value)
             if value:
                 parts.append(value if len(labels) == 1 else f"[{label}]\n{value}")
         out[sid] = "\n\n".join(parts)
@@ -345,7 +389,8 @@ def _fields_from_section(labels: list[str], text: str) -> dict:
             found[current].append(line)
     if not found:
         return {label_key(labels[0]): text}
-    return {label_key(k): "\n".join(v).strip() for k, v in found.items()}
+    out = {label_key(k): "\n".join(v).strip() for k, v in found.items()}
+    return {k: table_value(k, v) if k in TABLES else v for k, v in out.items()}
 
 
 def structured_fields(doc: dict, sections: list[dict], common: bool) -> dict:
