@@ -1738,6 +1738,27 @@ ${last.proposal}`,
                 name: e.name,
                 productId: e.id,
               })),
+            products: state.entries
+              .filter(
+                (e) =>
+                  e.kind === "product" &&
+                  e.brandId === state.activeBrandId &&
+                  !e.deleted &&
+                  (documentFields.productIds || "").split(",").includes(e.id),
+              )
+              .map((e) => ({
+                name: e.name,
+                price: valueOf(e.fields, "기본판매가"),
+                facts: [
+                  ["소재", valueOf(e.fields, "소재")],
+                  ["컬러", valueOf(e.fields, "컬러")],
+                  ["크기·규격", valueOf(e.fields, "크기", "크기·규격")],
+                  ["옵션", valueOf(e.fields, "옵션")],
+                ]
+                  .filter(([, v]) => v)
+                  .map(([k, v]) => `${k} ${v}`)
+                  .join(" / "),
+              })),
             title: selected?.name || fields.문서명 || "새 문서",
             subtitle: `${state.entries.find((e) => e.id === selected?.projectId)?.name || brand?.name || "브랜드"} · ${documentFields.양식 || "문서"}`,
             completed,
