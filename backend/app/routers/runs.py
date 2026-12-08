@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, Header
 from fastapi.responses import StreamingResponse
 from pymongo.asynchronous.database import AsyncDatabase
 
+from app.ai.events import subscribe_stored
 from app.ai.runtime import get_runtime
 from app.db import get_db
 from app.deps import Workspace, current_user, owned_any_project
@@ -54,11 +55,16 @@ async def stream_run(
     끝났거나 10분이 지난 실행은 남은 사건만 보내고 바로 끝난다. 사건이 없으면 15초마다 ping 주석을 보낸다.
     """
     run = await ai_runs.get_run(db, user["_id"], project["_id"], run_id)
-    events = get_runtime().events
+    runtime = get_runtime()
+    events = runtime.events
     start = max(after, last_event_id or 0, 0)
+    key = str(run["_id"])
+    # 이 서버에서 도는(또는 막 끝난) 실행은 메모리에서, 다른 서버의 실행은 DB에 남긴 사건에서 읽는다.
+    local = key in runtime.tasks or events.knows(key) or events.sink is None
+    source = events.subscribe(key, start, PING_SECONDS) if local else subscribe_stored(db, run["_id"], start, PING_SECONDS)
 
     async def body():
-        async for event in events.subscribe(str(run["_id"]), start, PING_SECONDS):
+        async for event in source:
             if event is None:
                 yield ": ping\n\n"
                 continue

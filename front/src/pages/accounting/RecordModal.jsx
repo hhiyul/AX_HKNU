@@ -5,6 +5,7 @@ import { Modal, toast } from '../../ui/overlay.jsx'
 import { add, patch, simulate } from '../../data/store.js'
 import { AcField, InlineStatus, TypeChoice } from './parts.jsx'
 import { amountText, dot, parseAmount, parseDate, won } from './ledger.js'
+import { InlineAi } from '../../ui/ContextAi.jsx'
 
 export default function RecordModal({ entry, projectId, onClose }) {
   const editing = !!entry
@@ -105,6 +106,20 @@ export default function RecordModal({ entry, projectId, onClose }) {
             />
           )}
         </AcField>
+        <InlineAi
+          kind="accounting"
+          field="내역"
+          label="AI로 내역 이름 정리"
+          text={title}
+          projectId={entry?.projectId || projectId}
+          disabled={saving || (!title.trim() && !memo.trim())}
+          context={[
+            { label: '구분', value: type === 'income' ? '기타 수입' : '기타 지출' },
+            { label: '금액', value: amount },
+            { label: '메모', value: memo },
+          ]}
+          onApply={(t) => (setTitle(t), clear('title'))}
+        />
         <AcField label="금액(원, 필수)" error={errors.amount?.hint}>
           {({ id, invalid, describedBy }) => (
             <Input

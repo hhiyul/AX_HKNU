@@ -1,4 +1,5 @@
 // 설정 · 데이터 관리 (Figma 'GL / 데이터 관리'). 아래 '시연 도구'는 Figma에 없는 시연용 기능이다.
+import { api as callApi, BASE } from '../../../api/client.js'
 import { go } from '../../../lib/router.js'
 import { getState, MODE, resetDemo, update, useStore } from '../../../data/store.js'
 import { reloadAll } from '../../../data/sync.js'
@@ -47,6 +48,47 @@ async function reload() {
   }
 }
 
+// 전체 작업 백업(backend/app/routers/backup.py): 자료와 올린 파일을 zip 하나로. 로그인 쿠키로 바로 내려받는다.
+function downloadBackup() {
+  const a = document.createElement('a')
+  a.href = `${BASE}/backup`
+  a.rel = 'noopener'
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  toast('전체 백업을 내려받기 시작했어요. 파일이 많으면 조금 걸려요.')
+}
+
+function pickBackup() {
+  const input = document.createElement('input')
+  input.type = 'file'
+  input.accept = '.zip,application/zip'
+  input.onchange = async () => {
+    const file = input.files?.[0]
+    if (!file) return
+    if (file.size > 200 * 1024 * 1024) {
+      toast('백업 파일이 너무 커요. 200MB까지 올릴 수 있어요.', { tone: 'error' })
+      return
+    }
+    const ok = await confirmDialog({
+      title: '백업에서 되살릴까요?',
+      body: '백업에 있고 지금 계정에 없는 자료만 다시 넣어요. 이미 있는 자료는 덮어쓰지 않아요.',
+      confirm: '되살리기',
+    })
+    if (!ok) return
+    const form = new FormData()
+    form.append('file', file)
+    try {
+      const res = await callApi('/backup/restore', { method: 'POST', body: form })
+      await reloadAll()
+      toast(res.total_added ? `자료 ${res.total_added}개를 되살렸어요.` : '되살릴 자료가 없었어요. 모두 이미 있어요.')
+    } catch (e) {
+      toast(e.message || '백업에서 되살리지 못했어요.', { tone: 'error' })
+    }
+  }
+  input.click()
+}
+
 export default function Data() {
   const failNext = useStore((s) => !!s.demo?.failNext)
   const pending = useStore((s) => s.sync?.pending)
@@ -85,6 +127,17 @@ export default function Data() {
         <Row label="삭제한 일정" desc="삭제한 할 일을 확인하고 필요한 일정을 다시 가져와요.">
           <Act onClick={() => go('/schedule/trash')}>보기</Act>
         </Row>
+        {api && (
+          <>
+            <Sec>백업</Sec>
+            <Row label="전체 백업" desc="브랜드·프로젝트·제품·문서·일정·정산·대화와 올린 파일을 zip 파일 하나로 내려받아요.">
+              <Act onClick={downloadBackup}>내려받기</Act>
+            </Row>
+            <Row label="백업에서 되살리기" desc="내려받은 백업 zip을 올리면 지금 없는 자료만 다시 넣어요. 있는 자료는 그대로 둬요.">
+              <Act onClick={pickBackup}>백업 올리기</Act>
+            </Row>
+          </>
+        )}
         <Sec>시연 도구</Sec>
         <Row label="작업 데이터 내보내기" desc={api ? '내 계정의 작업 정보를 JSON 파일 하나로 내려받아요.' : '이 브라우저에 저장된 작업 정보를 JSON 파일 하나로 내려받아요.'}>
           <Act onClick={download}>내려받기</Act>

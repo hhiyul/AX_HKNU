@@ -5,6 +5,7 @@ import { add, patch, simulate } from '../../data/store.js'
 import { toast } from '../../ui/overlay.jsx'
 import { COLORS, REPEAT_OPTIONS, colorLabel, repeatDates } from './lib.js'
 import { DatePickerDialog } from './Calendar.jsx'
+import { InlineAi } from '../../ui/ContextAi.jsx'
 
 export function ColorPicker({ value, onChange }) {
   const id = useId()
@@ -140,6 +141,19 @@ export function InlineTaskForm({ date, project, onCancel, onSaved }) {
       <Labeled label="메모">
         {(id) => <textarea id={id} className="sc-box sc-box--input" placeholder="메모를 남길 수 있어요." value={memo} onChange={(e) => setMemo(e.target.value)} />}
       </Labeled>
+      <InlineAi
+        kind="schedule"
+        field="메모"
+        label="AI로 할 일 정리"
+        text={memo}
+        projectId={scope || project?.id}
+        disabled={!title.trim() && !memo.trim()}
+        context={[
+          { label: '할 일', value: title },
+          { label: '날짜', value: date },
+        ]}
+        onApply={setMemo}
+      />
       <div className="sc-inline__actions">
         <Button onClick={onCancel} disabled={busy}>
           취소
@@ -223,8 +237,21 @@ export function EditTaskForm({ task, tasks, onCancel, onSaved }) {
       </Labeled>
       <ColorPicker value={color} onChange={setColor} />
       <Labeled label="메모">
-        {(id) => <input id={id} className="sc-box sc-box--input" value={memo} onChange={(e) => setMemo(e.target.value)} placeholder="메모를 남길 수 있어요." />}
+        {(id) => <textarea id={id} className="sc-box sc-box--input" value={memo} onChange={(e) => setMemo(e.target.value)} placeholder="메모를 남길 수 있어요." />}
       </Labeled>
+      <InlineAi
+        kind="schedule"
+        field="메모"
+        label="AI로 할 일 정리"
+        text={memo}
+        projectId={task.projectId}
+        disabled={!title.trim() && !memo.trim()}
+        context={[
+          { label: '할 일', value: title },
+          { label: '날짜', value: date },
+        ]}
+        onApply={setMemo}
+      />
       {picker && (
         <DatePickerDialog
           date={date}

@@ -17,6 +17,7 @@ from app.routers import ai_sources
 from app.routers import catalog
 from app.routers import sns, stock
 from app.routers import ui_meta
+from app.routers import ai_suggest, backup
 
 
 logger = logging.getLogger(__name__)
@@ -39,6 +40,7 @@ async def stop_running_runs(timeout: float = 5) -> None:
         task.cancel()
     if tasks:
         await asyncio.wait(tasks, timeout=timeout)
+    await get_runtime().events.drain()
 
 
 async def ensure_indexes() -> None:
@@ -47,7 +49,7 @@ async def ensure_indexes() -> None:
         return
     try:
         db = get_db()
-        for name in ("tasks", "doc_sections", "structured_docs", "products", "contacts", "task_registrations", "stock_records", "sns_posts", "ui_meta"):
+        for name in ("tasks", "doc_sections", "structured_docs", "products", "contacts", "task_registrations", "stock_records", "sns_posts", "ui_meta", "ai_suggestions", "run_events"):
             for keys, options in init_db.INDEXES[name]:
                 await db[name].create_index(keys, **options)
     except Exception:
@@ -89,6 +91,8 @@ app.include_router(home.router)
 app.include_router(home.task_router)
 app.include_router(openai_test.router)
 app.include_router(ui_meta.router)
+app.include_router(ai_suggest.router)
+app.include_router(backup.router)
 
 #연결테스트 코드
 #localhost/api/ 프론트 nginx > 백엔드  | localhost:8000/docs swagger | localhost:8000/hello/hknu 백엔드 직접 | localhost 프론트

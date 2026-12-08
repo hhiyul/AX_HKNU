@@ -1,0 +1,222 @@
+"""README '아직 없는 것'을 채운 기능: AI 수정안, 온보딩 저장, 옵션별 원가, 새 파일 형식, 전체 백업, 실행 사건 공유."""
+import io
+import zipfile
+
+import pytest
+from bson import ObjectId
+
+from app.ai.events import RunEvents, subscribe_stored
+from app.services import ai_context
+from app.services.assets import heif_to_jpeg
+
+PNG = b"\x89PNG\r\n\x1a\n" + b"image-data"
+GIF = b"GIF89a" + b"\x01\x00\x01\x00" + b"image-data"
+
+
+def make_pdf(text: str) -> bytes:
+    """글자 한 줄이 들어 있는 가장 작은 PDF."""
+    stream = f"BT /F1 12 Tf 72 720 Td ({text}) Tj ET".encode()
+    objects = [
+        b"<< /Type /Catalog /Pages 2 0 R >>",
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>",
+        b"<< /Length %d >>\nstream\n" % len(stream) + stream + b"\nendstream",
+        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+    ]
+    out = io.BytesIO()
+    out.write(b"%PDF-1.4\n")
+    offsets = []
+    for number, body in enumerate(objects, 1):
+        offsets.append(out.tell())
+        out.write(b"%d 0 obj\n" % number + body + b"\nendobj\n")
+    xref = out.tell()
+    out.write(b"xref\n0 %d\n0000000000 65535 f \n" % (len(objects) + 1))
+    for offset in offsets:
+        out.write(b"%010d 00000 n \n" % offset)
+    out.write(b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (len(objects) + 1, xref))
+    return out.getvalue()
+
+
+async def make_project(client):
+    res = await client.post("/projects", json={"name": "칠보 팔찌"})
+    assert res.status_code == 201, res.text
+    return res.json()
+
+
+async def upload(client, project_id, content, name, mime):
+    return await client.post(
+        "/assets",
+        data={"project_id": project_id, "asset_type": "document"},
+        files={"file": (name, content, mime)},
+    )
+
+
+async def test_ai_suggest_returns_text_without_saving_body(client, login, db):
+    await login(client)
+    project = await make_project(client)
+    url = f"/projects/{project['id']}/ai/suggest"
+    res = await client.post(url, json={"kind": "accounting", "field": "항목 이름", "text": "은 재료 구입했어요."})
+    assert res.status_code == 200, res.text
+    assert res.json()["demo"] is True and res.json()["text"]
+    assert len(res.json()["text"]) <= 24
+    res = await client.post(url, json={"kind": "schedule", "field": "메모", "text": "포장 준비, 사진 촬영"})
+    assert res.json()["text"].splitlines() == ["- 포장 준비", "- 사진 촬영"]
+    logged = await db.ai_suggestions.find().to_list(None)
+    assert len(logged) == 2 and all("text" not in row for row in logged)
+    assert (await client.post(url, json={"kind": "nope", "field": "x"})).status_code == 422
+
+    await login(client, email="b@test.com")
+    assert (await client.post(url, json={"kind": "doc", "field": "소개", "text": "x"})).status_code == 404
+
+
+async def test_ai_suggest_rate_limit(client, login, db, monkeypatch):
+    from app.services import ai_suggest
+
+    monkeypatch.setattr(ai_suggest, "MAX_PER_WINDOW", 2)
+    await login(client)
+    project = await make_project(client)
+    url = f"/projects/{project['id']}/ai/suggest"
+    body = {"kind": "doc", "field": "소개", "text": "안녕하세요"}
+    assert (await client.post(url, json=body)).status_code == 200
+    assert (await client.post(url, json=body)).status_code == 200
+    res = await client.post(url, json=body)
+    assert res.status_code == 429 and res.json()["code"] == "SUGGEST_RATE_LIMITED"
+
+
+async def test_onboarding_saved_on_account(client, login):
+    await login(client)
+    res = await client.patch("/profile", json={"onboarding": {"field": "공예", "status": "준비 중", "goal": "첫 제품 등록"}})
+    assert res.status_code == 200, res.text
+    me = (await client.get("/auth/me")).json()
+    assert me["onboarding"] == {"field": "공예", "status": "준비 중", "goal": "첫 제품 등록"}
+    assert (await client.patch("/profile", json={"onboarding": {"field": "x" * 41}})).status_code == 422
+
+
+async def test_option_cost_round_trip(client, login):
+    await login(client)
+    project = await make_project(client)
+    url = f"/projects/{project['id']}/products"
+    product = {"name": "칠보 팔찌", "cost": 12000, "sale_price": 35000, "status": "draft",
+               "options": [{"name": "청색", "cost": 15000}, {"name": "적색"}]}
+    res = await client.post(url, json=product)
+    assert res.status_code == 201, res.text
+    saved = (await client.get(f"{url}/{res.json()['id']}")).json()
+    assert [o.get("cost") for o in saved["options"]] == [15000, None]
+
+
+async def test_gif_and_pdf_upload_and_pdf_text(client, login, db):
+    await login(client)
+    project = await make_project(client)
+    gif = await upload(client, project["id"], GIF, "움짤.gif", "image/gif")
+    assert gif.status_code == 201, gif.text
+    assert gif.json()["mime_type"] == "image/gif"
+    pdf = await upload(client, project["id"], make_pdf("Silver chain 2800 won"), "quote.pdf", "application/pdf")
+    assert pdf.status_code == 201, pdf.text
+    assert pdf.json()["mime_type"] == "application/pdf"
+    asset = await db.assets.find_one({"_id": ObjectId(pdf.json()["id"])})
+    assert "Silver chain 2800 won" in ai_context._read_file(asset)
+    assert ai_context._pdf_text(b"%PDF-1.4 broken") is None
+
+
+def test_heic_converts_to_jpeg():
+    pillow_heif = pytest.importorskip("pillow_heif")
+    from PIL import Image
+
+    pillow_heif.register_heif_opener()
+    out = io.BytesIO()
+    try:
+        Image.new("RGB", (8, 8), "red").save(out, format="HEIF")
+    except Exception:
+        pytest.skip("HEIF encoder unavailable")
+    jpeg = heif_to_jpeg(out.getvalue())
+    assert jpeg is not None and jpeg.startswith(b"\xff\xd8\xff")
+    assert heif_to_jpeg(b"not an image") is None
+
+
+async def test_backup_download_and_restore_adds_only_missing(client, login, db):
+    await login(client)
+    project = await make_project(client)
+    uploaded = await upload(client, project["id"], PNG, "logo.png", "image/png")
+    assert uploaded.status_code == 201
+    res = await client.get("/backup")
+    assert res.status_code == 200 and res.headers["content-type"] == "application/zip"
+    raw = res.content
+    with zipfile.ZipFile(io.BytesIO(raw)) as archive:
+        names = archive.namelist()
+        assert "data.json" in names and f"files/{uploaded.json()['id']}" in names
+        assert "password_hash" not in archive.read("data.json").decode()
+
+    # 아무것도 지우지 않았으면 되살릴 것이 없다.
+    again = await client.post("/backup/restore", files={"file": ("b.zip", raw, "application/zip")})
+    assert again.status_code == 200, again.text
+    assert again.json()["total_added"] == 0
+
+    # 프로젝트 이름을 바꾸고 파일 자료를 지우면, 지운 것만 돌아오고 바꾼 이름은 그대로다.
+    await db.projects.update_one({"_id": ObjectId(project["id"])}, {"$set": {"name": "바꾼 이름"}})
+    await db.assets.delete_many({})
+    restored = await client.post("/backup/restore", files={"file": ("b.zip", raw, "application/zip")})
+    assert restored.json()["added"]["assets"] == 1 and restored.json()["added"]["projects"] == 0
+    assert (await db.projects.find_one({"_id": ObjectId(project["id"])}))["name"] == "바꾼 이름"
+    assert (await client.get(f"/assets/{uploaded.json()['id']}/file")).content == PNG
+
+    bad = await client.post("/backup/restore", files={"file": ("b.zip", b"not zip", "application/zip")})
+    assert bad.status_code == 422 and bad.json()["code"] == "INVALID_BACKUP"
+
+    # 다른 계정이 같은 백업을 올려도 남의 자료가 그 계정으로 옮겨 가지 않는다(이미 있는 id는 건너뜀).
+    await login(client, email="b@test.com")
+    other = await client.post("/backup/restore", files={"file": ("b.zip", raw, "application/zip")})
+    assert other.json()["total_added"] == 0
+
+
+class _Cursor:
+    def __init__(self, rows):
+        self.rows = rows
+
+    def sort(self, *_):
+        return self
+
+    async def to_list(self, _):
+        return self.rows
+
+
+class _FakeDb:
+    def __init__(self, rows, status):
+        self.rows, self.status = rows, status
+        outer = self
+
+        class Events:
+            def find(self, query):
+                after = query["seq"]["$gt"]
+                return _Cursor(sorted((r for r in outer.rows if r["seq"] > after), key=lambda r: r["seq"]))
+
+        class Runs:
+            async def find_one(self, *_args, **_kw):
+                return {"status": outer.status}
+
+        self.run_events, self.ai_runs = Events(), Runs()
+
+
+async def test_stored_events_stream_in_order_and_stop_after_finish():
+    rows = [{"seq": 1, "kind": "delta", "content": "안"}, {"seq": 2, "kind": "delta", "content": "녕"},
+            {"seq": 3, "kind": "done", "content": {}}]
+    db = _FakeDb(rows, "done")
+    got = [e async for e in subscribe_stored(db, ObjectId(), 0, poll=0.01, grace=0.02)]
+    assert [e["seq"] for e in got] == [1, 2, 3]
+    resumed = [e async for e in subscribe_stored(db, ObjectId(), 2, poll=0.01, grace=0.02)]
+    assert [e["seq"] for e in resumed] == [3]
+
+
+async def test_run_events_batches_to_sink():
+    stored = []
+
+    async def sink(batch):
+        stored.extend(batch)
+
+    events = RunEvents(sink=sink)
+    run_id = str(ObjectId())
+    for part in "abc":
+        events.publish(run_id, "delta", part)
+    assert stored == []
+    await events.drain()
+    assert [(r, e["seq"], e["content"]) for r, e in stored] == [(run_id, 1, "a"), (run_id, 2, "b"), (run_id, 3, "c")]
+    assert events.knows(run_id) and not events.knows(str(ObjectId()))

@@ -176,7 +176,7 @@ class SourceReader:
                         return {"status": "disabled", "key": key, "title": obj.get("file_name")}
                     content = await asyncio.to_thread(ai_context._read_file, obj)
                     if content is None:
-                        return {"status": "failed" if obj.get("mime_type") in (*ai_context.TEXT_TYPES, ai_context.DOCX_TYPE) else "unsupported", "key": key, "title": obj.get("file_name")}
+                        return {"status": "failed" if obj.get("mime_type") in (*ai_context.TEXT_TYPES, ai_context.DOCX_TYPE, ai_context.PDF_TYPE) else "unsupported", "key": key, "title": obj.get("file_name")}
         if obj is None:
             return {"status": "unavailable"}
         title = obj.get("title") or obj.get("name") or obj.get("file_name") or key

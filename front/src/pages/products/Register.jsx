@@ -283,6 +283,12 @@ function StepBasic({ p, set, errText }) {
         title="제작 의도 다듬기"
         field="제작 의도"
         original={p.summary}
+        projectId={p.projectId}
+        context={[
+          { label: '제품 이름', value: p.name },
+          { label: '소재', value: p.material },
+          { label: '제작 과정', value: p.process },
+        ]}
         onApply={(text) => {
           set({ summary: text })
           setAi(false)

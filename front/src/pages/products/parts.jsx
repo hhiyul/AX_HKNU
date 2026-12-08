@@ -144,8 +144,8 @@ export function PhotoAddModal({ onClose, onAdd }) {
   const [over, setOver] = useState(false)
   const [busy, setBusy] = useState(false)
   const pick = (list) => {
-    const ok = [...list].filter((f) => /image\/(jpeg|png)/.test(f.type))
-    if (!ok.length) return toast('JPG, PNG 이미지를 선택해 주세요.', { tone: 'error' })
+    const ok = [...list].filter((f) => /image\/(jpeg|png|webp|gif)/.test(f.type))
+    if (!ok.length) return toast('JPG, PNG, WebP, GIF 이미지를 선택해 주세요.', { tone: 'error' })
     setFiles(ok)
   }
   const add = async () => {
@@ -205,8 +205,8 @@ export function PhotoAddModal({ onClose, onAdd }) {
         <ImagePlus size={32} aria-hidden />
         <p>이미지를 끌어 놓거나 파일을 선택하세요.</p>
         <Button onClick={() => input.current?.click()}>파일 선택</Button>
-        <small>JPG, PNG 이미지</small>
-        <input ref={input} type="file" accept="image/jpeg,image/png" multiple hidden onChange={(e) => pick(e.target.files)} />
+        <small>JPG, PNG, WebP, GIF 이미지</small>
+        <input ref={input} type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple hidden onChange={(e) => pick(e.target.files)} />
       </div>
     </Modal>
   )

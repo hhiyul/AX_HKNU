@@ -81,7 +81,7 @@ const kMeta = new Map() // coll:id → 보조 저장소 사본 JSON
 const kMetaKey = new Map() // coll:id → 보조 저장소 키
 const failed = new Map() // coll:id:kind → 실패한 시점의 값(같은 값이면 다시 보내지 않음)
 let kUser = null // 보조 저장소의 사용자 상태 JSON
-let kProfile = null // { name, theme, avatar }
+let kProfile = null // { name, theme, avatar, onboarding }
 
 function resetKnown() {
   for (const m of [sidMap, kServer, kDeleted, kMeta, kMetaKey, failed]) m.clear()
@@ -203,6 +203,8 @@ function nextOp() {
     if (theme && theme !== kProfile.theme && ['light', 'dark', 'system'].includes(theme) && !skip('user', 'theme', theme))
       return { kind: 'profile', field: 'theme', sig: theme }
     if ((u.avatar || null) !== kProfile.avatar && !skip('user', 'avatar', u.avatar || '')) return { kind: 'profile', field: 'avatar', sig: u.avatar || '' }
+    const onb = onboardingBody(s.session?.onboarding)
+    if (onb && J(onb) !== kProfile.onboarding && !skip('user', 'onboarding', J(onb))) return { kind: 'profile', field: 'onboarding', sig: J(onb) }
   }
 
   for (const coll of ORDER) {
@@ -373,6 +375,14 @@ async function execute(op) {
   }
 }
 
+// 시작하기에서 고른 값(창작 분야·활동 단계·처음 할 일)은 계정 정보에 저장한다
+function onboardingBody(o) {
+  if (!o) return null
+  const pick = (v, n) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, n) : null)
+  const body = { field: pick(o.field, 40), status: pick(o.status, 40), goal: pick(o.goal, 60) }
+  return body.field || body.status || body.goal ? body : null
+}
+
 async function execProfile(op) {
   const u = getState().user
   if (op.field === 'name') {
@@ -382,6 +392,9 @@ async function execProfile(op) {
     const theme = getState().settings.theme
     await api('/profile', { method: 'PATCH', body: { theme } })
     kProfile.theme = theme
+  } else if (op.field === 'onboarding') {
+    await api('/profile', { method: 'PATCH', body: { onboarding: JSON.parse(op.sig) } })
+    kProfile.onboarding = op.sig
   } else if (op.field === 'avatar') {
     const v = u.avatar || null
     if (!v) {
@@ -627,7 +640,7 @@ export async function startSession(rawUser) {
     d.user = { ...d.user, phone: us.phone || '' }
     if (us.settings) d.settings = { ...d.settings, ...us.settings }
     if (rawUser.theme) d.settings = { ...d.settings, theme: rawUser.theme }
-    d.session = { ...d.session, onboarding: us.onboarding || undefined }
+    d.session = { ...d.session, onboarding: rawUser.onboarding || us.onboarding || undefined }
     d.recent = us.recent || []
     const projects = d.projects.filter((p) => !p.deletedAt)
     d.currentProjectId = projects.some((p) => p.id === us.currentProjectId) ? us.currentProjectId : null
@@ -638,7 +651,8 @@ export async function startSession(rawUser) {
   const now = getState()
   for (const coll of ORDER) rememberMeta(coll, now[coll] || [], now)
   kUser = meta._user?.state ? J(userState(now)) : null
-  kProfile = { name: now.user.name, theme: rawUser.theme || 'system', avatar: now.user.avatar }
+  const savedOnb = onboardingBody(rawUser.onboarding)
+  kProfile = { name: now.user.name, theme: rawUser.theme || 'system', avatar: now.user.avatar, onboarding: savedOnb ? J(savedOnb) : null }
   schedule(50)
 }
 

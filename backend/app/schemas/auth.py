@@ -46,11 +46,19 @@ class GoogleConfigOut(BaseModel):
 Theme = Literal["light", "dark", "system"]
 
 
+class Onboarding(RequestModel):
+    """시작하기에서 고른 창작 분야·활동 단계·처음 할 일. AI가 답할 때 참고한다."""
+    field: Annotated[str, Field(max_length=40)] | None = None
+    status: Annotated[str, Field(max_length=40)] | None = None
+    goal: Annotated[str, Field(max_length=60)] | None = None
+
+
 class ProfileUpdate(RequestModel):
     # 보낸 필드만 바꾼다.
     creator_name: CreatorName | None = None
     # 화면 테마. system은 기기 설정을 따른다.
     theme: Theme | None = None
+    onboarding: Onboarding | None = None
 
 
 class EmailChange(RequestModel):
@@ -64,6 +72,7 @@ class UserOut(BaseModel):
     email: str
     creator_name: str
     theme: Theme = "system"
+    onboarding: Onboarding | None = None
     # 프로필 사진 주소(GET /profile/photo). 없으면 기본 이미지.
     photo_url: str | None = None
     created_at: datetime

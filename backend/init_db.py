@@ -51,7 +51,9 @@ COLLECTIONS = {
         # 구글로만 가입한 계정은 password_hash가 없다. google_sub는 구글 계정 고유 번호.
         # photo_*: 프로필 사진(PUT /profile/photo). 파일은 업로드 저장소에 photo_id 이름으로 둔다.
         optional={"password_hash": ["string"], "google_sub": ["string"],
-                  "photo_id": ["objectId"], "photo_mime": ["string"], "photo_url": ["string"]},
+                  "photo_id": ["objectId"], "photo_mime": ["string"], "photo_url": ["string"],
+                  # 시작하기에서 고른 창작 분야·활동 단계·처음 할 일
+                  "onboarding": ["object"]},
     ),
     "brands": build_schema(
         required={
@@ -330,6 +332,10 @@ COLLECTIONS.update({
          "body": "string", "images": "array", "product_ids": "array"},
         {"purpose": ["string"], "tone": ["string"], "length": ["string"], "request": ["string"], "hashtags": ["string"],
          "conversation_id": ["objectId"], "task_id": ["objectId"], "deleted_at": ["date"]}),
+    # 'AI 도움' 수정안 호출 기록(사용량·요청 횟수 제한용). 입력 글과 수정안 본문은 남기지 않는다.
+    "ai_suggestions": build_schema(
+        {**OWNED, "kind": "string", "status": enum("done", "failed", "demo"), "created_at": "date"},
+        {"field": ["string"], "input_chars": ["int"], "output_chars": ["int"], "usage": ["object"], "error": ["string"]}),
 })
 
 INDEXES = {
@@ -340,6 +346,15 @@ INDEXES = {
                       ([("project_id", ASCENDING), ("type", ASCENDING), ("date", DESCENDING)], {})],
     "sns_posts": [([("project_id", ASCENDING), ("updated_at", DESCENDING)], {})],
     "ui_meta": [([("user_id", ASCENDING), ("coll", ASCENDING), ("key", ASCENDING)], UNIQUE)],
+    # AI 실행 진행 사건(서버 여러 대일 때 스트림을 이어 보내는 용도). 하루 뒤 지운다.
+    "run_events": [
+        ([("run_id", ASCENDING), ("seq", ASCENDING)], {}),
+        ([("created_at", ASCENDING)], {"expireAfterSeconds": 24 * 60 * 60}),
+    ],
+    "ai_suggestions": [
+        ([("user_id", ASCENDING), ("created_at", DESCENDING)], {}),
+        ([("created_at", ASCENDING)], {"expireAfterSeconds": 90 * 24 * 60 * 60}),
+    ],
     "users": [
         ([("email", ASCENDING)], UNIQUE),
         ([("google_sub", ASCENDING)], {"unique": True, "partialFilterExpression": {"google_sub": {"$type": "string"}}}),
@@ -469,6 +484,11 @@ def main():
             for keys, options in INDEXES.get(name, []):
                 db[name].create_index(keys, **options)
             print(f"  {name}: {result}, 인덱스 {len(INDEXES.get(name, []))}개")
+        # 규칙 없이 인덱스만 있는 모음(run_events)
+        for name in INDEXES.keys() - COLLECTIONS.keys():
+            for keys, options in INDEXES[name]:
+                db[name].create_index(keys, **options)
+            print(f"  {name}: 인덱스 {len(INDEXES[name])}개")
 
 
 if __name__ == "__main__":

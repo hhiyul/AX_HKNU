@@ -53,7 +53,7 @@ async def validate_product(db, user_id, body, old=None):
             raise AppError(422, "INVALID_DATE", "실제 기준일을 입력해 주세요.") from None
     for ident in body["photo_ids"]:
         photo = await db.assets.find_one({"_id": parse_object_id(ident), "user_id": user_id})
-        if not photo or photo.get("mime_type") not in ("image/png", "image/jpeg", "image/webp"):
+        if not photo or photo.get("mime_type") not in ("image/png", "image/jpeg", "image/webp", "image/gif"):
             raise AppError(422, "INVALID_PHOTO", "접근 가능한 제품 사진을 선택해 주세요.")
     for option in body["options"]:
         total = (option.get("initial_quantity") or 0) + (option.get("produced_quantity") or 0)

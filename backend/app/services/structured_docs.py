@@ -227,7 +227,7 @@ async def compose(db: AsyncDatabase, project_id: ObjectId, doc_id: str) -> dict:
     }
 
 
-IMAGE_TYPES = ("image/png", "image/jpeg", "image/webp")
+IMAGE_TYPES = ("image/png", "image/jpeg", "image/webp", "image/gif")
 
 
 async def save_images(db: AsyncDatabase, user_id: ObjectId, project_id: ObjectId, doc_id: str, images: list, revision: int) -> dict:
