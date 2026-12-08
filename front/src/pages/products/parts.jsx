@@ -60,9 +60,15 @@ export function ProductRow({ p, stats }) {
         <strong>{p.name}</strong>
         <span>{productLine(p)}</span>
       </div>
-      <span className="prd-c-104">{num(stats.today)}개</span>
-      <span className="prd-c-120">{num(stats.sold)}개</span>
-      <span className={`prd-c-104 ${stats.low ? 'prd-low' : ''}`}>{num(stats.stock)}개</span>
+      <span className="prd-c-104" data-label="오늘 판매">
+        {num(stats.today)}개
+      </span>
+      <span className="prd-c-120" data-label="누적 판매">
+        {num(stats.sold)}개
+      </span>
+      <span className={`prd-c-104 ${stats.low ? 'prd-low' : ''}`} data-label="재고">
+        {num(stats.stock)}개
+      </span>
       <span className="prd-c-120 prd-c-center">
         <Badge low={stats.low}>{stats.low ? '보충 필요' : '등록 완료'}</Badge>
       </span>

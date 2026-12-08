@@ -1088,6 +1088,21 @@ button.prd-hrow--rec:hover {
   margin: 0;
 }
 
+/* 태블릿 가로부터 왼쪽 메뉴가 서랍으로 접히므로 고정 줄도 화면 전체 폭 */
+@media (max-width: 1279px) {
+  .prd-footer {
+    left: 0;
+  }
+}
+
+/* 열이 많은 표는 어느 폭에서도 표 안에서만 옆으로 밀어 본다(페이지 전체가 밀리지 않게) */
+.prd-otable,
+.prd-rtable,
+.prd-hist {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
 /* ── 좁은 화면(모바일) ── */
 @media (max-width: 900px) {
   .prd-page {
@@ -1176,8 +1191,38 @@ button.prd-hrow--rec:hover {
     left: 0;
     padding: 0;
   }
+  /* 제품 목록 표는 카드로: 제품명 한 줄, 그 아래 수량(이름표 포함)·상태·버튼 */
+  .prd-table {
+    overflow-x: visible;
+  }
+  .prd-tr--head {
+    display: none;
+  }
   .prd-tr {
-    min-width: 600px;
+    flex-wrap: wrap;
+    gap: 8px 12px;
+    min-height: 0;
+    padding: 14px 16px;
+  }
+  .prd-tr > .prd-c-id {
+    flex: 1 1 100%;
+  }
+  .prd-tr > .prd-c-104,
+  .prd-tr > .prd-c-120,
+  .prd-tr > .prd-c-96 {
+    width: auto;
+    flex: none;
+  }
+  .prd-tr > .prd-dash {
+    display: none;
+  }
+  .prd-tr > [data-label]::before {
+    content: attr(data-label) ' ';
+    color: var(--ax-text-secondary);
+    font-size: 13px;
+  }
+  .prd-tr > .prd-c-96 {
+    margin-left: auto;
   }
   .prd-orow,
   .prd-rrow {
@@ -1219,7 +1264,11 @@ button.prd-hrow--rec:hover {
     flex-basis: 100%;
   }
   .prd-footer__in .hf-btn {
-    flex: 1 1 auto;
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 0 8px;
+    font-size: 14px;
+    white-space: nowrap;
   }
   .prd-thumbs {
     grid-template-columns: repeat(2, 1fr);

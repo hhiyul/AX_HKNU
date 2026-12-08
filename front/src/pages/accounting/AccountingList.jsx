@@ -104,11 +104,11 @@ function LedgerRow({ entry: e, projectName }) {
         <span className="ac-id__title">{e.title}</span>
         <span className="ac-id__sub">{sub}</span>
       </span>
-      <span role="cell">{KIND[e.type]}</span>
+      <span role="cell" className="ac-kind">{KIND[e.type]}</span>
       <span role="cell" className="ac-amount">
         {amount}
       </span>
-      <span role="cell">{dot(e.date)}</span>
+      <span role="cell" className="ac-date">{dot(e.date)}</span>
       <span role="cell" className={`ac-state ${due > 0 ? 'ac-state--due' : ''}`}>
         {sale ? (due > 0 ? `${won(due)} 미수` : '입금 완료') : '기록 완료'}
       </span>
