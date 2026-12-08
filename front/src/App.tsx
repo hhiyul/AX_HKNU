@@ -1,4 +1,13 @@
 import AccountFlow from "./AccountFlow";
+import { AlertCircle, Moon, Sun } from "lucide-react";
+import {
+  applyTheme,
+  isTheme,
+  readLocalTheme,
+  resolveTheme,
+  saveLocalTheme,
+  type Theme,
+} from "./theme";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import DesignView, {
   type DesignNode,
@@ -258,22 +267,25 @@ export default function App() {
       .querySelector<HTMLElement>(".workspace")
       ?.scrollTo({ top: 0, left: 0, behavior: "instant" });
   }, [visibleRoute, state.activeBrandId]);
+  const [guestTheme, setGuestTheme] = useState<Theme>(readLocalTheme);
+  // 로그인 화면에서 직접 고른 모드는 로그인하면 계정 설정으로 옮긴다.
+  const guestPicked = useRef<Theme | null>(null);
   const stateRef = useRef(state);
   stateRef.current = state;
   // 화면 모드: 밝게·어둡게·기기 설정. <html data-theme>로 색 토큰을 바꾼다.
-  // 로그인 전(로그인·회원가입 등)은 계정 설정이 없으니 Figma처럼 밝은 화면으로 둔다.
-  const themeSetting =
-    session === "ready" ? state.account.theme || "system" : "light";
+  // 로그인 뒤에는 계정 설정, 로그인 전·불러오는 중에는 이 브라우저에 마지막으로 고른 값(처음은 밝게).
+  const accountTheme = isTheme(state.account.theme) ? state.account.theme : "system";
+  const themeSetting = session === "ready" ? accountTheme : guestTheme;
+  useEffect(() => applyTheme(themeSetting), [themeSetting]);
   useEffect(() => {
-    const media = window.matchMedia("(prefers-color-scheme: dark)");
-    const apply = () => {
-      const dark = themeSetting === "dark" || (themeSetting === "system" && media.matches);
-      document.documentElement.dataset.theme = dark ? "dark" : "light";
-    };
-    apply();
-    media.addEventListener("change", apply);
-    return () => media.removeEventListener("change", apply);
-  }, [themeSetting]);
+    if (session === "ready" && !DEMO) saveLocalTheme(accountTheme);
+  }, [session, accountTheme]);
+  const toggleGuestTheme = () => {
+    const next = resolveTheme(guestTheme) === "dark" ? "light" : "dark";
+    guestPicked.current = next;
+    saveLocalTheme(next);
+    setGuestTheme(next);
+  };
   const current = catalog.find((s) => s.id === screen),
     kind = screenKind(current),
     brand = state.brands.find((b) => b.id === state.activeBrandId);
@@ -402,7 +414,13 @@ export default function App() {
   const sync = useRef<ReturnType<typeof createSync> | null>(null);
   const signIn = async () => {
     const user = await auth.me();
-    const loaded = await loadWorkspace(user);
+    let loaded = await loadWorkspace(user);
+    const picked = guestPicked.current;
+    if (picked && picked !== loaded.account.theme) {
+      loaded = { ...loaded, account: { ...loaded.account, theme: picked } };
+      auth.theme(picked).catch(() => undefined);
+    }
+    guestPicked.current = null;
     sync.current = createSync(loaded, (message) => setError(message));
     setStore(loaded);
     setSession("ready");
@@ -1781,15 +1799,23 @@ export default function App() {
     }
     if (isAccount)
       return (
-        <AccountFlow
-          home={() => go(HOME)}
-          signedIn={signIn}
-          screen={screen}
-          go={go}
-          state={state}
-          mutate={mutate}
-          notify={notify}
-        />
+        <>
+          <AccountFlow
+            home={() => go(HOME)}
+            signedIn={signIn}
+            screen={screen}
+            go={go}
+            state={state}
+            mutate={mutate}
+            notify={notify}
+          />
+          {session !== "ready" && (
+            <ThemeToggle
+              dark={resolveTheme(guestTheme) === "dark"}
+              onToggle={toggleGuestTheme}
+            />
+          )}
+        </>
       );
     if (screen === routes.brands)
       return (
@@ -4337,6 +4363,23 @@ function TransactionForm({
   );
 }
 
+function ThemeToggle({ dark, onToggle }: { dark: boolean; onToggle: () => void }) {
+  const label = dark ? "밝은 화면으로 보기" : "어두운 화면으로 보기";
+  return (
+    <button
+      type="button"
+      className="theme-toggle"
+      aria-label={label}
+      title={label}
+      aria-pressed={dark}
+      onClick={onToggle}
+    >
+      {dark ? <Sun size={18} aria-hidden /> : <Moon size={18} aria-hidden />}
+      <span>{dark ? "밝게" : "어둡게"}</span>
+    </button>
+  );
+}
+
 function SessionGate({
   session,
   catalogReady,
@@ -4350,18 +4393,37 @@ function SessionGate({
   useEffect(() => {
     if (session === "anon" && catalogReady) toLogin();
   }, [session, catalogReady]);
+  const failed = session === "failed";
   return (
-    <div className="session-gate" role="status">
-      {session === "failed" ? (
-        <>
-          <p>작업 공간을 불러오지 못했어요.</p>
-          <Button primary onClick={() => location.reload()}>
-            다시 불러오기
-          </Button>
-        </>
-      ) : (
-        <p>작업 공간을 불러오는 중이에요…</p>
-      )}
+    <div className="session-gate" role={failed ? "alert" : "status"} aria-busy={!failed}>
+      <div className="session-gate-card">
+        <img
+          className="session-gate-logo"
+          src="/assets/auth-wordmark.svg"
+          alt="AX STUDIO"
+          width="208"
+          height="16"
+        />
+        {failed ? (
+          <>
+            <AlertCircle className="session-gate-icon" size={32} aria-hidden />
+            <strong>작업 공간을 불러오지 못했어요.</strong>
+            <p>인터넷 연결을 확인한 뒤 다시 불러와 주세요.</p>
+            <Button primary onClick={() => location.reload()}>
+              다시 불러오기
+            </Button>
+          </>
+        ) : (
+          <>
+            <span className="session-gate-spinner" aria-hidden />
+            <strong>작업 공간을 불러오는 중이에요</strong>
+            <p>브랜드·프로젝트·문서를 가져오고 있어요.</p>
+            <span className="session-gate-bar" aria-hidden>
+              <span />
+            </span>
+          </>
+        )}
+      </div>
     </div>
   );
 }

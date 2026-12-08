@@ -105,6 +105,6 @@ AX STUDIO: 1인 창작자가 브랜드·프로젝트·제품·문서·일정·�
   - 사진: 화면의 data URL 사진은 저장할 때 브랜드 파일(assets)로 올려 'asset:<id>'로 보냄(제품 photo_ids). AI 채팅 '사진 첨부'(4장, 1280px로 줄임)는 runs의 asset_ids.
   - 판매 입금: 금액 있는 예전 판매 기록은 정산 수입(입금액=받은 돈)으로 보이고, '입금 추가'는 기존 판매 입금 API. 판매 기록은 지우지 못함(409). 새 화면의 판매 수량 기록은 금액 0(돈은 정산 내역에).
   - 일정 반복(새 할 일만, 매주 4번·매월 3번)은 같은 series_id. Google 로그인(GOOGLE_CLIENT_ID 있을 때 공식 버튼 겹침), 설정 > 데이터 관리 '백업'(hf_state 포함), 예전 프로필 사진, 서버 AI의 할 일 후보.
-  - 화면 모드(설정 > 일반 '화면 모드': 밝게·어둡게·기기 설정)는 users.theme에 저장, <html data-theme>로 적용. 색 토큰은 src/theme-tokens-dark.css, 고정 색 규칙은 scripts/build-dark-theme.mjs가 src/theme-dark.css로 자동 생성(design:compile 때 같이 돔, 직접 고치지 않음).
+  - 화면 모드(설정 > 일반 '화면 모드': 밝게·어둡게·기기 설정)는 users.theme에 저장, <html data-theme>로 적용. 로그인 전 화면·불러오는 화면은 이 브라우저에 마지막으로 쓴 모드(localStorage ax-theme, 처음은 밝게)를 쓰고, 로그인 화면 오른쪽 위 버튼으로 바꿈. 거기서 고르면 로그인할 때 계정 설정으로 옮김(front/src/theme.ts). 색 토큰은 src/theme-tokens-dark.css, 고정 색 규칙은 scripts/build-dark-theme.mjs가 src/theme-dark.css로 자동 생성(design:compile 때 같이 돔, 직접 고치지 않음).
   - 문서 단계의 '항목 저장'(section:n = saved)은 서버 항목 검토(doc_sections.reviewed_revision)와 같음. 단계 n은 양식 목차 n번째 항목. 예전 화면에서 확인 뒤 글을 고치면 새 화면에서도 확인이 풀림.
   - 정산 거래의 '거래처'(참고 자료 거래처 화면 id) → ledger contact_id, '증빙 파일'(필드 증빙 = [{id,name}] JSON, 브랜드 파일로 올림) → evidence_ids. 내 파일·거래처만 연결, 예전 화면에서 바꾼 것이 기준.

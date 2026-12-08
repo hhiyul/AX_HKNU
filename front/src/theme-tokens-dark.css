@@ -37,3 +37,9 @@
 :root[data-theme="dark"] img {
   color-scheme: light;
 }
+/* 갈색 글자 로고(auth-wordmark.svg)는 어두운 바탕에서 밝게 */
+:root[data-theme="dark"] .auth-wordmark,
+:root[data-theme="dark"] .auth-brand-panel > img,
+:root[data-theme="dark"] .session-gate-logo {
+  filter: brightness(0) invert(0.92);
+}

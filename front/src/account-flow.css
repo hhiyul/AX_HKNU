@@ -54,3 +54,129 @@
 .auth-google-wrap:has(.auth-google-gsi:hover) .auth-google {
   background: #f8f9fa;
 }
+
+/* 로그인 화면 모서리의 화면 모드 버튼 */
+.theme-toggle {
+  position: fixed;
+  top: 20px;
+  right: 24px;
+  z-index: 20;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--ax-border-default, #e4e1de);
+  border-radius: 999px;
+  background: var(--ax-bg-surface, #fff);
+  color: var(--ax-text-primary, #222);
+  font: 500 14px/1 var(--ax-font-ui);
+  cursor: pointer;
+  box-shadow: 0 1px 4px rgba(34, 34, 34, 0.08);
+}
+.theme-toggle:hover {
+  background: var(--ax-bg-subtle, #fafafa);
+}
+.theme-toggle:focus-visible {
+  outline: 2px solid var(--ax-button-fg-accent, #461c18);
+  outline-offset: 2px;
+}
+@media (max-width: 640px) {
+  .theme-toggle {
+    top: 12px;
+    right: 12px;
+    padding: 0 10px;
+  }
+  .theme-toggle span {
+    display: none;
+  }
+}
+
+/* 작업 공간 불러오는 화면 */
+.session-gate {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: var(--ax-bg-canvas, #f7f6f4);
+  color: var(--ax-text-primary, #222);
+  font-family: var(--ax-font-ui);
+}
+.session-gate-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  width: min(400px, 100%);
+  padding: 40px 32px 36px;
+  border: 1px solid var(--ax-border-subtle, #e4e1de);
+  border-radius: var(--ax-radius-12, 12px);
+  background: var(--ax-bg-surface, #fff);
+  text-align: center;
+}
+.session-gate-logo {
+  width: 208px;
+  height: 16px;
+  object-fit: contain;
+  margin-bottom: 16px;
+}
+.session-gate-card strong {
+  font-size: 18px;
+  line-height: 27px;
+}
+.session-gate-card p {
+  margin: 0;
+  color: var(--ax-text-secondary, #484848);
+  font-size: 14px;
+  line-height: 21px;
+}
+.session-gate-card .button {
+  margin-top: 12px;
+}
+.session-gate-spinner {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 3px solid var(--ax-border-default, #e4e1de);
+  border-top-color: var(--ax-button-bg-default, #461c18);
+  animation: session-spin 0.9s linear infinite;
+}
+.session-gate-icon {
+  color: var(--ax-text-brand, #900);
+}
+.session-gate-bar {
+  position: relative;
+  width: 100%;
+  height: 4px;
+  margin-top: 12px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--ax-bg-muted, #f5f5f5);
+}
+.session-gate-bar span {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 40%;
+  border-radius: inherit;
+  background: var(--ax-button-bg-default, #461c18);
+  animation: session-bar 1.4s ease-in-out infinite;
+}
+@keyframes session-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes session-bar {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(250%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .session-gate-spinner,
+  .session-gate-bar span {
+    animation-duration: 3s;
+  }
+}
