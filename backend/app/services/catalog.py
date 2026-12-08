@@ -107,6 +107,11 @@ async def save(db, project, user_id, kind, body, ident=None):
                     {"$set": data, "$inc": {"revision": 1}}, return_document=ReturnDocument.AFTER)
         if not updated:
             raise conflict()
+        if kind == "products":
+            removed = [i for i in old.get("photo_ids") or [] if i not in set(updated.get("photo_ids") or [])]
+            if removed:
+                from app.services import assets
+                await assets.drop_unused_photos(db, user_id, updated["_id"], removed)
         return updated
     data.update(revision=1, created_at=utcnow(), deleted_at=None)
     data["_id"] = (await db[kind].insert_one(data)).inserted_id

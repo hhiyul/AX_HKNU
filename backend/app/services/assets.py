@@ -4,7 +4,7 @@ import re
 import zipfile
 from datetime import datetime, timezone
 
-from bson import ObjectId
+from bson import ObjectId, json_util
 from fastapi import UploadFile
 from pymongo.asynchronous.database import AsyncDatabase
 
@@ -173,6 +173,54 @@ async def delete_asset(db: AsyncDatabase, user_id: ObjectId, asset_id: str) -> N
     await db.structured_docs.update_many({"images.asset_id": asset["_id"]}, {"$pull": {"images": {"asset_id": asset["_id"]}}})
     await db.assets.delete_one({"_id": asset["_id"]})
     await delete_file(asset["_id"])
+
+
+async def _used(db: AsyncDatabase, user_id: ObjectId, ids: list[ObjectId], skip_meta: tuple[str, str] | None) -> set[ObjectId]:
+    """ids 가운데 어디선가(제품·문서 사본·대화·참고 파일·로고·증빙·게시 이미지·화면 보조 저장소) 쓰는 파일."""
+    texts = [str(i) for i in ids]
+    used: set[ObjectId] = set()
+    by_text = {str(i): i for i in ids}
+    async for p in db.products.find({"user_id": user_id, "photo_ids": {"$in": texts}}, {"photo_ids": 1}):
+        used |= {by_text[t] for t in p["photo_ids"] if t in by_text}
+    async for d in db.structured_docs.find({"user_id": user_id, "product_snapshots.photo_ids": {"$in": texts}}, {"product_snapshots.photo_ids": 1}):
+        used |= {by_text[t] for snap in d.get("product_snapshots") or [] for t in snap.get("photo_ids") or [] if t in by_text}
+    checks = [
+        ("messages", "asset_ids"), ("messages", "source_ids"), ("projects", "file_refs"), ("brands", "logo_asset_id"),
+        ("ledger_entries", "evidence_ids"), ("sns_posts", "images.asset_id"), ("structured_docs", "images.asset_id"),
+        ("doc_sections", "material_ids"),
+    ]
+    for coll, field in checks:
+        # 파일 id를 ObjectId로 둔 곳과 글자로 둔 곳이 섞여 있어 둘 다 찾는다.
+        for found in await db[coll].distinct(field, {"user_id": user_id, field: {"$in": [*ids, *texts]}}):
+            if str(found) in by_text:
+                used.add(by_text[str(found)])
+    left = [t for t in texts if by_text[t] not in used]
+    if left:
+        # 화면 보조 저장소에 사진 주소로 남은 것(그 제품 자신의 사본은 뺀다)
+        async for meta in db.ui_meta.find({"user_id": user_id}, {"coll": 1, "key": 1, "data": 1}):
+            if skip_meta and (meta.get("coll"), meta.get("key")) == skip_meta:
+                continue
+            blob = json_util.dumps(meta.get("data"))
+            used |= {by_text[t] for t in left if t in blob}
+    return used
+
+
+async def drop_unused_photos(db: AsyncDatabase, user_id: ObjectId, product_id: ObjectId, removed: list[str]) -> int:
+    """제품에서 뺀 사진 가운데 어디에도 쓰지 않는 것을 지운다(프로젝트 파일 한도를 차지하지 않게)."""
+    ids = [ObjectId(t) for t in dict.fromkeys(removed) if ObjectId.is_valid(t)]
+    if not ids:
+        return 0
+    candidates = [a["_id"] async for a in db.assets.find(
+        {"_id": {"$in": ids}, "user_id": user_id, "asset_type": "product_image"}, {"_id": 1})]
+    if not candidates:
+        return 0
+    used = await _used(db, user_id, candidates, ("products", str(product_id)))
+    gone = [i for i in candidates if i not in used]
+    if gone:
+        await db.assets.delete_many({"_id": {"$in": gone}, "user_id": user_id})
+        for ident in gone:
+            await delete_file(ident)
+    return len(gone)
 
 
 async def asset_links(db: AsyncDatabase, user_id: ObjectId, asset_id: str) -> dict:

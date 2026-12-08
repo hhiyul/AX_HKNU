@@ -100,6 +100,8 @@ def _status_changes(project: dict, status: str) -> tuple[dict, str | None]:
 
 async def update_project(db: AsyncDatabase, user_id: ObjectId, project_id: str, body: ProjectUpdate) -> dict:
     project = await get_owned_project(db, user_id, project_id)
+    if project.get("purging"):
+        raise AppError(409, "PROJECT_IN_USE", "완전히 삭제하고 있는 프로젝트예요.")
     changes = body.model_dump(exclude_unset=True)
     revision = changes.pop("revision")
     log = None
@@ -149,11 +151,22 @@ async def delete_project(db: AsyncDatabase, user_id: ObjectId, project_id: str, 
         raise AppError(409, "NOT_IN_TRASH", "휴지통에 있는 프로젝트만 완전히 삭제할 수 있습니다.")
     ident = {"project_id": project["_id"]}
     in_use = AppError(409, "PROJECT_IN_USE", "프로젝트에 진행 중인 작업이 있습니다.")
-    # 서버가 꺼지며 남은 실행이 완전 삭제를 계속 막지 않게 먼저 정리한다.
-    await ai_runs.reap_stale(db, project["_id"])
-    if await db.ai_runs.find_one({**ident, "status": "running"}):
-        raise in_use
-    await remove_jobs(db, ident, in_use)
+    # 먼저 '지우는 중'으로 잡는다. revision을 올려 그사이 들어온 복원(PATCH)은 충돌로 막히고,
+    # 프로젝트가 휴지통에 남아 있으니 새 AI 실행도 잠금을 얻지 못한다.
+    claimed = await db.projects.find_one_and_update(
+        {"_id": project["_id"], "deleted_at": {"$ne": None}}, {"$set": {"purging": True}, "$inc": {"revision": 1}}
+    )
+    if claimed is None:
+        raise AppError(409, "NOT_IN_TRASH", "휴지통에 있는 프로젝트만 완전히 삭제할 수 있습니다.")
+    try:
+        # 서버가 꺼지며 남은 실행이 완전 삭제를 계속 막지 않게 먼저 정리한다.
+        await ai_runs.reap_stale(db, project["_id"])
+        if await db.ai_runs.find_one({**ident, "status": "running"}):
+            raise in_use
+        await remove_jobs(db, ident, in_use)
+    except AppError:
+        await db.projects.update_one({"_id": project["_id"]}, {"$unset": {"purging": ""}})
+        raise
     # 브랜드에도 속한 파일은 남기고 연결만 푼다. 프로젝트에만 속한 파일은 지운다.
     await db.assets.update_many({**ident, "brand_id": {"$ne": None}}, {"$set": {"project_id": None}})
     removed = [asset["_id"] async for asset in db.assets.find(ident, {"_id": 1})]

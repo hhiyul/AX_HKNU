@@ -331,3 +331,79 @@ async def test_docs_with_sections_matches_detail(client, login):
     detail = (await client.get(f"{base}/{created.json()['id']}")).json()
     assert len(listed) == 1 and listed[0]["sections"] == detail["sections"]
     assert listed[0]["progress"] == detail["progress"]
+
+
+async def test_removed_product_photos_are_deleted_only_when_unused(client, login, db):
+    from tests.test_product_planning import PRODUCT
+
+    await login(client)
+    project = await make_project(client)
+    pid = project["id"]
+
+    async def photo(name):
+        res = await client.post("/assets", data={"project_id": pid, "asset_type": "product_image"},
+                                files={"file": (name, PNG, "image/png")})
+        assert res.status_code == 201, res.text
+        return res.json()["id"]
+
+    a, b, c = await photo("a.png"), await photo("b.png"), await photo("c.png")
+    made = await client.post(f"/projects/{pid}/products", json={**PRODUCT, "photo_ids": [a, b, c]})
+    assert made.status_code == 201, made.text
+    product = made.json()
+    # c는 다른 화면(보조 저장소)에서 사진 주소로 쓰고 있다
+    me = await db.users.find_one({})
+    await db.ui_meta.insert_one({"user_id": me["_id"], "coll": "docs", "key": "d1", "data": {"img": f"/api/assets/{c}/file"}})
+    res = await client.put(f"/projects/{pid}/products/{product['id']}",
+                           json={**PRODUCT, "photo_ids": [a], "revision": product["revision"]})
+    assert res.status_code == 200, res.text
+    assert await db.assets.find_one({"_id": ObjectId(b)}) is None
+    assert await db.assets.find_one({"_id": ObjectId(c)}) is not None
+    assert await db.assets.find_one({"_id": ObjectId(a)}) is not None
+
+
+async def test_permanent_delete_claims_project_before_cleanup(client, login, db):
+    await login(client)
+    project = await make_project(client)
+    url = f"/projects/{project['id']}"
+    trashed = await client.delete(url)
+    assert trashed.status_code == 204, trashed.text
+    rev = (await db.projects.find_one({"_id": ObjectId(project["id"])}))["revision"]
+
+    # 진행 중인 실행이 있으면 막고, '지우는 중' 표시를 풀어 다시 복원할 수 있게 둔다
+    import datetime as _dt
+    now = _dt.datetime.now(_dt.timezone.utc)
+    me = await db.users.find_one({})
+    await db.ai_runs.insert_one({"user_id": me["_id"], "project_id": ObjectId(project["id"]), "status": "running",
+                                 "heartbeat_at": now, "created_at": now, "updated_at": now})
+    blocked = await client.delete(url, params={"permanent": "true"})
+    assert blocked.status_code == 409 and blocked.json()["code"] == "PROJECT_IN_USE"
+    left = await db.projects.find_one({"_id": ObjectId(project["id"])})
+    assert "purging" not in left and left["revision"] == rev + 1
+
+    # 지우는 중인 프로젝트는 복원할 수 없다
+    await db.projects.update_one({"_id": left["_id"]}, {"$set": {"purging": True}})
+    restore = await client.patch(url, json={"status": "active", "revision": left["revision"]})
+    assert restore.status_code == 409
+    # 이전 revision으로 온 복원은 충돌
+    await db.projects.update_one({"_id": left["_id"]}, {"$unset": {"purging": ""}})
+    stale = await client.patch(url, json={"status": "active", "revision": rev})
+    assert stale.status_code == 409
+
+
+async def test_removed_product_photo_kept_when_attached_to_chat(client, login, db):
+    from tests.test_product_planning import PRODUCT
+
+    await login(client)
+    pid = (await make_project(client))["id"]
+    res = await client.post("/assets", data={"project_id": pid, "asset_type": "product_image"},
+                            files={"file": ("a.png", PNG, "image/png")})
+    a = res.json()["id"]
+    product = (await client.post(f"/projects/{pid}/products", json={**PRODUCT, "photo_ids": [a]})).json()
+    me = await db.users.find_one({})
+    import datetime as _dt
+    await db.messages.insert_one({"user_id": me["_id"], "project_id": ObjectId(pid), "role": "USER", "content": "사진", "ordinal": 0, "completion": "COMPLETE",
+                                  "asset_ids": [ObjectId(a)], "created_at": _dt.datetime.now(_dt.timezone.utc)})
+    res = await client.put(f"/projects/{pid}/products/{product['id']}",
+                           json={**PRODUCT, "photo_ids": [], "revision": product["revision"]})
+    assert res.status_code == 200, res.text
+    assert await db.assets.find_one({"_id": ObjectId(a)}) is not None
