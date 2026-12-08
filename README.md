@@ -12,7 +12,7 @@
 ![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)
 ![Cloudflare](https://img.shields.io/badge/Cloudflare-HTTPS-F38020?logo=cloudflare&logoColor=white)
 
-<img src="docs/images/login.png?v=20261208" alt="AX STUDIO 로그인 화면" width="860">
+<img src="docs/images/login-1208.png" alt="AX STUDIO 로그인 화면" width="860">
 
 </div>
 
@@ -84,15 +84,15 @@ flowchart LR
 
 | 워크스페이스 (브랜드 홈) | 프로젝트 홈 |
 |:---:|:---:|
-| <img src="docs/images/workspace.png?v=20261208" alt="워크스페이스: 브랜드 공통 작업과 최근 작업" width="420"> | <img src="docs/images/project-home.png?v=20261208" alt="프로젝트 홈: 판매량·재고 요약과 할 일" width="420"> |
+| <img src="docs/images/workspace.png" alt="워크스페이스: 브랜드 공통 작업과 최근 작업" width="420"> | <img src="docs/images/project-home-1208.png" alt="프로젝트 홈: 판매량·재고 요약과 할 일" width="420"> |
 | **제품 관리** | **문서 관리** |
-| <img src="docs/images/products.png?v=20261208" alt="제품 목록: 판매량·재고·상태" width="420"> | <img src="docs/images/doc-list.png?v=20261208" alt="문서 관리: 문서 목록과 종류별 필터" width="420"> |
+| <img src="docs/images/products-1208.png" alt="제품 목록: 판매량·재고·상태" width="420"> | <img src="docs/images/doc-list-1208.png" alt="문서 관리: 문서 목록과 종류별 필터" width="420"> |
 | **문서 작성 (단계별 + 오른쪽 AI 어시)** | **문서 미리보기 · 내려받기** |
-| <img src="docs/images/doc-editor.png?v=20261208" alt="문서 작성: 단계 탭, 본문, 오른쪽 AI 어시" width="420"> | <img src="docs/images/doc-preview.png?v=20261208" alt="문서 미리보기: 문서 한 장과 파일 형식 선택" width="420"> |
+| <img src="docs/images/doc-editor-1208.png" alt="문서 작성: 단계 탭, 본문, 오른쪽 AI 어시" width="420"> | <img src="docs/images/doc-preview-1208.png" alt="문서 미리보기: 문서 한 장과 파일 형식 선택" width="420"> |
 | **일정 관리** | **정산 관리** |
-| <img src="docs/images/schedule.png?v=20261208" alt="프로젝트 일정: 월간 달력과 그날 할 일" width="420"> | <img src="docs/images/finance.png?v=20261208" alt="정산: 수입·지출 요약과 거래 내역" width="420"> |
+| <img src="docs/images/schedule-1208.png" alt="프로젝트 일정: 월간 달력과 그날 할 일" width="420"> | <img src="docs/images/finance-1208.png" alt="정산: 수입·지출 요약과 거래 내역" width="420"> |
 | **AI 어시** | **좁은 화면 (모바일)** |
-| <img src="docs/images/ai-chat.png?v=20261208" alt="AI 어시 시작 화면: 추천 질문과 입력창" width="420"> | <img src="docs/images/mobile-home.png?v=20261208" alt="모바일 폭의 프로젝트 홈" width="200"> |
+| <img src="docs/images/ai-chat-1208.png" alt="AI 어시 시작 화면: 추천 질문과 입력창" width="420"> | <img src="docs/images/mobile-home.png" alt="모바일 폭의 프로젝트 홈" width="200"> |
 
 화면 틀은 세 부분이에요.
 
