@@ -800,6 +800,22 @@ select.ed-cell {
   width: 144px;
 }
 
+/* 태블릿 가로: 위쪽 메뉴 줄(56px)을 뺀 높이로 문서 열과 AI 패널을 나란히 */
+@media (max-width: 1279px) {
+  .hf-main.ed-main,
+  .ed-ai {
+    height: calc(100dvh - 56px);
+  }
+  .ed-ai {
+    top: 56px;
+    flex-basis: 360px;
+    width: 360px;
+  }
+  .ed-head {
+    padding-left: 32px;
+  }
+}
+
 /* ── 좁은 화면(모바일): 문서 열은 화면 스크롤로, AI 패널은 문서 아래로 ── */
 @media (max-width: 900px) {
   .hf-main.ed-main {
