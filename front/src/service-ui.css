@@ -1260,3 +1260,89 @@ button.card:hover {
   object-fit: contain;
   background: var(--ax-photo-bg, #fff);
 }
+
+/* 문서 작성 오른쪽 'AI 어시' 실제 대화 */
+.doc-ai-thread {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  padding-bottom: 8px;
+}
+.doc-ai-empty {
+  gap: 6px;
+  color: var(--ax-text-secondary, #484848);
+}
+.doc-ai-empty p {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.5;
+}
+.doc-ai-empty small {
+  color: var(--ax-text-tertiary, #666);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.doc-ai-user {
+  align-self: flex-end;
+  max-width: 85%;
+  padding: 12px;
+  border-radius: var(--ax-radius-8, 8px);
+  background: var(--ax-bg-brand-subtle, #f7ecec);
+  color: var(--ax-text-primary, #222);
+  font-size: 16px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.doc-ai-answer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px 20px;
+  border-radius: var(--ax-radius-8, 8px);
+  background: var(--ax-bg-subtle, #fafafa);
+  color: var(--ax-text-primary, #222);
+}
+.doc-ai-answer p {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.5;
+}
+.doc-ai-answer.error {
+  border: 1px solid var(--ax-text-brand, #900);
+}
+.doc-ai-answer.error svg {
+  flex-shrink: 0;
+  margin-top: 4px;
+  color: var(--ax-text-brand, #900);
+}
+.doc-ai-answer blockquote {
+  margin: 0;
+  padding: 10px 12px;
+  border-left: 3px solid var(--ax-border-strong, #848484);
+  background: var(--ax-bg-surface, #fff);
+  color: var(--ax-text-secondary, #484848);
+  font-size: 14px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 220px;
+  overflow: auto;
+}
+.doc-ai-pending {
+  color: var(--ax-text-secondary, #484848);
+}
+.doc-ai-pending svg {
+  margin-top: 4px;
+  animation: session-spin 0.9s linear infinite;
+}
+.doc-ai-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}

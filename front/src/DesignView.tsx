@@ -1,6 +1,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import BrandColors from "./BrandColors";
 import DocumentImages, { type DocumentImage } from "./DocumentImages";
+import DocumentAiThread, { type AiMessage } from "./DocumentAiThread";
 import {
   FileText,
   FolderOpen,
@@ -66,6 +67,7 @@ export interface DesignProps {
     step: number;
     dirty: boolean;
     images?: DocumentImage[];
+    aiThread?: AiMessage[];
   };
 }
 // 'AI 도움' 패널의 예시 요청 문장: 실제 화면에서는 입력칸으로 바꾼다.
@@ -307,6 +309,17 @@ function Element({
           보내기
         </Button>
       </div>
+    );
+  if (
+    !api.preview &&
+    api.documentMeta?.aiThread &&
+    name === "AI independent scroll content"
+  )
+    return (
+      <DocumentAiThread
+        messages={api.documentMeta.aiThread}
+        onAction={(text) => api.action(`Action / ${text}`, text, id)}
+      />
     );
   if (!api.preview && api.documentMeta && name === "Document identity")
     return (

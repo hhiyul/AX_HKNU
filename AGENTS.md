@@ -108,3 +108,4 @@ AX STUDIO: 1인 창작자가 브랜드·프로젝트·제품·문서·일정·�
   - 화면 모드(설정 > 일반 '화면 모드': 밝게·어둡게·기기 설정)는 users.theme에 저장, <html data-theme>로 적용. 로그인 전 화면·불러오는 화면은 이 브라우저에 마지막으로 쓴 모드(localStorage ax-theme, 처음은 밝게)를 쓰고, 로그인 화면 오른쪽 위 버튼으로 바꿈. 거기서 고르면 로그인할 때 계정 설정으로 옮김(front/src/theme.ts). 색 토큰은 src/theme-tokens-dark.css, 고정 색 규칙은 scripts/build-dark-theme.mjs가 src/theme-dark.css로 자동 생성(design:compile 때 같이 돔, 직접 고치지 않음).
   - 문서 단계의 '항목 저장'(section:n = saved)은 서버 항목 검토(doc_sections.reviewed_revision)와 같음. 단계 n은 양식 목차 n번째 항목. 예전 화면에서 확인 뒤 글을 고치면 새 화면에서도 확인이 풀림.
   - 정산 거래의 '거래처'(참고 자료 거래처 화면 id) → ledger contact_id, '증빙 파일'(필드 증빙 = [{id,name}] JSON, 브랜드 파일로 올림) → evidence_ids. 내 파일·거래처만 연결, 예전 화면에서 바꾼 것이 기준.
+  - 문서 작성 오른쪽 'AI 어시' 패널은 Figma 예시 대화 대신 실제 대화를 보여줌(초안 `<문서 키>:ai`의 대화, 최근 40개). 보내기는 /ai/suggest 수정안, '수정안 비교'로 반영, '할 일로 정리'는 오늘 일정에 '수정안 확인' 할 일 추가, 실패하면 '다시 시도'.

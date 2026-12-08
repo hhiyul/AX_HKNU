@@ -36,6 +36,7 @@ import Notifications from "./Notifications";
 import CalendarEventTitle from "./CalendarEventTitle";
 import TaskColorPicker from "./TaskColorPicker";
 import DocumentComparison, { fieldTarget } from "./DocumentComparison";
+import { readThread, writeThread, type AiMessage } from "./DocumentAiThread";
 import SnsWorkflow from "./SnsWorkflow";
 import { DocumentProducts, DocumentReview } from "./DocumentDialogs";
 import { readDocumentImages } from "./DocumentImages";
@@ -837,24 +838,96 @@ export default function App() {
     }
     if (kind === "document" && /(^|[^내])보내기|다시 시도|재시도/.test(both)) {
       if (!state.activeBrandId) return false;
+      const threadKey = `${key}:ai`;
+      const thread = readThread(state.drafts[threadKey]?.대화);
+      const retry = /다시 시도|재시도/.test(both);
+      const request = retry
+        ? [...thread].reverse().find((m) => m.role === "user")?.text || ""
+        : (fields["AI 요청"] || "").trim();
+      if (!request) {
+        notify("AI에 요청할 내용을 입력해 주세요.");
+        return true;
+      }
+      if (thread.at(-1)?.pending) return true;
+      const putThread = (rows: AiMessage[]) =>
+        setDraft(threadKey, { 대화: writeThread(rows) });
+      const asked = retry
+        ? thread.filter((_, i) => i !== thread.length - 1 || !thread[i].error)
+        : [...thread, { role: "user" as const, text: request }];
       const origin = screen;
-      notify("AI 수정안을 만들고 있어요.");
       fieldTarget(origin)
-        .then((target) =>
-          suggest({
+        .then((target) => {
+          putThread([
+            ...asked,
+            {
+              role: "ai",
+              text: "",
+              label: target.label.replace(/\s*\((필수|선택)\)/g, "").trim(),
+              pending: true,
+            },
+          ]);
+          if (!retry) setDraft(key, { "AI 요청": "" });
+          return suggest({
             ...aiPlace(),
             kind: valueOf({ ...selected?.fields, ...fields }, "양식") === "SNS 글" ? "sns" : "doc",
             field: target.label,
             text: valueOf(fields, target.key) || valueOf(selected?.fields || {}, target.key),
-            request: fields["AI 요청"],
+            request,
             context: aiContext(target.label),
-          }),
-        )
-        .then((proposal) => {
-          setDraft(key, { "AI 수정안": proposal, aiApplied: "false" });
-          notify("수정안을 준비했어요. '수정안 비교'에서 확인해 주세요.");
+          }).then((proposal) => ({
+            proposal,
+            label: target.label.replace(/\s*\((필수|선택)\)/g, "").trim(),
+          }));
         })
-        .catch((e) => notify(e.message));
+        .then(({ proposal, label }) => {
+          setDraft(key, { "AI 수정안": proposal, aiApplied: "false" });
+          putThread([
+            ...asked,
+            {
+              role: "ai",
+              label,
+              text: `${label} 수정안을 만들었어요. 수정안을 비교한 뒤 반영해 주세요.`,
+              proposal,
+            },
+          ]);
+        })
+        .catch((e) =>
+          putThread([
+            ...asked,
+            { role: "ai", error: true, text: e?.message || "수정안을 받지 못했어요. 다시 시도해 주세요." },
+          ]),
+        );
+      return true;
+    }
+    if (kind === "document" && /할 일로 정리/.test(t)) {
+      const last = [...readThread(state.drafts[`${key}:ai`]?.대화)]
+        .reverse()
+        .find((m) => m.role === "ai" && m.proposal);
+      if (!last) {
+        notify("먼저 AI 수정안을 받아 주세요.");
+        return true;
+      }
+      const docName = selected?.name || fields.문서명 || "문서";
+      try {
+        mutate((s) =>
+          saveEntry(
+            s,
+            "schedule",
+            {
+              날짜: workspaceDate(),
+              내용: `${docName} · ${last.label || "항목"}
+
+${last.proposal}`,
+              status: "예정",
+              projectId: selected?.projectId || state.selected.project || "",
+            },
+            `${last.label || "문서 항목"} 수정안 확인`,
+          ),
+        );
+        notify("오늘 일정에 '수정안 확인' 할 일을 추가했어요.");
+      } catch (e) {
+        notify((e as Error).message);
+      }
       return true;
     }
     return false;
@@ -1668,6 +1741,8 @@ export default function App() {
             title: selected?.name || fields.문서명 || "새 문서",
             subtitle: `${state.entries.find((e) => e.id === selected?.projectId)?.name || brand?.name || "브랜드"} · ${documentFields.양식 || "문서"}`,
             completed,
+            // 서버 AI를 쓰는 화면만 실제 대화(데모는 Figma 예시 대화 그대로)
+            aiThread: DEMO ? undefined : readThread(state.drafts[`${scope}:ai`]?.대화),
             step: Number(current?.name.match(/\/ ([1-8])·8/)?.[1] || 1),
             dirty: Object.entries(fields).some(
               ([k, v]) =>
