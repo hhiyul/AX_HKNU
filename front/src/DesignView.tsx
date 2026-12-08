@@ -68,6 +68,13 @@ export interface DesignProps {
     images?: DocumentImage[];
   };
 }
+// 'AI 도움' 패널의 예시 요청 문장: 실제 화면에서는 입력칸으로 바꾼다.
+const AI_REQUEST_SAMPLES = [
+  "이 뜻은 유지하고 조금 더 자연스럽게 정리해 주세요.",
+  "완성 제품과 포장 사진을 찍어야 해요. 할 일을 구체적으로 정리해 주세요.",
+  "포장 상자를 더 산 거예요. 내역 이름만 짧게 정리해 주세요.",
+];
+
 export default function DesignView(props: DesignProps) {
   const [tree, setTree] = useState<DesignNode | null>(null);
   const [error, setError] = useState("");
@@ -265,6 +272,22 @@ function Element({
       return null;
   }
 
+  if (
+    !api.preview &&
+    ch.length === 1 &&
+    typeof ch[0] === "string" &&
+    AI_REQUEST_SAMPLES.includes(ch[0].trim())
+  )
+    return (
+      <textarea
+        className="ai-request-input"
+        aria-label="AI에 요청할 내용"
+        placeholder={ch[0].trim()}
+        rows={3}
+        value={api.fields["AI 요청"] || ""}
+        onChange={(e) => api.setField("AI 요청", e.target.value)}
+      />
+    );
   if (!api.preview && name === "AI composer")
     return (
       <div className="document-ai-composer">

@@ -243,3 +243,119 @@ async def test_saved_entries_read_back_through_existing_apis(client, db):
     assert len(products[0]["options"]) == 2
     data = await workspace(client)
     assert {e["id"] for e in data["entries"]} >= {cid for cid, _ in saves}
+
+
+# ── 예전 기능 연결(AI 수정안·내보내기·사진·판매 입금·반복·백업) ──
+PNG = b"\x89PNG\r\n\x1a\n" + b"image-data"
+
+
+async def save_project(client, db):
+    await make_brand(client)
+    await client.put(f"/hf/entries/{PROJECT}", json=entry("project", name="겨울 컬렉션", fields={"목표": "판매"}))
+    return str((await db.projects.find_one({"ui_cid": PROJECT}))["_id"])
+
+
+async def test_project_target_gives_real_ids_for_existing_apis(client, db):
+    await signup(client)
+    pid = await save_project(client, db)
+    res = await client.post("/hf/project-target", json={"brandId": BRAND, "projectId": PROJECT})
+    assert res.status_code == 200, res.text
+    assert res.json()["project_id"] == pid
+    brand = await db.brands.find_one({"ui_cid": BRAND})
+    assert res.json()["brand_id"] == str(brand["_id"])
+    common = (await client.post("/hf/project-target", json={"brandId": BRAND})).json()
+    assert (await db.projects.find_one({"_id": __import__("bson").ObjectId(common["project_id"])}))["common"] is True
+    # AI 수정안은 기존 API를 그대로 쓴다.
+    res = await client.post(f"/projects/{pid}/ai/suggest", json={"kind": "product", "field": "제작 의도", "text": "칠보 팔찌"})
+    assert res.status_code == 200, res.text
+
+
+async def test_document_fields_become_sections_and_export(client, db):
+    await signup(client)
+    pid = await save_project(client, db)
+    fields = {"양식": "펀딩 상세페이지", "제품한줄소개": "남색 칠보 팔찌", "소재·규격": "은 · 18cm", "컬러·구성": "남색"}
+    assert (await client.put("/hf/entries/d-1", json=entry("document", name="팔찌 펀딩", projectId=PROJECT,
+                                                             fields=fields))).status_code == 200
+    target = (await client.post("/hf/entries/d-1/target", json=entry("document", name="팔찌 펀딩", projectId=PROJECT,
+                                                                       fields=fields))).json()
+    assert target["collection"] == "structured_docs" and target["project_id"] == pid
+    doc = (await client.get(f"/projects/{pid}/docs/{target['id']}")).json()
+    texts = {s["section_id"]: s["text"] for s in doc["sections"]}
+    assert texts["F01"] == "[제품 한 줄 소개]\n남색 칠보 팔찌"
+    assert texts["F04"] == "[소재·규격]\n은 · 18cm\n\n[컬러·구성]\n남색"
+    res = await client.get(f"/projects/{pid}/docs/{target['id']}/export/md")
+    assert res.status_code == 200 and "남색 칠보 팔찌" in res.text
+    # 예전 화면에서 항목 글을 고치면 새 화면 입력칸에도 보인다.
+    section = next(s for s in doc["sections"] if s["section_id"] == "F06")
+    await db.doc_sections.update_one({"doc_id": __import__("bson").ObjectId(target["id"]), "section_id": "F06"},
+                                     {"$set": {"text": "주문 후 2주 안에 보내요."}})
+    saved = next(e for e in (await workspace(client))["entries"] if e["id"] == "d-1")
+    assert saved["fields"]["제작·배송조건"] == "주문 후 2주 안에 보내요." and section
+
+
+async def test_old_sale_shows_in_accounting_and_takes_payments(client, db):
+    await signup(client)
+    pid = await save_project(client, db)
+    await client.put("/hf/entries/e-1", json=entry(projectId=PROJECT))
+    product = await db.products.find_one({"ui_cid": "e-1"})
+    res = await client.post(f"/projects/{pid}/products/{product['_id']}/records", json={
+        "type": "sale", "date": "2026-12-08", "lines": [{"option_index": 0, "quantity": 2, "unit_price": 30000}],
+        "paid_amount": 10000, "paid_date": "2026-12-08"})
+    assert res.status_code == 201, res.text
+    sale_id = res.json()["record"]["id"]
+    data = await workspace(client)
+    money = [e for e in data["entries"] if e["kind"] == "accounting"]
+    assert [(e["id"], e["fields"]["금액"], e["fields"]["입금액"]) for e in money] == [(sale_id, "60000", "10000")]
+    sale = money[0]
+    paid = {**{k: v for k, v in sale.items() if k != "id"}, "fields": {**sale["fields"], "입금액": "60000"}}
+    assert (await client.put(f"/hf/entries/{sale_id}", json=paid)).status_code == 200
+    assert (await client.get(f"/projects/{pid}/ledger")).json()["unpaid"] == 0
+    assert (await client.put(f"/hf/entries/{sale_id}", json={**paid, "deleted": True})).status_code == 409
+    assert (await client.delete(f"/hf/entries/{sale_id}")).status_code == 409
+
+
+async def test_sales_from_new_screens_have_no_unpaid_amount(client, db):
+    await signup(client)
+    pid = await save_project(client, db)
+    await client.put("/hf/entries/e-1", json=entry(projectId=PROJECT))
+    await client.put("/hf/entries/e-1", json=entry(projectId=PROJECT, fields={"기본판매가": "30000", "initialStock": "10", "sold": "2"}))
+    assert (await client.get(f"/projects/{pid}/ledger")).json()["unpaid"] == 0
+    assert all(e["kind"] != "accounting" for e in (await workspace(client))["entries"])
+
+
+async def test_product_image_asset_becomes_product_photo(client, db):
+    await signup(client)
+    await make_brand(client)
+    brand = await db.brands.find_one({"ui_cid": BRAND})
+    res = await client.post("/assets", data={"brand_id": str(brand["_id"]), "asset_type": "product_image"},
+                            files={"file": ("photo.png", PNG, "image/png")})
+    assert res.status_code == 201, res.text
+    asset = res.json()["id"]
+    await client.put("/hf/entries/e-1", json=entry(fields={"기본판매가": "30000", "initialStock": "1", "image": f"asset:{asset}"}))
+    assert (await db.products.find_one({"ui_cid": "e-1"}))["photo_ids"] == [asset]
+    saved = next(e for e in (await workspace(client))["entries"] if e["id"] == "e-1")
+    assert saved["fields"]["image"] == f"asset:{asset}"
+    # 남의 것·없는 파일은 제품 사진으로 두지 않는다.
+    await client.put("/hf/entries/e-1", json=entry(fields={"initialStock": "1", "image": "asset:" + "0" * 24}))
+    assert (await db.products.find_one({"ui_cid": "e-1"}))["photo_ids"] == []
+
+
+async def test_repeat_tasks_share_one_series(client, db):
+    await signup(client)
+    await make_brand(client)
+    for i, day in enumerate(["2026-12-10", "2026-12-17"]):
+        body = entry("schedule", name="재료 주문", fields={"날짜": day, "반복": "weekly", "반복묶음": "g-1"})
+        assert (await client.put(f"/hf/entries/t-{i}", json=body)).status_code == 200
+    tasks = await db.tasks.find({"ui.반복묶음": "g-1"}).to_list(None)
+    assert {t["repeat"] for t in tasks} == {"weekly"}
+    assert len({t["series_id"] for t in tasks}) == 1 and tasks[0]["series_id"] is not None
+
+
+async def test_backup_keeps_screen_state(client):
+    await signup(client)
+    await client.put("/hf/state", json={"data": {"activeBrandId": BRAND}})
+    res = await client.get("/backup")
+    assert res.status_code == 200
+    import io, json, zipfile
+    payload = json.loads(zipfile.ZipFile(io.BytesIO(res.content)).read("data.json"))
+    assert len(payload["collections"]["hf_state"]) == 1

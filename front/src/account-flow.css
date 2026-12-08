@@ -40,3 +40,17 @@
 .auth-onboarding-notices{display:grid;gap:24px;margin-bottom:24px;text-align:left}.auth-onboarding .auth-notice p:first-child{font-size:19px;font-weight:600;line-height:29px}
 @media(max-width:900px){.auth-page{padding:24px}.auth-brand-panel{padding:32px}.auth-brand-panel h1{left:32px;right:32px;font-size:32px;line-height:48px}.auth-brand-panel p{font-size:16px;line-height:25px}.auth-column{padding:24px}.auth-content h2{font-size:26px;line-height:39px}.auth-agreement{font-size:14px}.auth-card{grid-template-columns:1fr 1fr}}
 @media(max-width:640px){.auth-page{padding:24px 16px}.auth-card{display:flex;flex-direction:column;width:min(480px,100%);min-height:0!important}.auth-brand-panel{display:none}.auth-column{padding:32px 24px}.auth-content h2{font-size:25px}.auth-onboarding h1{font-size:25px;line-height:36px}}
+
+/* Google 공식 버튼: 같은 자리에 겹쳐 두고 누르는 것만 받는다 */
+.auth-google-wrap {
+  position: relative;
+}
+.auth-google-gsi {
+  position: absolute;
+  inset: 0;
+  opacity: 0.01;
+  overflow: hidden;
+}
+.auth-google-wrap:has(.auth-google-gsi:hover) .auth-google {
+  background: #f8f9fa;
+}

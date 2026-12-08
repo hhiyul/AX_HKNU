@@ -114,6 +114,34 @@ async def delete_entry(cid: ClientId, user: dict = Depends(current_user), db: As
     await service.delete_entry(db, user["_id"], cid)
 
 
+class ProjectTargetIn(RequestModel):
+    brandId: RefId
+    projectId: RefId | None = None
+
+
+class ProjectTarget(BaseModel):
+    project_id: str
+    brand_id: str
+
+
+@router.post("/project-target", response_model=ProjectTarget)
+async def project_target(body: ProjectTargetIn, user: dict = Depends(current_user), db: AsyncDatabase = Depends(get_db)):
+    """화면의 브랜드·프로젝트 id에 맞는 실제 프로젝트 id. 기존 프로젝트 API(AI 수정안·내보내기·파일 등)에 쓴다."""
+    return await service.project_target(db, user["_id"], body.brandId, body.projectId)
+
+
+class EntryTarget(BaseModel):
+    collection: str
+    id: str
+    project_id: str | None = None
+
+
+@router.post("/entries/{cid}/target", response_model=EntryTarget)
+async def entry_target(cid: ClientId, body: EntryIn, user: dict = Depends(current_user), db: AsyncDatabase = Depends(get_db)):
+    """화면 항목에 맞는 실제 자료 id. 기존 API(문서 내보내기·판매 입금 등)를 부를 때 쓴다."""
+    return await service.entry_target(db, user["_id"], cid, body.model_dump())
+
+
 @router.post("/entries/{cid}/chat", response_model=ChatTarget)
 async def chat_target(cid: ClientId, body: EntryIn, user: dict = Depends(current_user), db: AsyncDatabase = Depends(get_db)):
     """AI에 물을 서버 프로젝트·대화. 화면 대화 항목이 아직 저장 전이면 지금 저장한다."""

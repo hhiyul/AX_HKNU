@@ -1154,3 +1154,49 @@ button.card:hover {
     overflow-wrap: anywhere;
   }
 }
+
+/* 'AI 도움' 패널 요청 입력칸 */
+.ai-request-input {
+  width: 100%;
+  min-height: 72px;
+  resize: vertical;
+  padding: 10px 12px;
+  border: 1px solid var(--ax-border-default, #ddd);
+  border-radius: 6px;
+  font: inherit;
+  font-size: 14px;
+  background: var(--ax-bg-surface, #fff);
+  color: var(--ax-text-primary, #222);
+}
+
+/* AI 채팅에 붙인 사진 */
+.assistant-photos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.assistant-photos img {
+  width: 96px;
+  height: 96px;
+  object-fit: contain;
+  background: #fff;
+  border: 1px solid var(--ax-border-default, #ddd);
+  border-radius: 6px;
+}
+.assistant-photos-draft span {
+  position: relative;
+}
+.assistant-photos-draft button {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 0;
+  background: var(--ax-text-primary, #222);
+  color: #fff;
+  cursor: pointer;
+  line-height: 22px;
+}

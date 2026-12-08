@@ -258,19 +258,76 @@ def template_of(fields: dict) -> str:
     return "funding" if "펀딩" in value_of(fields, "양식") else "business_plan"
 
 
+# 화면 문서 작성 단계의 입력칸 → 서버 문서 항목(F01~F08 펀딩, B01~B08 사업계획서).
+# 화면에 짝이 없는 항목(F02 고객과 구매 가치)은 건드리지 않는다.
+FUNDING_SECTIONS = {
+    "F01": ["제품 한 줄 소개", "작품 소개", "이미지 설명"],
+    "F03": ["제작 의도와 배경", "제작 과정"],
+    "F04": ["소재·규격", "컬러·구성", "제품의 특징과 사용 장면"],
+    "F05": ["리워드명", "할인 방식", "할인율", "제공 수량", "펀딩 목표금액", "산출 근거와 확인 내용"],
+    "F06": ["제작·배송 조건"],
+    "F07": ["후원자 안내"],
+    "F08": ["확인한 위험과 대응"],
+}
+PLAN_SECTIONS = {
+    "B01": ["사업 개요", "사업의 목표"],
+    "B02": ["주요 고객", "고객의 필요와 문제"],
+    "B03": ["제품 설명", "차별점"],
+    "B04": ["시장·기회", "근거 자료·출처·조사 시점"],
+    "B05": ["원가·비용 근거"],
+    "B06": ["판매 채널", "홍보 실행 계획"],
+    "B07": ["추진 일정", "단계별 확인 기준"],
+    "B08": ["운영 방법·역할", "검증·기록 방법"],
+}
+
+
+def section_table(template_id: str) -> dict[str, list[str]]:
+    return FUNDING_SECTIONS if template_id == "funding" else PLAN_SECTIONS
+
+
+def section_texts(template_id: str, fields: dict) -> dict[str, str]:
+    """화면 입력값으로 만든 항목별 본문. 입력칸이 모두 없는 항목은 빼서 기존 글을 지키게 한다."""
+    out = {}
+    for sid, labels in section_table(template_id).items():
+        if not any(label_key(label) in {label_key(k) for k in fields} for label in labels):
+            continue
+        parts = []
+        for label in labels:
+            value = value_of(fields, label).strip()
+            if value:
+                parts.append(value if len(labels) == 1 else f"[{label}]\n{value}")
+        out[sid] = "\n\n".join(parts)
+    return out
+
+
+def _fields_from_section(labels: list[str], text: str) -> dict:
+    """section_texts의 반대. '[라벨]' 머리가 없는 예전 글은 첫 입력칸에 통째로 넣는다."""
+    if len(labels) == 1:
+        return {label_key(labels[0]): text}
+    found, current = {}, None
+    for line in text.split("\n"):
+        head = re.fullmatch(r"\[(.+)\]", line.strip())
+        if head and head.group(1) in labels:
+            current = head.group(1)
+            found[current] = []
+        elif current:
+            found[current].append(line)
+    if not found:
+        return {label_key(labels[0]): text}
+    return {label_key(k): "\n".join(v).strip() for k, v in found.items()}
+
+
 def structured_fields(doc: dict, sections: list[dict], common: bool) -> dict:
-    if doc.get("ui"):
-        return doc["ui"]
     form = FUNDING if doc.get("template_id") == "funding" else BRAND_PLAN if common else PROJECT_PLAN
-    from app.services import templates
-    try:
-        template = templates.get(doc["template_id"], doc.get("template_version") or 1)
-        titles = {s.section_id: s.title for s in template.sections}
-    except KeyError:
-        titles = {}
-    body = "\n\n".join(f"{titles.get(s['section_id'], s['section_id'])}\n{s.get('text') or ''}"
-                       for s in sorted(sections, key=lambda s: s["section_id"]) if (s.get("text") or "").strip())
-    return {"양식": form, "문서명": doc.get("title") or "", "본문": body}
+    fields = {"양식": form, "문서명": doc.get("title") or ""}
+    table = section_table(doc.get("template_id") or "")
+    for section in sections:
+        text = (section.get("text") or "").strip()
+        if text and section["section_id"] in table:
+            fields.update(_fields_from_section(table[section["section_id"]], text))
+    # 항목 글이 기준이다(새 화면은 저장할 때마다 항목 글도 쓰고, 예전 화면·AI는 항목 글만 고친다).
+    ui = doc.get("ui") or {}
+    return {**fields, **ui, **{k: v for k, v in fields.items() if k not in ("양식", "문서명")}}
 
 
 def sns_fields(post: dict) -> dict:
@@ -284,11 +341,13 @@ def sns_fields(post: dict) -> dict:
 # ── 일정 ──
 def task_columns(name: str, status: str, fields: dict) -> dict:
     return {"title": short(name, 200), "date": day(value_of(fields, "날짜")) or "", "done": status == "완료",
-            "note": short(value_of(fields, "내용"), 2000) or ""}
+            "note": short(value_of(fields, "내용", "메모"), 2000) or ""}
 
 
 def task_fields(task: dict) -> dict:
     fields = dict(task.get("ui") or {})
+    if task.get("repeat") in ("weekly", "monthly") and not fields.get("반복묶음"):
+        fields.update({"반복": task["repeat"], "반복묶음": str(task.get("series_id") or "")})
     fields["날짜"] = task.get("date") or ""
     fields["내용"] = task.get("note") or fields.get("내용") or ""
     return fields
@@ -317,6 +376,17 @@ def ledger_fields(entry: dict) -> dict:
         fields["입금액"] = str(entry.get("amount") or 0) if income else "0"
         if entry.get("note"):
             fields["메모"] = entry["note"]
+    return fields
+
+
+def sale_fields(record: dict) -> dict:
+    """예전 판매 기록(금액이 있는 판매)을 정산 수입으로 보여준다. 입금액은 지금까지 받은 판매 입금."""
+    fields = {"유형": "수입", "금액": str(int(record.get("amount") or 0)), "입금액": str(int(record.get("paid_total") or 0)),
+              "날짜": record.get("date") or "", "판매기록": "true"}
+    if record.get("contact_name"):
+        fields["거래처"] = record["contact_name"]
+    if record.get("note"):
+        fields["메모"] = record["note"]
     return fields
 
 

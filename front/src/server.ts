@@ -45,7 +45,7 @@ export async function api<T = unknown>(
 }
 
 // ── 계정 ──
-export type User = { id: string; email: string; creator_name: string };
+export type User = { id: string; email: string; creator_name: string; photo_url?: string | null };
 
 export const auth = {
   me: () => api<User>("/auth/me"),
@@ -63,6 +63,9 @@ export const auth = {
     api<User>("/profile", { method: "PATCH", body: { creator_name } }),
   changePassword: (password: string) =>
     api("/profile/password", { method: "PATCH", body: { password } }),
+  googleConfig: () => api<{ client_id: string | null }>("/auth/google/config"),
+  google: (credential: string) =>
+    api<User>("/auth/google", { method: "POST", body: { credential } }),
 };
 
 // 회원가입 인증번호를 확인하는 화면까지 비밀번호를 기억해 둔다(저장하지 않음).
@@ -114,7 +117,13 @@ export async function loadWorkspace(user: User): Promise<Store> {
     drafts: (saved.drafts as Store["drafts"]) || {},
     selected: (saved.selected as Store["selected"]) || {},
     notificationRead: (saved.notificationRead as Store["notificationRead"]) || {},
-    account: { ...(saved.account as Fields), name: user.creator_name, email: user.email },
+    account: {
+      // 예전 화면에서 올린 프로필 사진은 새 화면에서 고른 이미지가 없을 때 쓴다.
+      ...(user.photo_url ? { avatar: `${BASE}${user.photo_url}` } : {}),
+      ...(saved.account as Fields),
+      name: user.creator_name,
+      email: user.email,
+    },
   };
 }
 
@@ -149,6 +158,50 @@ const entryBody = (e: Entry) => ({
   created: e.created,
   updated: e.updated ?? null,
 });
+
+// 화면에서 고른 사진(data URL)은 저장할 때 파일(assets)로 올리고 'asset:<id>'로 보낸다.
+// 예전 화면·AI가 같은 사진 파일을 보고, 항목 크기도 작아진다. 같은 사진은 한 번만 올린다.
+const IMAGE_DATA = /^data:(image\/(?:png|jpeg|webp|gif));base64,/;
+const uploads = new Map<string, Promise<string>>();
+function dataBlob(url: string) {
+  const [head, data] = url.split(",");
+  const bin = atob(data);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new Blob([bytes], { type: head.slice(5).split(";")[0] });
+}
+async function uploadImage(url: string, brandId: string, kind: Entry["kind"]) {
+  const { brand_id } = await projectRef(brandId);
+  const blob = dataBlob(url);
+  const form = new FormData();
+  form.append("file", blob, `photo.${blob.type.split("/")[1].replace("jpeg", "jpg")}`);
+  form.append("brand_id", brand_id);
+  form.append("asset_type", kind === "product" ? "product_image" : "document");
+  let res: Response;
+  try {
+    res = await fetch(`${BASE}/assets`, { method: "POST", credentials: "include", body: form });
+  } catch {
+    throw new ApiError(0, "NETWORK_ERROR", NETWORK_MESSAGE);
+  }
+  const data = await res.json().catch(() => null);
+  if (!res.ok)
+    throw new ApiError(res.status, data?.code || "HTTP_ERROR", data?.message || "사진을 올리지 못했어요.");
+  return String(data.id);
+}
+async function withUploads(e: Entry) {
+  const body = entryBody(e);
+  const fields: Fields = { ...body.fields };
+  for (const [k, v] of Object.entries(fields)) {
+    if (typeof v !== "string" || !IMAGE_DATA.test(v)) continue;
+    if (!uploads.has(v)) {
+      const sent = uploadImage(v, e.brandId, e.kind);
+      sent.catch(() => uploads.delete(v));
+      uploads.set(v, sent);
+    }
+    fields[k] = `asset:${await uploads.get(v)}`;
+  }
+  return { ...body, fields };
+}
 
 type Op = { key: string; run: () => Promise<unknown> };
 const RETRY_MS = [1000, 3000, 8000, 15000];
@@ -234,7 +287,7 @@ export function createSync(start: Store, onError: (message: string) => void) {
         const old = before.get(e.id);
         before.delete(e.id);
         if (old === e || (old && JSON.stringify(entryBody(old)) === JSON.stringify(entryBody(e)))) continue;
-        enqueue({ key: `entry:${e.id}`, run: () => api(`/hf/entries/${encodeURIComponent(e.id)}`, { method: "PUT", body: entryBody(e) }) });
+        enqueue({ key: `entry:${e.id}`, run: async () => api(`/hf/entries/${encodeURIComponent(e.id)}`, { method: "PUT", body: await withUploads(e) }) });
       }
       for (const id of before.keys())
         enqueue({ key: `entry:${id}`, run: () => api(`/hf/entries/${encodeURIComponent(id)}`, { method: "DELETE" }) });
@@ -271,7 +324,12 @@ const aiFail = (code?: string | null) =>
 
 
 type Run = { status: string; error_code?: string | null; assistant_message_id?: string | null };
-type Message = { id: string; content: string };
+type Message = {
+  id: string;
+  content: string;
+  proposals?: { title?: string; suggested_date?: string | null; note?: string }[] | null;
+};
+export type AiProposal = { title: string; date: string | null; note: string };
 
 /** 서버 AI에 묻고 답 글을 돌려준다. 대화 항목의 프로젝트(없으면 브랜드 공통 작업 공간) 대화에 이어서 묻는다. */
 export async function askAi(input: {
@@ -279,7 +337,8 @@ export async function askAi(input: {
   text: string;
   context: string;
   signal: { cancelled: boolean };
-}): Promise<{ answer: string; conversationId: string; projectId: string }> {
+  images?: string[];
+}): Promise<{ answer: string; conversationId: string; projectId: string; proposals: AiProposal[] }> {
   const target = await api<{ project_id: string; conversation_id: string }>(
     `/hf/entries/${encodeURIComponent(input.chat.id)}/chat`,
     { method: "POST", body: entryBody(input.chat) },
@@ -290,9 +349,13 @@ export async function askAi(input: {
   const text = input.context ? `${input.context}\n\n[질문]\n${input.text}` : input.text;
   let run: { run_id: string };
   try {
+    // 붙인 사진은 파일로 올려 AI가 이미지로 읽게 한다.
+    const assetIds = await Promise.all(
+      (input.images || []).map((url) => uploadImage(url, input.chat.brandId, "chat")),
+    );
     run = await api<{ run_id: string }>(`${P}/runs`, {
       method: "POST",
-      body: { text: text.slice(0, 20000), mode: "chat", conversation_id: cid },
+      body: { text: text.slice(0, 20000), mode: "chat", conversation_id: cid, asset_ids: assetIds },
     });
   } catch (e) {
     const err = e as ApiError;
@@ -314,5 +377,128 @@ export async function askAi(input: {
   const list = await api<Message[]>(`${P}/messages?limit=100&conversation_id=${cid}`);
   const found = list.find((m) => m.id === state.assistant_message_id);
   if (!found) throw new Error(aiFail());
-  return { answer: found.content, conversationId: cid, projectId: pid };
+  // 서버 AI가 할 일 후보 도구로 낸 후보(예전 화면과 같은 후보)
+  const proposals = (found.proposals || [])
+    .filter((p) => p?.title)
+    .map((p) => ({ title: String(p.title), date: p.suggested_date || null, note: p.note || "" }));
+  return { answer: found.content, conversationId: cid, projectId: pid, proposals };
+}
+
+// ── 기존 프로젝트 API 연결 ──
+// 화면 id(브랜드·프로젝트·항목)를 실제 서버 id로 바꿔 예전 화면이 쓰던 API를 그대로 부른다.
+type ProjectRef = { project_id: string; brand_id: string };
+const projectRefs = new Map<string, Promise<ProjectRef>>();
+function projectRef(brandId: string, projectId?: string) {
+  const key = `${brandId}:${projectId || ""}`;
+  if (!projectRefs.has(key)) {
+    const found = api<ProjectRef>("/hf/project-target", {
+      method: "POST",
+      body: { brandId, projectId: projectId || null },
+    });
+    // 실패한 요청은 다음에 다시 묻는다.
+    found.catch(() => projectRefs.delete(key));
+    projectRefs.set(key, found);
+  }
+  return projectRefs.get(key)!;
+}
+export const projectTarget = (brandId: string, projectId?: string) =>
+  projectRef(brandId, projectId).then((r) => r.project_id);
+
+export type EntryTarget = { collection: string; id: string; project_id: string | null };
+export const entryTarget = (entry: Entry) =>
+  api<EntryTarget>(`/hf/entries/${encodeURIComponent(entry.id)}/target`, {
+    method: "POST",
+    body: entryBody(entry),
+  });
+
+export type SuggestKind = "product" | "sns" | "accounting" | "doc" | "schedule";
+export async function suggest(input: {
+  brandId: string;
+  projectId?: string;
+  kind: SuggestKind;
+  field: string;
+  text: string;
+  request?: string;
+  context?: { label: string; value: string }[];
+}) {
+  const pid = await projectTarget(input.brandId, input.projectId);
+  const context = (input.context || [])
+    .filter((c) => c.value.trim())
+    .slice(0, 20)
+    .map((c) => ({ label: c.label.slice(0, 100), value: c.value.slice(0, 2000) }));
+  const res = await api<{ text: string; demo: boolean }>(`/projects/${pid}/ai/suggest`, {
+    method: "POST",
+    body: {
+      kind: input.kind,
+      field: input.field.slice(0, 100),
+      text: input.text.slice(0, 8000),
+      request: input.request?.trim().slice(0, 1000) || null,
+      context,
+    },
+  });
+  return res.text;
+}
+
+// 서버 문서 내보내기(예전 화면과 같은 Word·PDF·Markdown). 저장된 글만 들어간다.
+export async function exportDocument(entry: Entry, format: "docx" | "pdf" | "md") {
+  const target = await entryTarget(entry);
+  if (target.collection !== "structured_docs" || !target.project_id)
+    throw new ApiError(422, "NOT_EXPORTABLE", "이 문서는 서버 내보내기를 지원하지 않아요.");
+  let res: Response;
+  try {
+    res = await fetch(`${BASE}/projects/${target.project_id}/docs/${target.id}/export/${format}`, {
+      credentials: "include",
+    });
+  } catch {
+    throw new ApiError(0, "NETWORK_ERROR", NETWORK_MESSAGE);
+  }
+  if (!res.ok) {
+    const data = await res.json().catch(() => null);
+    throw new ApiError(res.status, data?.code || "HTTP_ERROR", data?.message || "문서를 내보내지 못했어요.");
+  }
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `${entry.name || "AX STUDIO 문서"}.${format}`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+// ── 백업(설정 > 데이터 관리) ──
+// 전체 자료를 zip으로 받고, 되살리기는 없는 자료만 넣는다(덮어쓰지 않음).
+export async function downloadBackup() {
+  let res: Response;
+  try {
+    res = await fetch(`${BASE}/backup`, { credentials: "include" });
+  } catch {
+    throw new ApiError(0, "NETWORK_ERROR", NETWORK_MESSAGE);
+  }
+  if (!res.ok) {
+    const data = await res.json().catch(() => null);
+    throw new ApiError(res.status, data?.code || "HTTP_ERROR", data?.message || "백업을 만들지 못했어요.");
+  }
+  const name =
+    res.headers.get("Content-Disposition")?.match(/filename="([^"]+)"/)?.[1] || "ax-studio-backup.zip";
+  const url = URL.createObjectURL(await res.blob());
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+export async function restoreBackup(file: File) {
+  const form = new FormData();
+  form.append("file", file);
+  let res: Response;
+  try {
+    res = await fetch(`${BASE}/backup/restore`, { method: "POST", credentials: "include", body: form });
+  } catch {
+    throw new ApiError(0, "NETWORK_ERROR", NETWORK_MESSAGE);
+  }
+  const data = await res.json().catch(() => null);
+  if (!res.ok)
+    throw new ApiError(res.status, data?.code || "HTTP_ERROR", data?.message || "백업을 되살리지 못했어요.");
+  return data as { total_added: number; rejected: number };
 }

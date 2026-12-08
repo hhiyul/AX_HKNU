@@ -16,14 +16,15 @@ from pymongo.errors import DuplicateKeyError
 from pymongo.asynchronous.database import AsyncDatabase
 
 from app.errors import AppError
-from app.schemas.stock import StockLine, StockRecordCreate
+from app.services import templates
+from app.schemas.stock import PaymentCreate, StockLine, StockRecordCreate
 from app.services import brands as brands_service
 from app.services import projects as projects_service
 from app.services import stock as stock_service
 from app.services.hf_mapping import (
     brand_columns, brand_fields, by_fid, contact_fields, doc_kind, fid, is_contact, item_fields, iso,
     ledger_columns, ledger_fields, product_columns, product_fields, product_options, project_columns,
-    project_fields, sns_fields, structured_fields, task_columns, task_fields, task_status, template_of, value_of,
+    project_fields, sale_fields, section_texts, sns_fields, structured_fields, task_columns, task_fields, task_status, template_of, value_of, number,
     short,
 )
 
@@ -33,7 +34,7 @@ MAX_STATE_BYTES = 8 * 1024 * 1024
 MAX_BRANDS = 50
 KIND_COLLECTIONS = {
     "project": ("projects",), "product": ("products",), "document": ("structured_docs", "sns_posts"),
-    "schedule": ("tasks",), "accounting": ("ledger_entries",), "chat": ("conversations",),
+    "schedule": ("tasks",), "accounting": ("ledger_entries", "stock_records"), "chat": ("conversations",),
     "reference": ("items", "contacts"),
 }
 REVISIONED = {"projects", "products", "structured_docs", "sns_posts", "tasks", "ledger_entries", "conversations",
@@ -55,6 +56,9 @@ def _now() -> dt.datetime:
 
 
 # ── 불러오기 ──
+SALE_LOCKED = AppError(409, "SALE_RECORD_LOCKED", "판매 기록은 지울 수 없어요. 제품 화면에서 재고 조정으로 바로잡아 주세요.")
+
+
 def _entry(doc: dict, kind: str, brand_fid: str, project_fid: str | None, name: str, fields: dict,
            status: str | None = None) -> dict:
     out = {
@@ -130,9 +134,16 @@ async def load(db: AsyncDatabase, user_id: ObjectId) -> dict:
     async for t in db.tasks.find(owned):
         b, pf, _ = where[t["project_id"]]
         entries.append(_entry(t, "schedule", b, pf, t.get("title") or "", task_fields(t), task_status(t)))
-    async for e in db.ledger_entries.find(owned):
+    # 판매 입금으로 생긴 수입은 그 판매(아래)의 입금액에 들어 있다.
+    async for e in db.ledger_entries.find({**owned, "sale_id": None}):
         b, pf, _ = where[e["project_id"]]
         entries.append(_entry(e, "accounting", b, pf, e.get("title") or "", ledger_fields(e)))
+    for rows in records.values():
+        for r in rows:
+            if r.get("type") == "sale" and (r.get("amount") or 0) > 0:
+                b, pf, _ = where[r["project_id"]]
+                entries.append(_entry(r, "accounting", b, pf, f"{r.get('product_name') or '제품'} 판매", sale_fields(r),
+                                      "등록 완료"))
 
     convs = await db.conversations.find(owned).to_list(None)
     legacy = [c["_id"] for c in convs if not c.get("ui")]
@@ -247,12 +258,34 @@ async def _upsert(db: AsyncDatabase, name: str, old: dict | None, values: dict, 
     return doc
 
 
+async def _save_sections(db: AsyncDatabase, user_id: ObjectId, doc: dict, texts: dict[str, str], now) -> None:
+    """화면 입력값을 서버 문서 항목 글로 맞춘다. 바뀐 항목만 고쳐 예전 화면·내보내기·AI가 같은 글을 본다."""
+    stored = {s["section_id"]: s async for s in db.doc_sections.find({"doc_id": doc["_id"]})}
+    # 예전 화면은 양식의 모든 항목이 있다고 본다. 없는 항목은 빈 글로 만든다.
+    all_ids = [meta.section_id for meta in templates.get(doc["template_id"], doc.get("template_version") or 1).sections]
+    for section_id in all_ids:
+        text = texts.get(section_id, "")
+        old = stored.get(section_id)
+        if old is None:
+            await db.doc_sections.insert_one({
+                "user_id": user_id, "project_id": doc["project_id"], "doc_id": doc["_id"], "section_id": section_id,
+                "text": text, "draft": None, "draft_revision": 0, "revision": 1 if text else 0,
+                "reviewed_revision": None, "material_ids": [], "updated_at": now,
+            })
+        elif section_id in texts and (old.get("text") or "") != text:
+            await db.doc_sections.update_one({"_id": old["_id"]},
+                                             {"$set": {"text": text, "updated_at": now}, "$inc": {"revision": 1}})
+
+
 async def save_entry(db: AsyncDatabase, user_id: ObjectId, cid: str, body: dict) -> dict:
     if _size(body) > MAX_ENTRY_BYTES:
         raise _too_large()
     brand = await _brand(db, user_id, body["brandId"])
     kind, fields, name, status = body["kind"], body.get("fields") or {}, body["name"], body.get("status") or ""
     found_in, old = await _find(db, user_id, kind, cid)
+    if found_in == "stock_records":
+        await _pay_sale(db, user_id, old, body)
+        return {"id": cid}
     now = _now()
     deleted_at = ((old or {}).get("deleted_at") or now) if body.get("deleted") else None
     common = {"ui": fields, "ui_status": status, "updated_at": now, "deleted_at": deleted_at}
@@ -279,10 +312,11 @@ async def save_entry(db: AsyncDatabase, user_id: ObjectId, cid: str, body: dict)
         else:
             values = {"title": short(name, 200), **common, **owned}
             insert = {**base_insert, "template_id": template_of(fields), "template_version": 1, "images": []}
-            await _upsert(db, "structured_docs", old, values, insert)
+            doc = await _upsert(db, "structured_docs", old, values, insert)
+            await _save_sections(db, user_id, doc, section_texts(doc["template_id"], fields), now)
     elif kind == "schedule":
         await _upsert(db, "tasks", old, {**task_columns(name, status, fields), **common, **owned},
-                      {**base_insert, "repeat": "none"})
+                      {**base_insert, **await _series(db, user_id, fields)})
     elif kind == "accounting":
         values = ledger_columns(name, fields)
         if not values["amount"] or values["amount"] < 1:
@@ -312,13 +346,27 @@ async def _save_product(db, user_id, cid, project, brand, old, name, status, fie
     locked = bool(old and old.get("quantity_initialized_at"))
     values = {**product_columns(name, fields), **common, "brand_id": brand["_id"],
               "options": product_options(fields, (old or {}).get("options") or [], locked),
-              "status": "registered" if registered or locked else "draft"}
+              "status": "registered" if registered or locked else "draft",
+              "photo_ids": await _photo_ids(db, user_id, fields)}
     if values["status"] == "registered" and not locked:
         values["quantity_initialized_at"] = _now()
-    insert = {**base_insert, "photo_ids": [], "quantity_date": dt.date.today().isoformat()}
+    insert = {**base_insert, "quantity_date": dt.date.today().isoformat()}
     product = await _upsert(db, "products", old, values, insert)
     if product["status"] == "registered":
         await _record_quantities(db, user_id, project, product, fields)
+
+
+async def _photo_ids(db, user_id, fields) -> list[str]:
+    """화면 사진 칸의 'asset:<id>' 중 이 계정의 이미지 파일만 제품 사진으로 둔다(예전 화면·AI가 같은 사진을 본다)."""
+    ids = []
+    for key in ("image", "대표이미지", "상세이미지"):
+        value = fields.get(key) or ""
+        if value.startswith("asset:") and value[6:] not in ids:
+            ids.append(value[6:])
+    wanted = [ObjectId(i) for i in ids if ObjectId.is_valid(i)]
+    images = {str(a["_id"]) async for a in db.assets.find(
+        {"_id": {"$in": wanted}, "user_id": user_id, "mime_type": {"$in": ["image/png", "image/jpeg", "image/webp", "image/gif"]}}, {"_id": 1})}
+    return [i for i in ids if i in images]
 
 
 async def _record_quantities(db, user_id, project, product, fields) -> None:
@@ -338,8 +386,12 @@ async def _record_quantities(db, user_id, project, product, fields) -> None:
         delta = target - current[kind]
         if delta == 0 or (kind != "adjust" and delta < 0):
             continue
+        lines = _lines(options, abs(delta), kind == "sale" or delta < 0)
+        if kind == "sale":
+            # 새 화면은 판매 금액·입금을 정산 내역에 따로 적는다. 여기서 금액을 붙이면 미입금이 두 번 잡힌다.
+            lines = [line.model_copy(update={"unit_price": 0}) for line in lines]
         body = StockRecordCreate(
-            type=kind, date=dt.date.today(), lines=_lines(options, abs(delta), kind == "sale" or delta < 0),
+            type=kind, date=dt.date.today(), lines=lines,
             direction=("increase" if delta > 0 else "decrease") if kind == "adjust" else None,
             reason="화면에서 재고 조정" if kind == "adjust" else "",
         )
@@ -361,8 +413,34 @@ def _lines(options: list[dict], quantity: int, taking: bool) -> list[StockLine]:
     raise AppError(422, "NOT_ENOUGH_STOCK", "현재 재고보다 많이 줄일 수 없어요.")
 
 
+async def _series(db: AsyncDatabase, user_id: ObjectId, fields: dict) -> dict:
+    """화면에서 한 번에 만든 반복 할 일(같은 '반복묶음')을 기존 반복 묶음(series_id)으로 잇는다."""
+    repeat = value_of(fields, "반복")
+    group = value_of(fields, "반복묶음")
+    if repeat not in ("weekly", "monthly") or not group:
+        return {"repeat": "none", "series_id": None}
+    sibling = await db.tasks.find_one({"user_id": user_id, "ui.반복묶음": group, "series_id": {"$ne": None}},
+                                      {"series_id": 1})
+    return {"repeat": repeat, "series_id": sibling["series_id"] if sibling else ObjectId()}
+
+
+async def _pay_sale(db: AsyncDatabase, user_id: ObjectId, sale: dict, body: dict) -> None:
+    """예전 판매 기록은 고치거나 지우지 않는다. 정산 화면에서 늘린 입금액만 기존 판매 입금으로 남긴다."""
+    if body.get("deleted"):
+        raise SALE_LOCKED
+    paid = number(value_of(body.get("fields") or {}, "입금액")) or 0
+    delta = paid - int(sale.get("paid_total") or 0)
+    if delta < 0:
+        raise AppError(409, "PAYMENT_LOCKED", "이미 받은 입금은 줄일 수 없어요. 정산에서 지출로 바로잡아 주세요.")
+    if delta > 0:
+        await stock_service.add_payment(db, sale["project_id"], user_id, str(sale["_id"]),
+                                        PaymentCreate(amount=delta, date=dt.date.today()))
+
+
 async def delete_entry(db: AsyncDatabase, user_id: ObjectId, cid: str) -> None:
     """휴지통에서 완전히 지운 항목. 프로젝트는 기존 완전 삭제 절차(자료 포함)를 따른다."""
+    if await db.stock_records.find_one(by_fid(user_id, cid), {"_id": 1}):
+        raise SALE_LOCKED
     for kind, names in KIND_COLLECTIONS.items():
         for name in names:
             query = by_fid(user_id, cid)
@@ -387,6 +465,21 @@ async def save_state(db: AsyncDatabase, user_id: ObjectId, data: dict) -> dict:
         raise _too_large()
     await db.hf_state.update_one({"user_id": user_id}, {"$set": {"data": data, "updated_at": _now()}}, upsert=True)
     return data
+
+
+async def project_target(db: AsyncDatabase, user_id: ObjectId, brand_cid: str, project_cid: str | None) -> dict:
+    """프로젝트가 없으면 브랜드 공통 작업 공간."""
+    brand = await _brand(db, user_id, brand_cid)
+    project = await _project_for(db, user_id, brand, project_cid)
+    return {"project_id": str(project["_id"]), "brand_id": str(brand["_id"])}
+
+
+async def entry_target(db: AsyncDatabase, user_id: ObjectId, cid: str, body: dict) -> dict:
+    """화면 항목의 실제 문서(모음·id·프로젝트 id). 화면에 보이는 내용으로 먼저 저장해 최신 글을 쓰게 한다."""
+    await save_entry(db, user_id, cid, body)
+    found_in, doc = await _find(db, user_id, body["kind"], cid)
+    project_id = doc.get("project_id") if found_in != "projects" else doc["_id"]
+    return {"collection": found_in, "id": str(doc["_id"]), "project_id": str(project_id) if project_id else None}
 
 
 async def chat_target(db: AsyncDatabase, user_id: ObjectId, cid: str, body: dict) -> dict:

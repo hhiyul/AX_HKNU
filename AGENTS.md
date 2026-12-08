@@ -98,4 +98,11 @@ AX STUDIO: 1인 창작자가 브랜드·프로젝트·제품·문서·일정·�
 - 화면 id는 문서의 ui_cid(없으면 _id 문자열), 화면 필드 전체는 ui, 상태 글자는 ui_status에 두고 기존 칸도 함께 채움. 예전 자료(ui 없음)는 기존 칸에서 화면 필드를 만들어 보여줌. 프로젝트 없는 항목은 브랜드 공통 작업 공간. 브랜드 없는 예전 프로젝트는 불러올 때 '내 작업' 브랜드에 넣음. 화면 상태(선택·초안)만 hf_state.
 - AI 대화는 저장된 conversations로 /runs 를 부름(/hf/entries/:id/chat 이 대상 프로젝트·대화 id를 돌려줌, 폴링). 할 일을 물으면 '- 할 일 | 날짜 | 설명' 줄을 할 일 후보로 바꿈.
 - 로그인·회원가입(6자리 인증번호)·비밀번호 재설정은 기존 /auth. 설정의 비밀번호 변경은 새 PATCH /profile/password. 이름 변경은 /profile.
-- VITE_DATA_MODE=demo 일 때만 zip 원래대로 localStorage·예시 브랜드(utData) 사용. Google 로그인 버튼은 아직 안내만. 새 화면에서 올린 제품 사진은 파일로 올리지 않고 ui에 들어감, 백업 zip에 hf_state 없음.
+- VITE_DATA_MODE=demo 일 때만 zip 원래대로 localStorage·예시 브랜드(utData) 사용.
+- 예전 기능 연결(사용자 요청 '다 연결'): 화면 id → 실제 id는 POST /hf/project-target·/hf/entries/:id/target, 그 뒤엔 기존 API를 그대로 부름.
+  - AI 수정안: 'AI 도움' 패널(PAI·SAI·AAI, 요청 문장은 입력칸으로 바꿈)과 문서 AI 어시 '보내기'가 /projects/:id/ai/suggest.
+  - 문서: 작성 단계 입력칸을 서버 항목(F01~F08·B01~B08, hf_mapping의 표)에 '[라벨]' 머리로 저장, Word/PDF/MD는 서버 내보내기.
+  - 사진: 화면의 data URL 사진은 저장할 때 브랜드 파일(assets)로 올려 'asset:<id>'로 보냄(제품 photo_ids). AI 채팅 '사진 첨부'(4장, 1280px로 줄임)는 runs의 asset_ids.
+  - 판매 입금: 금액 있는 예전 판매 기록은 정산 수입(입금액=받은 돈)으로 보이고, '입금 추가'는 기존 판매 입금 API. 판매 기록은 지우지 못함(409). 새 화면의 판매 수량 기록은 금액 0(돈은 정산 내역에).
+  - 일정 반복(새 할 일만, 매주 4번·매월 3번)은 같은 series_id. Google 로그인(GOOGLE_CLIENT_ID 있을 때 공식 버튼 겹침), 설정 > 데이터 관리 '백업'(hf_state 포함), 예전 프로필 사진, 서버 AI의 할 일 후보.
+  - 아직 없음: 다크 모드(새 화면에 없음), 문서 항목별 검토 상태·정산 증빙/거래처 연결은 예전 화면과 따로.

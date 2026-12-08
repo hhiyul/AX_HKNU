@@ -26,7 +26,7 @@ import {
 import Notifications from "./Notifications";
 import CalendarEventTitle from "./CalendarEventTitle";
 import TaskColorPicker from "./TaskColorPicker";
-import DocumentComparison from "./DocumentComparison";
+import DocumentComparison, { fieldTarget } from "./DocumentComparison";
 import SnsWorkflow from "./SnsWorkflow";
 import { DocumentProducts, DocumentReview } from "./DocumentDialogs";
 import { readDocumentImages } from "./DocumentImages";
@@ -44,6 +44,9 @@ import {
   createSync,
   signOut,
   LOGIN_SCREEN,
+  suggest,
+  exportDocument,
+  type SuggestKind,
 } from "./server";
 import BrandRegistrationFields from "./BrandRegistrationFields";
 import {
@@ -171,6 +174,32 @@ function screenKind(screen: Screen | undefined): Kind | "brand" | "account" {
   if (/AI 어시|AI-/.test(g + " " + n)) return "chat";
   return "account";
 }
+const AI_PANELS: Record<string, { kind: SuggestKind; label: string }> = {
+  PAI: { kind: "product", label: "제작 의도" },
+  SAI: { kind: "schedule", label: "메모" },
+  AAI: { kind: "accounting", label: "내역" },
+};
+
+// 'AI 도움' 비교 화면(PAI-1·SAI-1·AAI-1)의 예시 기존 글·수정안
+const AI_SAMPLES = [
+  ["일상의 옷차림에 작은 색을 더할 수 있는 칠보 팔찌를 만듭니다.", "일상 옷차림에 작은 색의 포인트가 되는 칠보 팔찌를 만듭니다."],
+  ["완성 제품과 포장 상태를 함께 촬영해요.", "완성 제품 사진과 포장 상태 사진을 각각 촬영해요."],
+  ["포장재 추가 구입", "포장 상자 추가 구입"],
+];
+
+// 반복 할 일: 매주 4번, 매월 3번(이전 HF 화면과 같음). 월말은 그 달 마지막 날로.
+function repeatDates(start: string, repeat: "weekly" | "monthly") {
+  const [y, m, d] = start.split("-").map(Number);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const day = (dt: Date) => `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}`;
+  if (repeat === "weekly")
+    return [0, 1, 2, 3].map((i) => day(new Date(y, m - 1, d + i * 7)));
+  return [0, 1, 2].map((i) => {
+    const last = new Date(y, m + i, 0).getDate();
+    return day(new Date(y, m - 1 + i, Math.min(d, last)));
+  });
+}
+
 export default function App() {
   const [store, setStore] = useState<Store>(() =>
       DEMO ? withUtBrands(readStore()) : fresh(),
@@ -707,6 +736,96 @@ export default function App() {
     window.addEventListener("ax:reset-service", reset);
     return () => window.removeEventListener("ax:reset-service", reset);
   }, []);
+  // ── 서버 AI 수정안('AI 도움' 패널·문서 AI 어시) ──
+  const setDraft = (key: string, patch: Fields) =>
+    mutate((s) => ({
+      ...s,
+      drafts: { ...s.drafts, [key]: { ...(s.drafts[key] || {}), ...patch } },
+    }));
+  const screenNamed = (prefix: string) =>
+    catalog.find((s) => s.name.startsWith(prefix))?.id;
+  const aiPlace = () => ({
+    brandId: state.activeBrandId || "",
+    projectId:
+      selected?.kind === "project"
+        ? selected.id
+        : selected?.projectId || state.selected.project || undefined,
+  });
+  const aiContext = (skip: string) =>
+    Object.entries({ ...selected?.fields, ...fields })
+      .filter(
+        ([k, v]) =>
+          v &&
+          v.length < 2000 &&
+          labelKey(k) !== labelKey(skip) &&
+          !/^(AI |choice:|확인:|section:|image|history|messages)/.test(k) &&
+          !v.startsWith("data:"),
+      )
+      .slice(0, 12)
+      .map(([label, value]) => ({ label, value }));
+  function runServerAi(both: string, t: string): boolean {
+    const title = current?.name || "";
+    const panel = AI_PANELS[title.slice(0, 3)];
+    const key = scope;
+    if (panel && /제안 받기|다시 시도/.test(t)) {
+      if (!state.activeBrandId) return false;
+      const base = title.slice(0, 3);
+      notify("AI 수정안을 만들고 있어요.");
+      suggest({
+        ...aiPlace(),
+        kind: panel.kind,
+        field: panel.label,
+        text: valueOf(fields, panel.label),
+        request: fields["AI 요청"],
+        context: aiContext(panel.label),
+      })
+        .then((proposal) => {
+          setDraft(key, { "AI 수정안": proposal });
+          const id = screenNamed(base + "-1");
+          if (id) go(id);
+        })
+        .catch((e) => {
+          notify(e.message);
+          const id = screenNamed(base + "-2");
+          if (id) go(id);
+        });
+      return true;
+    }
+    if (panel && /선택 항목에 반영/.test(t)) {
+      if (!fields["AI 수정안"]) {
+        notify("먼저 수정안을 받아 주세요.");
+        return true;
+      }
+      changeField(labelKey(panel.label), fields["AI 수정안"]);
+      const id = screenNamed(title.slice(0, 3) + "-3");
+      if (id) go(id);
+      notify("수정안을 반영했어요. 저장해야 남아요.");
+      return true;
+    }
+    if (kind === "document" && /(^|[^내])보내기|다시 시도|재시도/.test(both)) {
+      if (!state.activeBrandId) return false;
+      const origin = screen;
+      notify("AI 수정안을 만들고 있어요.");
+      fieldTarget(origin)
+        .then((target) =>
+          suggest({
+            ...aiPlace(),
+            kind: valueOf({ ...selected?.fields, ...fields }, "양식") === "SNS 글" ? "sns" : "doc",
+            field: target.label,
+            text: valueOf(fields, target.key) || valueOf(selected?.fields || {}, target.key),
+            request: fields["AI 요청"],
+            context: aiContext(target.label),
+          }),
+        )
+        .then((proposal) => {
+          setDraft(key, { "AI 수정안": proposal, aiApplied: "false" });
+          notify("수정안을 준비했어요. '수정안 비교'에서 확인해 주세요.");
+        })
+        .catch((e) => notify(e.message));
+      return true;
+    }
+    return false;
+  }
   const action = (name: string, text: string, id: string) => {
     window.dispatchEvent(
       new CustomEvent("ax:action", { detail: { screen, name, text, id } }),
@@ -759,6 +878,22 @@ export default function App() {
       }
     }
 
+    if (
+      !DEMO &&
+      !preview &&
+      selected?.kind === "document" &&
+      valueOf(selected.fields, "양식") !== "SNS 글" &&
+      /내려받기|다운로드/.test(both) &&
+      /Word|PDF|텍스트|\.md/.test(both)
+    ) {
+      const format = /Word/.test(both) ? "docx" : /PDF/.test(both) ? "pdf" : "md";
+      notify("저장된 내용으로 문서를 만들고 있어요.");
+      exportDocument(selected, format)
+        .then(() => notify("문서를 내려받았어요."))
+        .catch((e) => notify(e.message));
+      return;
+    }
+    if (!DEMO && !preview && runServerAi(both, t)) return;
     if (name.startsWith("NAV /")) {
       const k = name.split("/")[1].trim() as keyof typeof routes;
       if (routes[k]) go(routes[k]);
@@ -1396,7 +1531,16 @@ export default function App() {
       go(task === "funding" ? "179:27961" : "179:27912");
     }
   };
+  const aiPanel = !DEMO && !preview ? AI_PANELS[(current?.name || "").slice(0, 3)] : undefined;
   const replacements: Record<string, string> = {
+    ...(aiPanel && /^[PSA]+AI-1/.test(current?.name || "")
+      ? Object.fromEntries(
+          AI_SAMPLES.map(([before, after]) => [
+            [before, valueOf(fields, aiPanel.label) || "아직 작성한 내용이 없어요."],
+            [after, fields["AI 수정안"] || "수정안을 받지 못했어요. 다시 시도해 주세요."],
+          ]).flat(),
+        )
+      : {}),
     "\uc9c1\uc811 \uc0c9\uc744 \uc785\ud788\uace0 \uad6c\uc6cc\ub0b8 \uce60\ubcf4 \uc7a5\uc2dd\uc73c\ub85c \uc624\ub798 \uc4f8 \ubb3c\uac74\uc744 \ub9cc\ub4ed\ub2c8\ub2e4.":
       "\uc81c\uc791 \uacfc\uc815\uacfc \uc791\uc5c5\uc5d0\uc11c \uc911\uc694\ud558\uac8c \uc0dd\uac01\ud558\ub294 \uc810\uc744 \uc801\uc5b4\uc8fc\uc138\uc694.",
     "\uc624\ub298\uc758 \uc637\ucc28\ub9bc\uc5d0 \uc791\uc740 \uc0c9 \ud558\ub098\ub97c \ub354\ud574\ubcf4\uc138\uc694.":
@@ -1763,7 +1907,7 @@ export default function App() {
         (e) =>
           e.id === state.selected.product && e.brandId === state.activeBrandId,
       );
-      const fallback = [
+      const fallback = !DEMO ? "" : [
         brand?.fields["한 줄 소개"],
         product?.name,
         product?.fields.제작의도,
@@ -2575,6 +2719,22 @@ export default function App() {
                     <option value="완료">완료</option>
                   </select>
                 </label>
+                {!modalFields.id && (
+                  <label>
+                    <span>반복</span>
+                    <select
+                      aria-label="반복"
+                      value={modalFields.반복 || "none"}
+                      onChange={(e) =>
+                        setModalFields({ ...modalFields, 반복: e.target.value })
+                      }
+                    >
+                      <option value="none">반복 안 함</option>
+                      <option value="weekly">매주 (4번)</option>
+                      <option value="monthly">매월 (3번)</option>
+                    </select>
+                  </label>
+                )}
               </div>
               <TaskColorPicker
                 value={modalFields.color}
@@ -2628,17 +2788,36 @@ export default function App() {
                       notify("할 일을 입력해 주세요.");
                       return;
                     }
+                    const repeat = !modalFields.id ? modalFields.반복 : "";
+                    const dates =
+                      (repeat === "weekly" || repeat === "monthly") && modalFields.날짜
+                        ? repeatDates(modalFields.날짜, repeat)
+                        : [modalFields.날짜 || ""];
+                    const series = dates.length > 1 ? crypto.randomUUID() : "";
                     mutate((s) =>
-                      saveEntry(
+                      dates.reduce(
+                        (next, date, i) =>
+                          saveEntry(
+                            next,
+                            "schedule",
+                            {
+                              ...modalFields,
+                              날짜: date,
+                              반복: series ? repeat : "none",
+                              ...(series ? { 반복묶음: series } : {}),
+                            },
+                            modalFields.name,
+                            i === 0 ? modalFields.id : undefined,
+                          ),
                         s,
-                        "schedule",
-                        modalFields,
-                        modalFields.name,
-                        modalFields.id,
                       ),
                     );
                     setModal("");
-                    notify("할 일을 저장했어요.");
+                    notify(
+                      dates.length > 1
+                        ? `반복 할 일 ${dates.length}개를 저장했어요.`
+                        : "할 일을 저장했어요.",
+                    );
                   }}
                 >
                   할 일 저장

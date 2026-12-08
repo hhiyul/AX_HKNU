@@ -10,7 +10,34 @@ import {
   type Store,
   type Entry,
 } from "./model";
-type Message = { role: string; text: string; proposalId?: string };
+type Message = { role: string; text: string; proposalId?: string; images?: string[] };
+
+// 채팅에 붙이는 사진: 한 번에 4장까지, 긴 변 1280px JPEG로 줄여 대화에 함께 둔다.
+const MAX_PHOTOS = 4;
+const PHOTO_SIDE = 1280;
+function shrinkPhoto(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const scale = Math.min(1, PHOTO_SIDE / Math.max(img.width, img.height));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.round(img.width * scale);
+      canvas.height = Math.round(img.height * scale);
+      const ctx = canvas.getContext("2d")!;
+      ctx.fillStyle = "#fff";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      URL.revokeObjectURL(url);
+      resolve(canvas.toDataURL("image/jpeg", 0.85));
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error("사진을 읽지 못했어요. PNG·JPEG·WEBP·GIF 사진을 골라 주세요."));
+    };
+    img.src = url;
+  });
+}
 type Proposal = {
   id: string;
   title: string;
@@ -61,7 +88,21 @@ export default function AssistantWorkspace({
     [confirm, setConfirm] = useState(false),
     [allHistory, setAllHistory] = useState(false),
     [mobilePanel, setMobilePanel] = useState<"info" | "history" | null>(null),
-    [query, setQuery] = useState("");
+    [query, setQuery] = useState(""),
+    [photos, setPhotos] = useState<string[]>([]);
+  const photoInput = useRef<HTMLInputElement>(null);
+  const addPhotos = async (files: File[]) => {
+    const images = files.filter((f) => /^image\/(png|jpeg|webp|gif)$/.test(f.type));
+    if (!images.length) return;
+    const room = MAX_PHOTOS - photos.length;
+    if (room <= 0 || images.length > room) notify(`사진은 한 번에 ${MAX_PHOTOS}장까지 붙일 수 있어요.`);
+    try {
+      const added = await Promise.all(images.slice(0, Math.max(room, 0)).map(shrinkPhoto));
+      setPhotos((p) => [...p, ...added].slice(0, MAX_PHOTOS));
+    } catch (e) {
+      notify((e as Error).message);
+    }
+  };
   const stateRef = useRef(state);
   stateRef.current = state;
   const generation = useRef(0),
@@ -87,11 +128,12 @@ export default function AssistantWorkspace({
     mutate((s) => ({ ...s, selected: { ...s.selected, chat: undefined } }));
   };
   const send = (input = text) => {
-    if (!input.trim() || busy) return;
+    if ((!input.trim() && !photos.length) || busy) return;
     const brandId = state.activeBrandId,
       id = current?.id || uid(),
-      prompt = input.trim(),
-      sent = [...messages, { role: "user", text: prompt }],
+      prompt = input.trim() || "붙인 사진을 보고 알려 주세요.",
+      images = DEMO ? [] : photos,
+      sent: Message[] = [...messages, { role: "user", text: prompt, ...(images.length ? { images } : {}) }],
       token = ++generation.current;
     mutate((s) => ({
       ...saveEntry(
@@ -108,8 +150,9 @@ export default function AssistantWorkspace({
       drafts: { ...s.drafts, [key]: { text: "" } },
     }));
     setBusy(true);
+    setPhotos([]);
     if (!DEMO) {
-      void askServer(id, brandId, prompt, sent, token);
+      void askServer(id, brandId, prompt, sent, token, images);
       return;
     }
     setTimeout(() => {
@@ -166,6 +209,7 @@ export default function AssistantWorkspace({
     prompt: string,
     sent: Message[],
     token: number,
+    images: string[] = [],
   ) => {
     const wantsTasks = /할 일|일정|준비할 일|다음.*작업/.test(prompt);
     const context = [
@@ -199,14 +243,23 @@ export default function AssistantWorkspace({
       await new Promise((r) => setTimeout(r, 0));
       const saved = chat(stateRef.current.entries);
       if (!saved) return;
-      const { answer, conversationId, projectId } = await askAi({
+      const { answer, conversationId, projectId, proposals } = await askAi({
         chat: saved,
         text: prompt,
         context,
         signal,
+        images,
       });
       if (token !== generation.current) return;
-      const nextTasks: Proposal[] = wantsTasks
+      const nextTasks: Proposal[] = proposals.length
+        ? proposals.slice(0, 5).map((p) => ({
+            id: uid(),
+            title: p.title,
+            date: p.date || workspaceDate(),
+            description: p.note,
+            selected: true,
+          }))
+        : wantsTasks
         ? answer
             .split("\n")
             .map((line) => line.match(/^\s*[-*]\s*(.+?)\s*\|\s*(\d{4}-\d{2}-\d{2})\s*(?:\|\s*(.*))?$/))
@@ -429,7 +482,16 @@ export default function AssistantWorkspace({
             )}
             {messages.map((m, i) => (
               <div key={i} className={`assistant-message ${m.role}`}>
-                <div>{m.text}</div>
+                <div>
+                  {!!m.images?.length && (
+                    <span className="assistant-photos">
+                      {m.images.map((src, j) => (
+                        <img key={j} src={src} alt={`붙인 사진 ${j + 1}`} />
+                      ))}
+                    </span>
+                  )}
+                  {m.text}
+                </div>
                 {m.role === "assistant" && (
                   <div className="assistant-message-actions">
                     <button
@@ -526,8 +588,39 @@ export default function AssistantWorkspace({
           </div>
           <div className="assistant-input-area">
             <label htmlFor="ai-message">AI에게 질문하기</label>
-            <div className="assistant-composer">
+            <div
+              className="assistant-composer"
+              onDragOver={(e) => !DEMO && e.preventDefault()}
+              onDrop={(e) => {
+                if (DEMO) return;
+                e.preventDefault();
+                void addPhotos(Array.from(e.dataTransfer.files));
+              }}
+            >
+              {!!photos.length && (
+                <div className="assistant-photos assistant-photos-draft">
+                  {photos.map((src, i) => (
+                    <span key={i}>
+                      <img src={src} alt={`붙일 사진 ${i + 1}`} />
+                      <button
+                        aria-label={`사진 ${i + 1} 빼기`}
+                        onClick={() => setPhotos((p) => p.filter((_, j) => j !== i))}
+                      >
+                        ×
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              )}
               <textarea
+                onPaste={(e) => {
+                  if (DEMO) return;
+                  const files = Array.from(e.clipboardData.files);
+                  if (files.length) {
+                    e.preventDefault();
+                    void addPhotos(files);
+                  }
+                }}
                 id="ai-message"
                 aria-label="AI 메시지"
                 value={text}
@@ -551,12 +644,33 @@ export default function AssistantWorkspace({
               <div className="assistant-composer-footer">
                 <div>
                   <Button onClick={references}>☷ 참고 범위</Button>
+                  {!DEMO && (
+                    <>
+                      <Button
+                        onClick={() => photoInput.current?.click()}
+                        disabled={photos.length >= MAX_PHOTOS || busy}
+                      >
+                        사진 첨부
+                      </Button>
+                      <input
+                        ref={photoInput}
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp,image/gif"
+                        multiple
+                        hidden
+                        onChange={(e) => {
+                          void addPhotos(Array.from(e.target.files || []));
+                          e.target.value = "";
+                        }}
+                      />
+                    </>
+                  )}
                   <span>선택한 자료만 참고</span>
                 </div>
                 <Button
                   primary
                   onClick={() => send()}
-                  disabled={!text.trim() || busy}
+                  disabled={(!text.trim() && !photos.length) || busy}
                 >
                   보내기
                 </Button>

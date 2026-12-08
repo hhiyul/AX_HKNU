@@ -1,6 +1,29 @@
 import { useEffect, useState } from "react";
 import { Button, Modal } from "./components";
 import { labelKey, valueOf, type Fields } from "./model";
+// 문서 작성 화면에서 고칠 항목(첫 입력칸)의 라벨과 필드 키.
+export function fieldTarget(origin: string): Promise<{ label: string; key: string }> {
+  return fetch(`/screens/${origin.replace(":", "-")}.json`)
+    .then((r) => r.json())
+    .then((tree) => {
+      let label = "";
+      const text = (n: any): string =>
+        typeof n === "object"
+          ? (n.props?.children || []).map(text).join(" ")
+          : String(n ?? "");
+      const visit = (n: any) => {
+        if (!n || typeof n !== "object") return;
+        const name = n.props?.["data-name"] || "";
+        if (!label && /^Field\s*\/|AX \/ HF \/ Field/.test(name))
+          label = text(n.props.children?.[0]).trim();
+        (n.props?.children || []).forEach(visit);
+      };
+      visit(tree);
+      return { label: label || "문서 본문", key: label ? labelKey(label) : "본문" };
+    })
+    .catch(() => ({ label: "문서 본문", key: "본문" }));
+}
+
 export default function DocumentComparison({
   origin,
   fields,
@@ -19,31 +42,7 @@ export default function DocumentComparison({
   );
   useEffect(() => {
     let active = true;
-    fetch(`/screens/${origin.replace(":", "-")}.json`)
-      .then((r) => r.json())
-      .then((tree) => {
-        let label = "";
-        const text = (n: any): string =>
-          typeof n === "object"
-            ? (n.props?.children || []).map(text).join(" ")
-            : String(n ?? "");
-        const visit = (n: any) => {
-          if (!n || typeof n !== "object") return;
-          const name = n.props?.["data-name"] || "";
-          if (!label && /^Field\s*\/|AX \/ HF \/ Field/.test(name))
-            label = text(n.props.children?.[0]).trim();
-          (n.props?.children || []).forEach(visit);
-        };
-        visit(tree);
-        if (active)
-          setTarget({
-            label: label || "문서 본문",
-            key: label ? labelKey(label) : "본문",
-          });
-      })
-      .catch(() => {
-        if (active) setTarget({ label: "문서 본문", key: "본문" });
-      });
+    fieldTarget(origin).then((t) => active && setTarget(t));
     return () => {
       active = false;
     };
@@ -68,7 +67,7 @@ export default function DocumentComparison({
           </div>
         </section>
         <section>
-          <h3>AI 수정안{!fields["AI 수정안"] && <span>로컬 예시</span>}</h3>
+          <h3>AI 수정안{!fields["AI 수정안"] && fallback && <span>로컬 예시</span>}</h3>
           <div className="comparison-text">
             {proposal || "수정 요청을 입력해 수정안을 준비해 주세요."}
           </div>

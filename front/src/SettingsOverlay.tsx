@@ -1,4 +1,4 @@
-import { DEMO, auth, signOut } from "./server";
+import { DEMO, auth, signOut, downloadBackup, restoreBackup } from "./server";
 import { useState, useRef, useEffect } from "react";
 import { Button, Field, Modal } from "./components";
 import { valueOf, type Store } from "./model";
@@ -70,6 +70,8 @@ export default function SettingsOverlay({
   const [confirm, setConfirm] = useState("");
   const [securityEdit, setSecurityEdit] = useState(false);
   const [securityError, setSecurityError] = useState("");
+  const [backupBusy, setBackupBusy] = useState(false);
+  const restoreInput = useRef<HTMLInputElement>(null);
   const accountView = current[0] === "account";
   const editing = screen === "427:23965";
   const avatarOpen = screen === "299:23864";
@@ -398,6 +400,53 @@ export default function SettingsOverlay({
                     onAction={() => go(id)}
                   />
                 ))}
+                {!DEMO && (
+                  <>
+                    <h3>백업</h3>
+                    <SettingRow
+                      label="전체 백업"
+                      action={backupBusy ? "만드는 중…" : "백업 받기"}
+                      hint="브랜드·프로젝트·제품·문서·일정·정산·대화·파일을 zip 하나로 받아요."
+                      onAction={() => {
+                        if (backupBusy) return;
+                        setBackupBusy(true);
+                        downloadBackup()
+                          .then(() => notify("백업 파일을 내려받았어요."))
+                          .catch((e) => notify(e.message))
+                          .finally(() => setBackupBusy(false));
+                      }}
+                    />
+                    <SettingRow
+                      label="백업 되살리기"
+                      action={backupBusy ? "되살리는 중…" : "파일 선택"}
+                      hint="지금 없는 자료만 넣어요. 이미 있는 자료는 덮어쓰지 않아요. 200MB까지."
+                      onAction={() => !backupBusy && restoreInput.current?.click()}
+                    />
+                    <input
+                      ref={restoreInput}
+                      type="file"
+                      accept=".zip,application/zip"
+                      hidden
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        e.target.value = "";
+                        if (!file) return;
+                        setBackupBusy(true);
+                        restoreBackup(file)
+                          .then((r) => {
+                            notify(
+                              r.total_added
+                                ? `자료 ${r.total_added}개를 되살렸어요. 화면을 다시 불러올게요.`
+                                : "새로 넣을 자료가 없었어요.",
+                            );
+                            if (r.total_added) setTimeout(() => location.reload(), 1500);
+                          })
+                          .catch((err) => notify(err.message))
+                          .finally(() => setBackupBusy(false));
+                      }}
+                    />
+                  </>
+                )}
               </>
             ) : (
               <>

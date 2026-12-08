@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { Store } from "./model";
 import { DEMO, auth, pending } from "./server";
 
@@ -70,7 +70,7 @@ export default function AccountFlow({ screen, go, home, signedIn, state, mutate,
   return <div className="auth-page"><section className={`auth-card auth-${kind}`} aria-label={signup ? "회원가입" : signin ? "로그인" : "계정 인증"}>
     <aside className="auth-brand-panel"><img src="/assets/auth-wordmark-small.svg" alt="AX STUDIO" width="87" height="19" /><h1>당신의 작업이<br />자산으로 쌓이는 곳</h1><p>기획부터 판매 준비까지,<br />작가님의 작업을 함께 정리해요.</p></aside>
     <div className="auth-column"><div className="auth-content">{wordmark}<h2>{title}</h2>
-      {signin && <><button type="button" className="auth-google" onClick={() => notify("Google 로그인은 계정 연동 후 사용할 수 있어요.")}><img src="/assets/auth-google.svg" alt="" width="20" height="20" />Google로 로그인</button><div className="auth-divider"><span>또는 이메일로 로그인</span></div></>}
+      {signin && <><GoogleLogin notify={notify} done={() => signedIn().then(home)} /><div className="auth-divider"><span>또는 이메일로 로그인</span></div></>}
       {loginError && <div className="auth-notice auth-error-notice" role="alert"><p>{error || "이메일 또는 비밀번호를 확인해주세요."}</p><p>입력한 내용을 확인하고 다시 로그인해주세요.</p></div>}
       {(signin || signup || reset || newPassword) && <form noValidate onSubmit={submit}>
         <div className="auth-fields">
@@ -95,4 +95,61 @@ export default function AccountFlow({ screen, go, home, signedIn, state, mutate,
       </>}
     </div></div>
   </section></div>;
+}
+
+// Google 로그인: 서버 설정(GOOGLE_CLIENT_ID)이 있으면 Google 공식 버튼을 같은 자리에 겹쳐 둔다(팝업 방식).
+const GSI_SRC = "https://accounts.google.com/gsi/client";
+type Gsi = {
+  initialize: (o: { client_id: string; ux_mode: string; callback: (r: { credential: string }) => void }) => void;
+  renderButton: (el: HTMLElement, o: Record<string, unknown>) => void;
+};
+const gsi = () => (window as unknown as { google?: { accounts?: { id?: Gsi } } }).google?.accounts?.id;
+let gsiScript: Promise<void> | null = null;
+function loadGsi() {
+  if (gsi()) return Promise.resolve();
+  if (!gsiScript)
+    gsiScript = new Promise((resolve, reject) => {
+      const script = document.createElement("script");
+      script.src = GSI_SRC;
+      script.async = true;
+      script.onload = () => resolve();
+      script.onerror = () => {
+        gsiScript = null;
+        reject(new Error("GSI_LOAD_FAILED"));
+      };
+      document.head.appendChild(script);
+    });
+  return gsiScript;
+}
+function GoogleLogin({ notify, done }: { notify: (s: string) => void; done: () => Promise<void> }) {
+  const [clientId, setClientId] = useState<string | null>(DEMO ? "" : null);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (DEMO) return;
+    auth.googleConfig().then((c) => setClientId(c?.client_id || "")).catch(() => setClientId(""));
+  }, []);
+  useEffect(() => {
+    if (!clientId || !box.current) return;
+    let alive = true;
+    loadGsi()
+      .then(() => {
+        const id = gsi();
+        if (!alive || !box.current || !id) return;
+        id.initialize({
+          client_id: clientId,
+          ux_mode: "popup",
+          callback: ({ credential }) =>
+            auth.google(credential).then(done).catch((e: Error) => notify(e.message || "Google 로그인에 실패했어요.")),
+        });
+        id.renderButton(box.current, { type: "standard", size: "large", text: "signin_with", locale: "ko", width: box.current.offsetWidth || 400 });
+      })
+      .catch(() => alive && notify("Google 로그인을 불러오지 못했어요. 잠시 후 다시 시도해 주세요."));
+    return () => {
+      alive = false;
+    };
+  }, [clientId]);
+  return <div className="auth-google-wrap">
+    <button type="button" className="auth-google" onClick={() => clientId === "" && notify(DEMO ? "예시 모드에서는 Google 로그인을 쓸 수 없어요." : "Google 로그인은 아직 설정되지 않았어요. 이메일로 로그인해 주세요.")}><img src="/assets/auth-google.svg" alt="" width="20" height="20" />Google로 로그인</button>
+    {clientId ? <div ref={box} className="auth-google-gsi" aria-label="Google로 로그인" /> : null}
+  </div>;
 }
