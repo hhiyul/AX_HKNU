@@ -12,10 +12,13 @@ from app.deps import current_user
 from app.errors import AppError
 from app.schemas.auth import EmailChange, ProfileUpdate, UserOut
 from app.services import rate_limit
-from app.services.assets import MAX_FILE_SIZE, detect_mime_type
+from app.services.assets import detect_mime_type
 from app.services.auth import verify_password
 from app.schemas.common import to_api
 from app.storage import delete_file, file_path, save_file
+
+# 프로필 사진은 작게 보이므로 올린 파일 한도(20MB)보다 작게 둔다.
+PHOTO_MAX_SIZE = 2 * 1024 * 1024
 
 router = APIRouter(prefix="/profile", tags=["profile"])
 PHOTO_TYPES = {"image/png", "image/jpeg", "image/webp"}
@@ -37,8 +40,8 @@ async def _set_photo(db: AsyncDatabase, user: dict, photo_id: ObjectId | None, m
 @router.put("/photo", response_model=UserOut)
 async def upload_photo(file: UploadFile = File(), user: dict = Depends(current_user), db: AsyncDatabase = Depends(get_db)):
     """프로필 사진 올리기(바꾸기). 브랜드·프로젝트에 속하지 않아 /assets와 따로 둔다."""
-    data = await file.read(MAX_FILE_SIZE + 1)
-    if len(data) > MAX_FILE_SIZE:
+    data = await file.read(PHOTO_MAX_SIZE + 1)
+    if len(data) > PHOTO_MAX_SIZE:
         raise AppError(413, "FILE_TOO_LARGE", "파일은 2MB까지 올릴 수 있습니다.")
     mime = detect_mime_type(data, file.content_type, file.filename or "")
     if mime not in PHOTO_TYPES:

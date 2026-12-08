@@ -11,6 +11,7 @@ import { NotFound } from './Detail.jsx'
 import { NumInput, WonInput } from './Register.jsx'
 import { optionLabel, productStats, sizeShort, toNum, touchRecent } from './model.js'
 import './products.css'
+import { settle } from '../../data/sync.js'
 
 const short = (o) => `${o.color}/${sizeShort(o.size)}`
 
@@ -80,7 +81,7 @@ export default function ProductEdit({ params }) {
         p.updatedAt = new Date().toISOString()
         touchRecent(d, p, '제품 정보 수정')
       })
-      toast('제품 정보를 저장했어요.')
+      await settle('제품 정보를 저장했어요.')
       go(`/products/${product.id}`)
     } catch (e) {
       setBusy(false)
@@ -211,7 +212,7 @@ function PhotoOrderModal({ photos, name, onClose, onSave }) {
     ;[n[i], n[i + d]] = [n[i + d], n[i]]
     setList(n)
   }
-  if (adding) return <PhotoAddModal onClose={() => setAdding(false)} onAdd={(urls) => setList([...list, ...urls])} />
+  if (adding) return <PhotoAddModal count={list.length} onClose={() => setAdding(false)} onAdd={(urls) => setList([...list, ...urls])} />
   return (
     <Modal
       title="사진 추가·순서 변경"

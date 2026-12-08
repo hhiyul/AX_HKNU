@@ -16,7 +16,7 @@ from app.storage import file_path
 
 logger = logging.getLogger(__name__)
 
-IMAGE_TYPES = {"image/png", "image/jpeg", "image/webp"}
+IMAGE_TYPES = {"image/png", "image/jpeg", "image/webp", "image/gif"}
 MAX_IMAGES = 4
 MAX_SIDE = 1568
 JPEG_QUALITY = 85

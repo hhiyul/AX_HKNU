@@ -55,6 +55,8 @@ opentelemetry-api==1.45.2
     # via fastapi
 pillow==12.3.0
     # via -r requirements.in
+pillow-heif==1.8.1
+    # via -r requirements.in
 pycparser==3.12
     # via cffi
 pydantic==2.14.2
@@ -69,6 +71,8 @@ pydantic-settings==2.16.2
 pyjwt[crypto]==2.15.1
     # via -r requirements.in
 pymongo==4.19.0
+    # via -r requirements.in
+pypdf==7.3.0
     # via -r requirements.in
 python-dotenv==1.2.4
     # via pydantic-settings

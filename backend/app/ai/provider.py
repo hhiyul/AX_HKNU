@@ -145,7 +145,7 @@ class OpenAIProvider:
         return SummaryText(result.text.replace(self.key, "[REDACTED]"), data.get("usage"))
 
     async def stream(self, wire: dict) -> AsyncIterator[dict]:
-        body = {**wire, "max_output_tokens": 8000, "stream": True, **self._extras()}
+        body = {"max_output_tokens": 8000, **wire, "stream": True, **self._extras()}
         terminal = False
         try:
             async with httpx.AsyncClient(transport=self.transport, timeout=90) as client:

@@ -2,7 +2,7 @@
 from fastapi import APIRouter, Depends, Query
 from fastapi.responses import JSONResponse
 
-from app.deps import Workspace
+from app.deps import Once, Workspace
 from app.schemas import tasks as schema
 from app.schemas.common import to_api
 from app.services import tasks
@@ -27,9 +27,9 @@ async def registration_result(request_id: str, ws: Workspace = Depends()):
 
 
 @router.post("", response_model=schema.TaskOut, status_code=201)
-async def create_task(body: schema.TaskCreate, ws: Workspace = Depends()):
+async def create_task(body: schema.TaskCreate, once: Once = Depends(), ws: Workspace = Depends()):
     """일정 등록. 같은 AI 후보(source_proposal_id)로 이미 등록했으면 그 일정을 200으로 돌려준다(existing: true)."""
-    task, created = await tasks.create_task(ws.db, ws.user_id, ws.project_id, body)
+    task, created = await once.run(lambda: tasks.create_task(ws.db, ws.user_id, ws.project_id, body))
     if created:
         return to_api(task)
     return JSONResponse(status_code=200, content=schema.TaskOut(**to_api(task)).model_dump(mode="json"))

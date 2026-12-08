@@ -8,6 +8,7 @@ import { toast } from '../../ui/overlay.jsx'
 import { AppShell } from '../../ui/Shell.jsx'
 import { Button, Empty, Field, Input, TextArea } from '../../ui/kit.jsx'
 import './global.css'
+import { settle } from '../../data/sync.js'
 
 const FIELDS = ['장신구', '생활 소품', '의류']
 const TONES = ['담백한', '따뜻한', '전문적인', '경쾌한']
@@ -122,7 +123,7 @@ async function saveForm(form, setSaving, onInvalid) {
       )
     })
     draft = null
-    toast('브랜드 정보를 저장했어요.')
+    await settle('브랜드 정보를 저장했어요.')
     replace('/settings/brand')
   } catch (e) {
     toast(e.message, { tone: 'error' })

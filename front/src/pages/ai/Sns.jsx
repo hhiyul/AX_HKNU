@@ -8,6 +8,7 @@ import { Modal, toast } from '../../ui/overlay.jsx'
 import { go, replace } from '../../lib/router.js'
 import { add, alive, patch, simulate, uid, useCurrent, useStore } from '../../data/store.js'
 import { mainProductOf } from './parts.jsx'
+import { aiSuggest } from '../../api/ai.js'
 import './ai.css'
 
 const PURPOSES = ['제품 소개', '펀딩 안내', '제작 과정']
@@ -83,17 +84,32 @@ function Conditions({ doc, from }) {
   const create = async () => {
     setBusy(true)
     setFailed(false)
+    let caption
     try {
-      await simulate(1000 + Math.random() * 1000)
-    } catch {
+      const lastAi = (conv?.messages || []).filter((m) => m.role === 'assistant' && m.status !== 'error').pop()
+      const r = await aiSuggest({
+        projectId: project?.id,
+        kind: 'sns',
+        field: '이미지 게시물 캡션',
+        text: doc?.steps?.body?.caption || '',
+        request: `목적: ${c.purpose} · 말투: ${c.tone} · 길이: ${c.length}. ${c.request || ''}`.trim(),
+        context: [
+          product && { label: '제품', value: [product.name, product.summary, product.material && `소재: ${product.material}`, product.price != null && `판매가: ${product.price}원`].filter(Boolean).join(' / ') },
+          brand && { label: '브랜드', value: [brand.name, brand.intro || brand.description].filter(Boolean).join(' / ') },
+          conv && { label: '원본 대화', value: [conv.title, typeof lastAi?.text === 'string' ? lastAi.text.slice(0, 1500) : ''].filter(Boolean).join('\n') },
+        ].filter(Boolean),
+        fallback: () => draftCaption(c, product),
+      })
+      caption = r.text
+    } catch (e) {
       setBusy(false)
-      setFailed(true)
+      setFailed(e?.message || true)
       return
     }
     const steps = {
       ...(doc?.steps || {}),
       conditions: c,
-      body: { caption: draftCaption(c, product), hashtags: `#${(brand?.name || '').replace(/\s+/g, '')} #칠보팔찌 #핸드메이드` },
+      body: { caption, hashtags: doc?.steps?.body?.hashtags || [brand?.name, product?.name, '핸드메이드'].filter(Boolean).map((t) => `#${t.replace(/\s+/g, '')}`).join(' ') },
     }
     const images = doc?.images?.length
       ? doc.images
@@ -183,7 +199,7 @@ function Conditions({ doc, from }) {
         <footer className="ai-sns__foot">
           {failed ? (
             <p className="t-14r hf-error" role="alert" style={{ flex: 1 }}>
-              초안을 만들지 못했어요. 입력한 조건은 그대로 있어요. 다시 시도해 주세요.
+              초안을 만들지 못했어요. {typeof failed === 'string' ? `${failed} ` : ''}입력한 조건은 그대로 있어요. 다시 시도해 주세요.
             </p>
           ) : (
             <p className="t-14r" style={{ flex: 1 }}>

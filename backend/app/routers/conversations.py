@@ -1,7 +1,7 @@
 """AI 채팅 대화 목록 API. 메시지는 GET /projects/{id}/messages?conversation_id=, 보내기는 POST /runs의 conversation_id."""
 from fastapi import APIRouter, Depends, Query
 
-from app.deps import Workspace
+from app.deps import Once, Workspace
 from app.schemas import conversations as schema
 from app.schemas.common import to_api
 from app.services import conversations
@@ -28,8 +28,8 @@ async def list_conversations(status: str = Query("active", pattern="^(active|tra
 
 
 @router.post("", response_model=schema.ConversationOut, status_code=201)
-async def create_conversation(body: schema.ConversationCreate, ws: Workspace = Depends()):
-    return to_api(await conversations.create(ws.db, ws.user_id, ws.project_id, body.title))
+async def create_conversation(body: schema.ConversationCreate, once: Once = Depends(), ws: Workspace = Depends()):
+    return to_api(await once.run(lambda: conversations.create(ws.db, ws.user_id, ws.project_id, body.title)))
 
 
 @router.patch("/{conversation_id}", response_model=schema.ConversationOut)

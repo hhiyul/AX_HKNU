@@ -18,7 +18,7 @@
 | `references` | 참고 자료 | projectId, kind ('file' 파일 / 'record' 기록 / 'contact' 거래처), title, body, fileName, fileType, size, contact { name, phone, email, role } |
 | `ledger` | 정산 기록 | projectId, type ('sale' 판매 / 'income' 기타 수입 / 'expense' 지출), title, amount, date, memo, productId, optionLabel, deposits[{ id, amount, date, memo }] |
 | `conversations` | AI 대화 | projectId, title, scope[] (참고 범위), messages[{ id, role ('user'·'assistant'), text, refs[], status ('done'·'stopped'·'error'), createdAt }] |
-| `notifications` | 알림 | kind, title, body, link (해시 경로), read |
+| `notifications` | 알림 (`data/notify.js`가 할 일·재고·검토 문서에서 만듦) | kind, title, body, link (해시 경로), read, auto |
 | `memos` | 메모 보드 | projectId, text |
 | `recent` | 최근 작업 | kind, refId, title, link, at |
 | `settings` | 설정 | theme, language, notifyEmail, notifyTasks |

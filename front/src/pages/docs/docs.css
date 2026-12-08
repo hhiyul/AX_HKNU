@@ -661,3 +661,15 @@
     width: 100%;
   }
 }
+
+/* 문서 검토: 원본 정보 차이 · 일정·금액 불일치 (consistency.js) */
+.dc-issues {
+  margin: 4px 0 0;
+  padding: 0 0 0 18px;
+  color: var(--ax-text-accent);
+  line-height: 1.7;
+  word-break: keep-all;
+}
+.dc-issues li + li {
+  margin-top: 2px;
+}

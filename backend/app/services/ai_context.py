@@ -14,7 +14,7 @@ from pymongo.asynchronous.database import AsyncDatabase
 from app.ai.context import history_summary_text
 from app.schemas.projects import MAX_CHIP_REFS
 from app.services import ai_runs, ai_workspace, overview, reference_scope
-from app.services.assets import DOCX_TYPE, decode_text
+from app.services.assets import DOCX_TYPE, PDF_TYPE, decode_text
 from app.storage import file_path
 
 MAX_FILES = 10
@@ -24,6 +24,7 @@ MAX_FILE_CHARS = 50_000
 MAX_DOCX_XML_BYTES = 10 * 1024 * 1024
 CUT_MARK = "\n(이하 생략: 파일이 길어 앞부분만 넣었습니다)"
 TEXT_TYPES = {"text/plain", "text/markdown"}
+MAX_PDF_PAGES = 200
 FILE_ALIASES = {"attachments", "attachment", "files", "file", "reference_files"}
 WORD = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 
@@ -118,6 +119,20 @@ def _docx_text(data: bytes) -> str | None:
     return "\n".join(paragraphs)
 
 
+def _pdf_text(data: bytes) -> str | None:
+    """PDF의 글자. 사진만 있는 PDF(스캔본)는 글자가 없어 None."""
+    try:
+        from pypdf import PdfReader
+
+        reader = PdfReader(io.BytesIO(data))
+        if reader.is_encrypted:
+            return None
+        text = "\n\n".join((page.extract_text() or "").strip() for page in reader.pages[:MAX_PDF_PAGES]).strip()
+    except Exception:
+        return None
+    return text or None
+
+
 def _read_file(asset: dict) -> str | None:
     try:
         data = file_path(asset["_id"]).read_bytes()
@@ -125,6 +140,8 @@ def _read_file(asset: dict) -> str | None:
         return None
     if asset.get("mime_type") == DOCX_TYPE:
         return _docx_text(data)
+    if asset.get("mime_type") == PDF_TYPE:
+        return _pdf_text(data)
     if asset.get("mime_type") in TEXT_TYPES:
         return decode_text(data)
     return None
@@ -145,7 +162,7 @@ async def file_sections(
             sections[f"file:{ident}"] = {"source": "attachment", "read_status": "unavailable", "content": "The selected file is unavailable; its content was not read."}
             continue
         asset = found[ident]
-        if asset.get("mime_type") not in (*TEXT_TYPES, DOCX_TYPE) or index >= MAX_FILES:
+        if asset.get("mime_type") not in (*TEXT_TYPES, DOCX_TYPE, PDF_TYPE) or index >= MAX_FILES:
             sections[f"file:{ident}"] = {"source": "attachment", "name": asset.get("file_name"), "read_status": "unsupported" if index < MAX_FILES else "not_read",
                                        "content": "This file was not read as text. Use read_source for supported text, or explicit image input for images."}
             continue

@@ -1,5 +1,5 @@
 // 홈·제품 섹션에서 같이 쓰는 작은 부품
-import { useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { ImagePlus, X } from 'lucide-react'
 import { Button, IconButton, num } from '../../ui/kit.jsx'
 import { Modal, toast } from '../../ui/overlay.jsx'
@@ -138,15 +138,23 @@ export function Photo({ src, alt }) {
 export const photoCaption = (i) => (i === 0 ? '대표 이미지' : '상세 이미지')
 
 // 제품 사진 추가 (GL / ADD PRODUCT PHOTO → PRODUCT PHOTO READY)
-export function PhotoAddModal({ onClose, onAdd }) {
+export const MAX_PHOTOS = 20
+
+export function PhotoAddModal({ onClose, onAdd, count = 0 }) {
   const input = useRef(null)
   const [files, setFiles] = useState([])
   const [over, setOver] = useState(false)
   const [busy, setBusy] = useState(false)
+  const room = Math.max(0, MAX_PHOTOS - count)
+  // 미리보기 주소는 고른 사진마다 한 번만 만들고, 바꾸거나 닫으면 푼다
+  const previews = useMemo(() => files.slice(0, 6).map((f) => ({ key: f.name + f.size, name: f.name, url: URL.createObjectURL(f) })), [files])
+  useEffect(() => () => previews.forEach((p) => URL.revokeObjectURL(p.url)), [previews])
   const pick = (list) => {
-    const ok = [...list].filter((f) => /image\/(jpeg|png)/.test(f.type))
-    if (!ok.length) return toast('JPG, PNG 이미지를 선택해 주세요.', { tone: 'error' })
-    setFiles(ok)
+    const ok = [...list].filter((f) => /image\/(jpeg|png|webp|gif)/.test(f.type))
+    if (!ok.length) return toast('JPG, PNG, WebP, GIF 이미지를 선택해 주세요.', { tone: 'error' })
+    if (!room) return toast(`제품 사진은 ${MAX_PHOTOS}장까지 넣을 수 있어요. 쓰지 않는 사진을 뺀 뒤 추가해 주세요.`, { tone: 'error' })
+    if (ok.length > room) toast(`제품 사진은 ${MAX_PHOTOS}장까지예요. 앞의 ${room}장만 추가해요.`)
+    setFiles(ok.slice(0, room))
   }
   const add = async () => {
     setBusy(true)
@@ -178,8 +186,8 @@ export function PhotoAddModal({ onClose, onAdd }) {
         }
       >
         <div className="prd-thumbs">
-          {files.slice(0, 6).map((f) => (
-            <img key={f.name + f.size} src={URL.createObjectURL(f)} alt={f.name} />
+          {previews.map((p) => (
+            <img key={p.key} src={p.url} alt={p.name} />
           ))}
         </div>
         <p className="prd-text">
@@ -205,8 +213,8 @@ export function PhotoAddModal({ onClose, onAdd }) {
         <ImagePlus size={32} aria-hidden />
         <p>이미지를 끌어 놓거나 파일을 선택하세요.</p>
         <Button onClick={() => input.current?.click()}>파일 선택</Button>
-        <small>JPG, PNG 이미지</small>
-        <input ref={input} type="file" accept="image/jpeg,image/png" multiple hidden onChange={(e) => pick(e.target.files)} />
+        <small>JPG, PNG, WebP, GIF 이미지</small>
+        <input ref={input} type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple hidden onChange={(e) => pick(e.target.files)} />
       </div>
     </Modal>
   )

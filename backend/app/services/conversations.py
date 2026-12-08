@@ -49,6 +49,12 @@ async def _adopt_legacy(db: AsyncDatabase, user_id: ObjectId, project_id: Object
     last = await db.messages.find_one(legacy, sort=[("ordinal", -1)])
     if last is None:
         return None
+    # 화면이 목록(활성·휴지통)을 동시에 불러도 "이전 대화"는 하나만 만든다.
+    claimed = await db.projects.find_one_and_update(
+        {"_id": project_id, "legacy_chat_adopted": {"$ne": True}}, {"$set": {"legacy_chat_adopted": True}}
+    )
+    if claimed is None:
+        return None
     conversation = await _insert(db, user_id, project_id, LEGACY_TITLE)
     moved = await db.messages.update_many(legacy, {"$set": {"conversation_id": conversation["_id"]}})
     changes = {

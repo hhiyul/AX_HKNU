@@ -20,7 +20,7 @@ async def test_signup_sets_httponly_cookie_and_hides_hash(client, db):
     cookie = res.headers["set-cookie"].lower()
     assert "access_token=" in cookie and "httponly" in cookie and "samesite=lax" in cookie
     assert "password_hash" not in res.text and "password123" not in res.text
-    assert set(res.json()) == {"id", "email", "creator_name", "theme", "photo_url", "created_at", "updated_at"}
+    assert set(res.json()) == {"id", "email", "creator_name", "theme", "photo_url", "onboarding", "created_at", "updated_at"}
     saved = await db.users.find_one({"email": "a@test.com"})
     assert saved["password_hash"].startswith("$argon2id$")
 
