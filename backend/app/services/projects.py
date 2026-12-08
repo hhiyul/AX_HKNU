@@ -156,13 +156,16 @@ async def delete_project(db: AsyncDatabase, user_id: ObjectId, project_id: str, 
     await remove_jobs(db, ident, in_use)
     # 브랜드에도 속한 파일은 남기고 연결만 푼다. 프로젝트에만 속한 파일은 지운다.
     await db.assets.update_many({**ident, "brand_id": {"$ne": None}}, {"$set": {"project_id": None}})
-    async for asset in db.assets.find(ident):
-        await db.assets.delete_one({"_id": asset["_id"]})
-        await delete_file(asset["_id"])
-        # 다른 프로젝트가 이 파일을 참고 파일로 걸어 둔 경우
-        await db.projects.update_many({"file_refs": asset["_id"]}, {"$pull": {"file_refs": asset["_id"]}})
+    removed = [asset["_id"] async for asset in db.assets.find(ident, {"_id": 1})]
+    if removed:
+        await db.assets.delete_many({"_id": {"$in": removed}})
+        for asset_id in removed:
+            await delete_file(asset_id)
+        # 다른 프로젝트가 이 파일들을 참고 파일로 걸어 둔 경우(한 번에 뺀다)
+        await db.projects.update_many({"file_refs": {"$in": removed}}, {"$pull": {"file_refs": {"$in": removed}}})
     for name in CHILD_COLLECTIONS:
         await db[name].delete_many(ident)
+    await db.ai_suggestions.delete_many(ident)
     # 다른 프로젝트가 이 프로젝트를 참고 자료로 걸어 둔 경우
     await db.projects.update_many({"chip_refs": project["_id"]}, {"$pull": {"chip_refs": project["_id"]}})
     await db.projects.delete_one({"_id": project["_id"]})

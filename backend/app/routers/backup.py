@@ -31,5 +31,7 @@ async def download_backup(user: dict = Depends(current_user), db: AsyncDatabase 
 
 @router.post("/restore")
 async def restore_backup(file: UploadFile = File(...), user: dict = Depends(current_user), db: AsyncDatabase = Depends(get_db)):
-    raw = await file.read(backup.MAX_RESTORE_BYTES + 1)
-    return await backup.restore(db, user, raw)
+    # 올린 파일은 디스크에 받아 둔 채로 연다(200MB를 메모리에 통째로 읽지 않는다).
+    if file.size is not None and file.size > backup.MAX_RESTORE_BYTES:
+        raise backup._too_large()
+    return await backup.restore(db, user, file.file)

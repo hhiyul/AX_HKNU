@@ -1,11 +1,12 @@
 // 할 일 입력: 인라인 만들기(SC-03~05) · 수정(SC-07) · 색상 고르기
 import { useId, useState } from 'react'
 import { Button, dot } from '../../ui/kit.jsx'
-import { add, patch, simulate } from '../../data/store.js'
+import { add, getState, patch, remove, simulate, uid } from '../../data/store.js'
 import { toast } from '../../ui/overlay.jsx'
 import { COLORS, REPEAT_OPTIONS, colorLabel, repeatDates } from './lib.js'
 import { DatePickerDialog } from './Calendar.jsx'
 import { InlineAi } from '../../ui/ContextAi.jsx'
+import { settle } from '../../data/sync.js'
 
 export function ColorPicker({ value, onChange }) {
   const id = useId()
@@ -56,9 +57,11 @@ function Labeled({ label, required, hint, hintBrand, error, children }) {
 }
 
 // 같은 할 일을 반복 날짜마다 만든다. 첫 항목을 돌려준다.
+// 반복으로 만든 할 일은 seriesId로 묶는다(반복을 바꿀 때 같은 묶음의 뒤 날짜를 정리하려고).
 function addTasks(base, repeat) {
   const dates = repeatDates(base.date, repeat)
-  return dates.map((date) => add('tasks', { ...base, date, repeat })).at(0)
+  const seriesId = dates.length > 1 ? uid('ser') : undefined
+  return dates.map((date) => add('tasks', { ...base, date, repeat, ...(seriesId ? { seriesId } : {}) })).at(0)
 }
 
 export function InlineTaskForm({ date, project, onCancel, onSaved }) {
@@ -84,6 +87,7 @@ export function InlineTaskForm({ date, project, onCancel, onSaved }) {
         { projectId: scope || null, title: title.trim(), date, memo: memo.trim(), status: 'todo', color, source: { kind: 'manual', id: null }, deletedAt: null },
         repeat,
       )
+      await settle()
       onSaved(t)
     } catch (err) {
       toast(err.message, { tone: 'error' })
@@ -187,14 +191,22 @@ export function EditTaskForm({ task, tasks, onCancel, onSaved }) {
     setBusy(true)
     try {
       await simulate()
-      const repeatAdded = repeat !== 'none' && repeat !== (task.repeat || 'none')
-      patch('tasks', task.id, { title: title.trim(), date, repeat, color, memo: memo.trim() })
-      // 반복을 새로 켜면 다음 날짜들에 같은 할 일을 더 만든다
-      if (repeatAdded) {
+      const repeatChanged = repeat !== (task.repeat || 'none')
+      // 반복을 바꾸면 같은 묶음에서 이 할 일보다 뒤 날짜인 반복분(아직 안 끝낸 것)은 휴지통으로 옮긴다
+      const old = repeatChanged && task.seriesId
+        ? getState().tasks.filter((t) => t.seriesId === task.seriesId && t.id !== task.id && !t.deletedAt && t.status !== 'done' && (t.date || '') > (task.date || ''))
+        : []
+      for (const t of old) remove('tasks', t.id)
+      const seriesId = repeatChanged && repeat !== 'none' ? uid('ser') : repeat === 'none' ? undefined : task.seriesId
+      patch('tasks', task.id, { title: title.trim(), date, repeat, color, memo: memo.trim(), seriesId })
+      // 반복을 새로 켜거나 바꾸면 다음 날짜들에 같은 할 일을 더 만든다
+      if (repeatChanged && repeat !== 'none') {
         for (const d of repeatDates(date, repeat).slice(1)) {
-          add('tasks', { projectId: task.projectId, title: title.trim(), date: d, memo: memo.trim(), status: 'todo', color, repeat, source: task.source, deletedAt: null })
+          add('tasks', { projectId: task.projectId, title: title.trim(), date: d, memo: memo.trim(), status: 'todo', color, repeat, seriesId, source: task.source, deletedAt: null })
         }
       }
+      if (old.length) toast(`예전 반복 일정 ${old.length}개를 '삭제한 일정'으로 옮겼어요.`)
+      await settle()
       onSaved()
     } catch (err) {
       toast(err.message, { tone: 'error' })

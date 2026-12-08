@@ -51,10 +51,16 @@ class RunEvents:
         await asyncio.sleep(STORE_BATCH_SECONDS)
         while self._pending:
             batch, self._pending = self._pending, []
-            try:
-                await self.sink(batch)
-            except Exception:
-                logger.warning("Could not store run events", exc_info=True)
+            # 잠깐 끊긴 DB 연결로 사건이 빠지지 않게 몇 번 다시 쓴다.
+            for attempt in range(3):
+                try:
+                    await self.sink(batch)
+                    break
+                except Exception:
+                    if attempt == 2:
+                        logger.warning("Could not store run events", exc_info=True)
+                    else:
+                        await asyncio.sleep(0.2 * (attempt + 1))
 
     async def drain(self) -> None:
         """남은 사건을 바로 쓴다(서버를 끌 때)."""
@@ -123,6 +129,7 @@ class RunEvents:
 
 STORED_POLL_SECONDS = 0.5
 # 실행이 끝난 뒤 아직 DB에 닿지 않은 사건을 기다리는 시간
+STORED_GAP_SECONDS = 3.0
 STORED_GRACE_SECONDS = 2.0
 
 
@@ -142,7 +149,7 @@ async def store_events(batch: list[tuple[str, dict]]) -> None:
 
 async def subscribe_stored(
     db, run_id, after: int = 0, ping_seconds: float | None = None, poll: float = STORED_POLL_SECONDS,
-    grace: float = STORED_GRACE_SECONDS,
+    grace: float = STORED_GRACE_SECONDS, gap_seconds: float = STORED_GAP_SECONDS,
 ) -> AsyncIterator[dict | None]:
     """다른 서버에서 도는 실행의 사건을 DB에서 읽어 낸다. 실행이 끝나고 남은 사건을 다 내면 끝난다.
 
@@ -151,18 +158,23 @@ async def subscribe_stored(
     seq = after
     idle = 0.0
     finished_for = 0.0
+    gap_for = 0.0
     while True:
         rows = await db.run_events.find({"run_id": run_id, "seq": {"$gt": seq}}).sort("seq", 1).to_list(500)
         sent = False
         for row in rows:
-            if row["seq"] != seq + 1 and finished_for < grace:
+            # 빠진 번호는 실행 중이어도 gap_seconds 넘게 기다리지 않는다(저장에 실패한 사건).
+            if row["seq"] != seq + 1 and finished_for < grace and gap_for < gap_seconds:
                 break
             seq = row["seq"]
             sent = True
             yield {"seq": row["seq"], "kind": row["kind"], "content": row["content"]}
         if sent:
             idle = 0.0
+            gap_for = 0.0
             continue
+        if rows:
+            gap_for += poll
         run = await db.ai_runs.find_one({"_id": run_id}, {"status": 1})
         if run is None:
             return

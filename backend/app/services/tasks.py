@@ -17,10 +17,24 @@ from app.services import templates
 from app.services.store import conflict, not_found, parse_object_id, utcnow
 
 
-async def _source(db: AsyncDatabase, task: dict) -> dict | None:
+DOC_FIELDS = {"title": 1, "template_id": 1, "template_version": 1, "deleted_at": 1}
+
+
+async def _docs_for(db: AsyncDatabase, tasks: list[dict]) -> dict:
+    """목록의 원본 문서를 한 번에 읽는다(할 일마다 따로 읽지 않게)."""
+    ids = list({t["source_doc_id"] for t in tasks if t.get("source_doc_id")})
+    if not ids:
+        return {}
+    return {d["_id"]: d async for d in db.structured_docs.find({"_id": {"$in": ids}}, DOC_FIELDS)}
+
+
+async def _source(db: AsyncDatabase, task: dict, docs: dict | None = None) -> dict | None:
     if not task.get("source_doc_id"):
         return None
-    doc = await db.structured_docs.find_one({"_id": task["source_doc_id"]})
+    if docs is not None:
+        doc = docs.get(task["source_doc_id"])
+    else:
+        doc = await db.structured_docs.find_one({"_id": task["source_doc_id"]}, DOC_FIELDS)
     if doc is None:
         return {"doc_id": task["source_doc_id"], "doc_title": None, "doc_status": "missing",
                 "section_id": task.get("source_section_id"), "section_title": None}
@@ -31,11 +45,11 @@ async def _source(db: AsyncDatabase, task: dict) -> dict | None:
     }
 
 
-async def task_view(db: AsyncDatabase, task: dict, existing: bool = False) -> dict:
+async def task_view(db: AsyncDatabase, task: dict, existing: bool = False, docs: dict | None = None) -> dict:
     return {
         **{key: value for key, value in task.items() if key != "user_id"},
         "status": "trash" if task.get("deleted_at") else "active",
-        "source": await _source(db, task),
+        "source": await _source(db, task, docs),
         "existing": existing,
     }
 
@@ -168,17 +182,19 @@ async def list_account_tasks(db: AsyncDatabase, projects: dict, start: str | Non
     query: dict = {"project_id": {"$in": list(projects)}, "deleted_at": None}
     if start or end:
         query["date"] = {**({"$gte": start} if start else {}), **({"$lte": end} if end else {})}
-    cursor = db.tasks.find(query).sort([("date", 1), ("created_at", 1)])
+    found = await db.tasks.find(query).sort([("date", 1), ("created_at", 1)]).to_list(None)
+    docs = await _docs_for(db, found)
     return [
-        {**await task_view(db, task), "project_name": projects[task["project_id"]].get("name")}
-        async for task in cursor
+        {**await task_view(db, task, docs=docs), "project_name": projects[task["project_id"]].get("name")}
+        for task in found
     ]
 
 
 async def list_tasks(db: AsyncDatabase, project_id: ObjectId, status: str) -> list[dict]:
     query = {"project_id": project_id, "deleted_at": {"$ne": None} if status == "trash" else None}
-    cursor = db.tasks.find(query).sort([("date", 1), ("created_at", 1)])
-    return [await task_view(db, task) async for task in cursor]
+    found = await db.tasks.find(query).sort([("date", 1), ("created_at", 1)]).to_list(None)
+    docs = await _docs_for(db, found)
+    return [await task_view(db, task, docs=docs) for task in found]
 
 
 async def _get(db, project_id: ObjectId, task_id: str) -> dict:

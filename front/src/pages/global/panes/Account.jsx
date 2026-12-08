@@ -7,6 +7,7 @@ import { toast } from '../../../ui/overlay.jsx'
 import { Button, Input } from '../../../ui/kit.jsx'
 import Avatar from '../../../ui/Avatar.jsx'
 import { AVATARS } from '../avatars.js'
+import { settle } from '../../../data/sync.js'
 
 // 프로필 이미지 고르기 (640 창). 고르면 바로 적용하고 닫는다.
 function AvatarPicker({ current, onPick, onClose }) {
@@ -97,7 +98,7 @@ export default function Account() {
         d.user = { ...d.user, name: v }
       })
       setEditing(false)
-      setStatus({ text: '프로필을 저장했어요.' })
+      setStatus((await settle()) ? { text: '프로필을 저장했어요.' } : { tone: 'error', text: '프로필을 저장하지 못했어요. 잠시 후 다시 저장해 주세요.' })
     } catch (e) {
       setStatus({ tone: 'error', text: e.message })
     } finally {

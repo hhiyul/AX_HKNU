@@ -44,16 +44,19 @@ async def stop_running_runs(timeout: float = 5) -> None:
 
 
 async def ensure_indexes() -> None:
-    """중복을 막는 인덱스(같은 할 일 후보는 일정 하나, 문서 항목은 하나)는 init_db를 안 돌려도 시작할 때 만든다."""
+    """init_db의 인덱스를 모두 시작할 때 만든다(중복 요청·같은 이메일·같은 할 일 후보를 막는 고유 인덱스 포함).
+
+    하나가 실패해도(이미 겹친 자료가 있는 고유 인덱스 등) 나머지는 만든다.
+    """
     if not get_settings().mongo_details:
         return
-    try:
-        db = get_db()
-        for name in ("tasks", "doc_sections", "structured_docs", "products", "contacts", "task_registrations", "stock_records", "sns_posts", "ui_meta", "ai_suggestions", "run_events"):
-            for keys, options in init_db.INDEXES[name]:
+    db = get_db()
+    for name, indexes in init_db.INDEXES.items():
+        for keys, options in indexes:
+            try:
                 await db[name].create_index(keys, **options)
-    except Exception:
-        logger.exception("Could not create indexes at startup")
+            except Exception:
+                logger.exception("Could not create index %s %s at startup", name, keys)
 
 
 @asynccontextmanager
@@ -61,6 +64,8 @@ async def lifespan(_: FastAPI):
     # 다른 서버의 살아 있는 실행은 건드리지 않는다(60초 넘게 멈춘 것만).
     await reap_stale_runs()
     await ensure_indexes()
+    if get_settings().ai_provider == "demo":
+        logger.warning("AI_PROVIDER=demo: AI 채팅·수정안은 모의 답변만 돌려줍니다. 운영에서는 openai와 키를 설정하세요.")
     yield
     await stop_running_runs()
     await close_db()

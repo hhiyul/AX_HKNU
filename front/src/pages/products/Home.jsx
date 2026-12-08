@@ -9,6 +9,7 @@ import { go } from '../../lib/router.js'
 import { Metric, Photo, ProductRow, ProductTableHead, Summary } from './parts.jsx'
 import { STEPS, draftLink, firstTodo, optionLabel, productStats, relDay, sizeShort } from './model.js'
 import './products.css'
+import { settle } from '../../data/sync.js'
 
 const PURPOSE_KINDS = {
   펀딩: ['funding', 'story'],
@@ -82,7 +83,7 @@ export default function Home() {
   const saveMemo = async (text) => {
     await simulate(400)
     add('memos', { projectId: project.id, text })
-    toast('메모를 저장했어요.')
+    await settle('메모를 저장했어요.')
   }
 
   return (

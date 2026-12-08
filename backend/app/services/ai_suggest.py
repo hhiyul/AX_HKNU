@@ -17,6 +17,7 @@ from app.errors import AppError
 from app.services.ai_chat import DEFAULT_REASON, REASONS
 
 WINDOW = timedelta(minutes=10)
+MAX_OUTPUT_TOKENS = 3000
 MAX_PER_WINDOW = 40
 MAX_OUTPUT_CHARS = 6000
 
@@ -47,10 +48,15 @@ async def _brand(db: AsyncDatabase, project: dict) -> dict | None:
     return {key: brand.get(key) for key in BRAND_FIELDS if brand.get(key)}
 
 
-async def _check_rate(db: AsyncDatabase, user_id) -> None:
+async def _reserve(db: AsyncDatabase, log: dict):
+    """기록을 먼저 넣고 센다. 동시에 여러 요청이 와도 한도를 넘겨 통과하지 않는다."""
     since = datetime.now(timezone.utc) - WINDOW
-    if await db.ai_suggestions.count_documents({"user_id": user_id, "created_at": {"$gte": since}}) >= MAX_PER_WINDOW:
+    # 진행 중 표시는 기존 규칙에 있는 값으로 둔다(운영 DB 규칙을 바꾸지 않아도 되게).
+    row = await db.ai_suggestions.insert_one({**log, "status": "failed", "error": "IN_PROGRESS"})
+    if await db.ai_suggestions.count_documents({"user_id": log["user_id"], "created_at": {"$gte": since}}) > MAX_PER_WINDOW:
+        await db.ai_suggestions.delete_one({"_id": row.inserted_id})
         raise AppError(429, "SUGGEST_RATE_LIMITED", "AI 수정안을 짧은 시간에 많이 요청했어요. 10분쯤 뒤에 다시 시도해 주세요.")
+    return row.inserted_id
 
 
 def _demo_text(kind: str, text: str, context: list[dict]) -> str:
@@ -75,43 +81,48 @@ def _clean(text: str) -> str:
 
 
 async def suggest(db: AsyncDatabase, user_id, project: dict, body) -> dict:
-    await _check_rate(db, user_id)
     context = [{"label": c.label, "value": c.value} for c in body.context if c.value.strip()]
     runtime = get_runtime()
     started = datetime.now(timezone.utc)
     log = {"user_id": user_id, "project_id": project["_id"], "kind": body.kind, "field": body.field,
            "input_chars": len(body.text), "created_at": started}
-    if isinstance(runtime.provider, DemoProvider):
-        text = _demo_text(body.kind, body.text, context)
-        await db.ai_suggestions.insert_one({**log, "status": "demo", "output_chars": len(text)})
-        return {"text": text, "demo": True}
-
-    payload = {
-        "field": body.field,
-        "current_text": body.text,
-        "request": body.request or "이 뜻은 유지하고 더 자연스럽고 읽기 쉽게 정리해 주세요.",
-        "context": context,
-        "project": {"name": project.get("name"), "goal": project.get("goal")},
-        "brand": await _brand(db, project),
-        "creator": ((await db.users.find_one({"_id": user_id}, {"onboarding": 1})) or {}).get("onboarding"),
-    }
-    wire = {"model": runtime.model, "input": [
-        {"role": "developer", "content": INSTRUCTION.format(guide=KIND_GUIDE[body.kind])},
-        {"role": "user", "content": json.dumps(payload, ensure_ascii=False, default=str)},
-    ]}
-    parts, usage = [], None
+    ident = {"_id": await _reserve(db, log)}
+    outcome = {"status": "failed", "error": "INTERNAL"}
     try:
-        async for event in runtime.provider.stream(wire):
-            if event.get("type") == "delta":
-                parts.append(event["text"])
-            elif event.get("type") == "usage":
-                usage = {k: event.get(k) for k in ("input_tokens", "output_tokens", "total_tokens")}
-    except ProviderError as exc:
-        await db.ai_suggestions.insert_one({**log, "status": "failed", "error": exc.code})
-        raise AppError(502, exc.code, REASONS.get(exc.code, DEFAULT_REASON)) from None
-    text = _clean("".join(parts))
-    if not text:
-        await db.ai_suggestions.insert_one({**log, "status": "failed", "error": "EMPTY_OUTPUT"})
-        raise AppError(502, "EMPTY_OUTPUT", "수정안을 만들지 못했어요. 다시 시도해 주세요.")
-    await db.ai_suggestions.insert_one({**log, "status": "done", "output_chars": len(text), "usage": usage})
-    return {"text": text, "demo": False}
+        if isinstance(runtime.provider, DemoProvider):
+            text = _demo_text(body.kind, body.text, context)
+            outcome = {"status": "demo", "output_chars": len(text), "error": None}
+            return {"text": text, "demo": True}
+
+        payload = {
+            "field": body.field,
+            "current_text": body.text,
+            "request": body.request or "이 뜻은 유지하고 더 자연스럽고 읽기 쉽게 정리해 주세요.",
+            "context": context,
+            "project": {"name": project.get("name"), "goal": project.get("goal")},
+            "brand": await _brand(db, project),
+            "creator": ((await db.users.find_one({"_id": user_id}, {"onboarding": 1})) or {}).get("onboarding"),
+        }
+        # 결과는 MAX_OUTPUT_CHARS에서 자르므로 긴 출력은 비용만 든다.
+        wire = {"model": runtime.model, "max_output_tokens": MAX_OUTPUT_TOKENS, "input": [
+            {"role": "developer", "content": INSTRUCTION.format(guide=KIND_GUIDE[body.kind])},
+            {"role": "user", "content": json.dumps(payload, ensure_ascii=False, default=str)},
+        ]}
+        parts, usage = [], None
+        try:
+            async for event in runtime.provider.stream(wire):
+                if event.get("type") == "delta":
+                    parts.append(event["text"])
+                elif event.get("type") == "usage":
+                    usage = {k: event.get(k) for k in ("input_tokens", "output_tokens", "total_tokens")}
+        except ProviderError as exc:
+            outcome = {"status": "failed", "error": exc.code}
+            raise AppError(502, exc.code, REASONS.get(exc.code, DEFAULT_REASON)) from None
+        text = _clean("".join(parts))
+        if not text:
+            outcome = {"status": "failed", "error": "EMPTY_OUTPUT"}
+            raise AppError(502, "EMPTY_OUTPUT", "수정안을 만들지 못했어요. 다시 시도해 주세요.")
+        outcome = {"status": "done", "output_chars": len(text), "usage": usage, "error": None}
+        return {"text": text, "demo": False}
+    finally:
+        await db.ai_suggestions.update_one(ident, {"$set": outcome})

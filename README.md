@@ -241,7 +241,7 @@ flowchart LR
 <details>
 <summary><b>🔔 알림함 · ⚙️ 설정</b></summary>
 
-- **알림함**은 따로 저장하지 않고 할 일 · 재고 보충 · 멈춘 문서에서 모아 보여 줘요.
+- **알림함**은 오늘 할 일 · 기한 지난 할 일 · 재고 보충이 필요한 제품 · 검토가 필요한 문서에서 알림을 자동으로 만들어요. 설정 > 일반의 알림 스위치를 끄면 그 종류는 만들지 않아요. 조건이 풀리면(할 일을 끝냄, 재고를 채움) 안 읽은 알림은 사라지고, 읽은 알림은 기록으로 남아요.
 - **설정**: 이름 · 이메일 · 프로필 사진, 화면 테마(라이트·다크), 브랜드 정보 수정, 데이터 관리.
 
 </details>
@@ -321,6 +321,10 @@ flowchart LR
 
 - 새로 만든 항목은 화면 id(`tmp_…`)로 시작하고, 백엔드 id는 따로 들고 있어요. 새로고침하면 주소의 `tmp_` id를 백엔드 id로 바꿔 같은 화면을 열어요.
 - 불러올 때는 백엔드 값에 보조 저장소 사본을 덮어요. 더 최근 쪽을 써요.
+- **불러오기가 하나라도 실패하면** 빈 화면으로 시작하지 않고 '작업 공간을 불러오지 못했어요 · 다시 불러오기' 화면에서 멈춰요. 빈 값이 저장된 내용을 덮어쓰지 않게 하려고요.
+- **저장 버튼**은 실제로 백엔드에 저장될 때까지 기다렸다가 '저장했어요'를 띄워요. 서버가 거절하면(입력값 문제, 다른 곳에서 먼저 바뀜, 사진 업로드 실패 등) 화면 아래에 이유를 띄우고, 연결이 끊긴 경우는 잠시 뒤 다시 보내요.
+- 다시 보낼 때는 **항목마다 정해진 `Idempotency-Key`**(`ax:<종류>:<화면 id>`)를 붙여서, 응답을 못 받고 재시도해도 한 번만 저장돼요(제품·기록·입금·정산·일정·브랜드·프로젝트·대화·문서·SNS 글·참고 자료).
+- 목록(브랜드·프로젝트·참고 기록)은 100개씩 끝까지 이어 받아요. 문서는 항목 내용까지 한 번에 받아요(`/docs/with-sections`).
 - 데이터 모양은 [`front/src/data/README.md`](front/src/data/README.md)에 있어요.
 
 > [!NOTE]
@@ -432,7 +436,7 @@ docker compose run --rm --build backend python init_db.py
 
 > [!WARNING]
 > 더 이상 쓰지 않게 된 인덱스는 자동으로 지워지지 않아요. **DB에 직접 접속해서 지워야** 해요.
-> 중복을 막는 일부 인덱스(할 일, 문서 항목, 제품, 보조 저장소 등)는 서버가 시작할 때도 자동으로 만들어요.
+> `init_db.py`의 **인덱스는 모두** 서버가 시작할 때도 자동으로 만들어요(중복 요청·같은 이메일·같은 할 일 후보를 막는 고유 인덱스 포함). 하나가 실패해도 나머지는 만들고 로그에 남겨요. 컬렉션 규칙(validator)은 여전히 `init_db.py`로만 바뀌어요.
 
 ### 코드를 고친 뒤
 
@@ -468,7 +472,7 @@ docker compose -f docker-compose.aitest.yml down            # 끄기 (DB도 비�
 
 ## 테스트
 
-**백엔드** — 임시 로컬 MongoDB에서 433개 테스트를 돌려요.
+**백엔드** — 임시 로컬 MongoDB에서 557개 테스트를 돌려요.
 
 ```bash
 docker compose -f docker-compose.test.yml run --rm test-runner \
@@ -478,7 +482,7 @@ docker compose -f docker-compose.test.yml down
 
 > [!NOTE]
 > 연결 주소가 `test-mongo`가 아니면 테스트가 시작되지 않아서, 실수로 Atlas를 건드릴 일이 없어요.
-> Word/PDF 내보내기 등 일부 테스트는 Pandoc·LibreOffice가 있는 환경에서만 통과해요.
+> Word/PDF 내보내기 등 일부 테스트(13개)는 Pandoc·LibreOffice가 있는 환경에서만 통과해요. 없는 환경에서는 `main`에서도 같은 13개가 실패해요.
 
 **화면** — 문법 검사와 빌드로 확인해요.
 
@@ -687,7 +691,7 @@ backend/
 | 제작 · 판매 · 재고 | `POST /p/{id}/products/{product_id}/records`, `GET /p/{id}/stock-records` · `/sales`, `POST /p/{id}/sales/{record_id}/payments` |
 | 일정 | `GET·POST /p/{id}/tasks`, `PATCH·DELETE /p/{id}/tasks/{task_id}`, `POST .../restore`, `POST /p/{id}/tasks/registrations`, `GET .../registrations/{request_id}` |
 | 정산 | `GET·POST /p/{id}/ledger`, `PATCH·DELETE /p/{id}/ledger/{entry_id}`, `POST .../restore` |
-| 문서 | `GET /templates`, `GET·POST /p/{id}/docs`, `GET·PATCH·DELETE /p/{id}/docs/{doc_id}`, `PUT .../images`, `POST .../restore`, `GET .../preview` · `.../export/{fmt}` · `.../inspection` |
+| 문서 | `GET /templates`, `GET·POST /p/{id}/docs`, `GET /p/{id}/docs/with-sections`(목록+항목 내용), `GET·PATCH·DELETE /p/{id}/docs/{doc_id}`, `PUT .../images`, `POST .../restore`, `GET .../preview` · `.../export/{fmt}` · `.../inspection` |
 | SNS 글 | `GET·POST /p/{id}/sns-posts`, `GET·PUT·DELETE /p/{id}/sns-posts/{post_id}`, `POST .../regenerate` · `/restore` · `/task` |
 | AI 채팅 | `GET·POST /p/{id}/conversations`, `PATCH·DELETE .../{conversation_id}`, `POST .../restore`, `GET·PUT .../scope` |
 | AI 실행 | `POST /p/{id}/runs`, `GET /p/{id}/runs/{run_id}`, `GET .../stream` (SSE), `POST .../stop` |
@@ -736,7 +740,8 @@ backend/
 - 그사이 다른 탭이나 기기에서 바뀌었으면 409 `REVISION_CONFLICT`이고 아무것도 저장되지 않아요.
 
 **중복 요청 방지**
-- 저장 요청에 `Idempotency-Key` 헤더(요청마다 새로 만든 값)를 붙이면 같은 키는 한 번만 처리돼요. 다시 보내면 처음 결과를 그대로 돌려줘요. 기록은 7일 뒤 지워져요.
+- 저장 요청에 `Idempotency-Key` 헤더를 붙이면 같은 키는 한 번만 처리돼요. 다시 보내면 처음 결과를 그대로 돌려줘요. 기록은 7일 뒤 지워져요.
+- 새로 만드는 요청(제품·기록·입금·정산·일정·브랜드·프로젝트·대화·문서·SNS 글·연락처·글)이 모두 이 헤더를 받아요. 화면은 항목마다 같은 키를 써서 재시도해도 두 번 저장되지 않아요.
 
 **목록 조회** — 최신순이며 `?limit=`(기본 50, 최대 100)과 `?skip=`으로 나눠 받아요.
 
@@ -821,7 +826,13 @@ run_events                AI 실행 진행 사건 사본. 서버 여러 대일 �
 
 - **파일**: 20MB까지, 프로젝트당 20개. 사진만 있는 PDF는 AI가 글자를 읽지 못해요.
 - **제품 기록**: 고치거나 지울 수 없어요(재고 조정으로 바로잡아요).
-- **전체 작업 백업**: 설정 > 데이터 관리에서 zip으로 내려받고 되살려요. 되살리기는 **지금 없는 자료만** 다시 넣고, 있는 자료는 덮어쓰지 않아요(백업 시점으로 되돌리기가 아니에요). 백업은 200MB까지 올릴 수 있어요.
+- **전체 작업 백업**: 설정 > 데이터 관리에서 zip으로 내려받고 되살려요. 되살리기는 **지금 없는 자료만** 다시 넣고, 있는 자료는 덮어쓰지 않아요(백업 시점으로 되돌리기가 아니에요). 백업은 200MB(풀었을 때 600MB, 파일 5,000개)까지예요. **다른 계정의 자료를 가리키는 항목은 넣지 않고**(`rejected` 개수로 알려 줘요), 파일은 올릴 때와 같은 검사(형식·20MB·프로젝트당 20개)를 통과한 것만 되살려요.
+- **제품 사진**: 제품 하나에 20장까지. GIF는 움직임이 사라지지 않게 줄이지 않고 그대로 올려요.
+- **등록 조건**: 서버의 등록 조건(재료·제작 과정·기본 판매가)이 모자라면 서버와 화면 모두 '작성 중'으로 두고 빠진 항목을 안내해요.
+- **반복 일정**: 반복으로 만든 할 일은 한 묶음이에요. 반복을 바꾸면 같은 묶음의 뒤 날짜(안 끝낸 것)는 '삭제한 일정'으로 옮기고 새로 만들어요.
+- **AI 수정안 한도**: 10분에 40회. 동시에 여러 번 눌러도 한도를 넘지 않게 먼저 기록하고 세요.
+- **`AI_PROVIDER=demo`**: 서버가 시작할 때 '모의 답변만 돌려준다'는 경고를 로그에 남겨요. 운영에서는 `openai`와 키를 넣어 주세요.
+- **시연 도구**(예시 데이터로 되돌리기, 다음 저장 한 번 실패시키기)는 `VITE_DATA_MODE=demo`에서만 보여요. 실제 계정은 전체 백업을 써요.
 - **문서 검토의 차이·불일치**: 리워드 금액과 지금 판매가, 지운 제품·옵션, 소재·제작 과정 낱말, 목표금액과 비용 합계, 할인, 일정 순서, 지난 할 일을 봐요. 경고일 뿐 완료를 막지는 않아요.
 - **화면 자동 테스트**: 화면에 의존하지 않는 판단 기준만 `front/tests/`(`npm test`)에서 검사해요. 화면 자체는 lint·build와 직접 확인으로 검증해요.
 - **AI 실행**: 진행 사건을 DB(`run_events`)에도 남겨서, 서버를 여러 대로 늘려도 다른 서버가 스트림을 이어 보내요. 실행 자체는 시작한 서버에서만 돌아서 그 서버가 꺼지면 실행이 멈춰요.

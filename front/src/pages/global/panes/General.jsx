@@ -1,6 +1,6 @@
 // 설정 · 일반 (Figma 'GL / 일반'). 화면 테마 줄은 기존 앱의 기능이라 남겨 둔다.
 import { go, replace } from '../../../lib/router.js'
-import { update, useCurrent, useStore } from '../../../data/store.js'
+import { MODE, update, useCurrent, useStore } from '../../../data/store.js'
 import { applyTheme } from '../../../lib/theme.js'
 import { Button } from '../../../ui/kit.jsx'
 import { Act, Row, Sec, SwitchRow } from '../parts.jsx'
@@ -52,7 +52,11 @@ export default function General() {
         <Row label="기본 일정 보기" value="월간" desc="프로젝트의 할 일을 월간 캘린더에서 확인해요.">
           <Act onClick={() => go(project ? '/schedule?view=month' : '/workspace')}>일정 열기</Act>
         </Row>
-        <Row label="작업 저장" value="자동 저장" desc="입력한 내용은 현재 브라우저에 자동으로 저장돼요." />
+        <Row
+          label="작업 저장"
+          value="자동 저장"
+          desc={MODE === 'api' ? '입력한 내용은 로그인한 계정에 자동으로 저장돼요.' : '입력한 내용은 현재 브라우저에 자동으로 저장돼요.'}
+        />
         <Sec>알림</Sec>
         <SwitchRow
           title="일정 시작·마감 알림"
@@ -68,7 +72,7 @@ export default function General() {
         />
         <SwitchRow
           title="문서 검토 알림"
-          desc="확인이 필요한 문서와 AI 수정 제안을 알림함에서 모아봐요."
+          desc="검토가 필요한 문서를 알림함에서 모아봐요."
           on={on('notifyReview')}
           onChange={(v) => setSetting('notifyReview', v)}
         />

@@ -101,7 +101,7 @@ export default function Data() {
         {api ? (
           <>
             <Row label="저장 위치" value="내 계정" desc="로그인한 계정에 저장돼요. 다른 기기에서 로그인해도 같은 내용이 보여요." />
-            <Row label="작업 저장" value={pending ? '저장 중…' : '자동 저장'} desc="바꾼 내용은 바로 계정에 저장돼요.">
+            <Row label="작업 저장" value={pending ? '저장 중…' : '자동 저장'} desc="바꾼 내용은 바로 계정에 저장돼요. 저장하지 못하면 화면 아래에 안내가 떠요.">
               <Act onClick={reload}>다시 불러오기</Act>
             </Row>
           </>
@@ -138,25 +138,28 @@ export default function Data() {
             </Row>
           </>
         )}
-        <Sec>시연 도구</Sec>
-        <Row label="작업 데이터 내보내기" desc={api ? '내 계정의 작업 정보를 JSON 파일 하나로 내려받아요.' : '이 브라우저에 저장된 작업 정보를 JSON 파일 하나로 내려받아요.'}>
-          <Act onClick={download}>내려받기</Act>
-        </Row>
+        {/* 시연 도구는 예시(demo) 방식에서만. 실제 계정은 위의 전체 백업을 쓴다. */}
         {!api && (
-          <Row label="예시 데이터" desc="온결 공방 예시 계정의 처음 상태로 되돌려요. 바꾼 내용은 사라져요.">
-            <Act onClick={backToDemo}>예시 데이터로 되돌리기</Act>
-          </Row>
+          <>
+            <Sec>시연 도구</Sec>
+            <Row label="작업 데이터 내보내기" desc="이 브라우저에 저장된 작업 정보를 JSON 파일 하나로 내려받아요.">
+              <Act onClick={download}>내려받기</Act>
+            </Row>
+            <Row label="예시 데이터" desc="온결 공방 예시 계정의 처음 상태로 되돌려요. 바꾼 내용은 사라져요.">
+              <Act onClick={backToDemo}>예시 데이터로 되돌리기</Act>
+            </Row>
+            <SwitchRow
+              title="다음 저장 한 번 실패시키기"
+              desc="시연용이에요. 켜 두면 다음 저장 한 번이 실패해서, 저장하지 못했을 때의 안내와 다시 시도 화면을 미리 볼 수 있어요."
+              on={failNext}
+              onChange={(v) =>
+                update((d) => {
+                  d.demo = { ...(d.demo || {}), failNext: v }
+                })
+              }
+            />
+          </>
         )}
-        <SwitchRow
-          title="다음 저장 한 번 실패시키기"
-          desc="시연용이에요. 켜 두면 다음 저장 한 번이 실패해서, 저장하지 못했을 때의 안내와 다시 시도 화면을 미리 볼 수 있어요."
-          on={failNext}
-          onChange={(v) =>
-            update((d) => {
-              d.demo = { ...(d.demo || {}), failNext: v }
-            })
-          }
-        />
       </div>
     </div>
   )

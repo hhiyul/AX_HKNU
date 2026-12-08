@@ -168,6 +168,85 @@ async def test_backup_download_and_restore_adds_only_missing(client, login, db):
     assert other.json()["total_added"] == 0
 
 
+def _rezip(raw: bytes, edit=None, files=None, extra=None) -> bytes:
+    """내려받은 백업의 data.json·파일을 고쳐 다시 묶는다."""
+    from bson import json_util
+
+    out = io.BytesIO()
+    with zipfile.ZipFile(io.BytesIO(raw)) as src, zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as dst:
+        payload = json_util.loads(src.read("data.json"))
+        if edit:
+            edit(payload["collections"])
+        dst.writestr("data.json", json_util.dumps(payload))
+        for name in src.namelist():
+            if name.startswith("files/") and (files is None or name.removeprefix("files/") not in files):
+                dst.writestr(name, src.read(name))
+        for name, content in (files or {}).items():
+            if content is not None:
+                dst.writestr(f"files/{name}", content)
+        if extra:
+            extra(dst)
+    return out.getvalue()
+
+
+async def _restore(client, raw):
+    return await client.post("/backup/restore", files={"file": ("b.zip", raw, "application/zip")})
+
+
+async def test_restore_rejects_references_to_other_accounts(client, login, db):
+    await login(client)
+    victim = await make_project(client)
+    victim_id = ObjectId(victim["id"])
+
+    await login(client, email="b@test.com")
+    mine = await make_project(client)
+    raw = (await client.get("/backup")).content
+    await db.projects.delete_many({"_id": ObjectId(mine["id"])})
+
+    def edit(collections):
+        own = collections["projects"][0]
+        sneaky = {**own, "_id": ObjectId(), "brand_id": None, "note_ref": victim_id}
+        nested = {**own, "_id": ObjectId(), "extra": {"refs": [victim_id]}}
+        collections["projects"] = [own, sneaky, nested]
+
+    res = await _restore(client, _rezip(raw, edit))
+    assert res.status_code == 200, res.text
+    assert res.json()["rejected"] == 2 and res.json()["added"]["projects"] == 1
+    me = await db.users.find_one({"email": "b@test.com"})
+    assert await db.projects.count_documents({"user_id": me["_id"]}) == 1
+    assert await db.projects.count_documents({"note_ref": victim_id}) == 0
+
+
+async def test_restore_limits_unpacked_size_and_files(client, login, db, monkeypatch):
+    from app.services import backup
+
+    await login(client)
+    project = await make_project(client)
+    first = (await upload(client, project["id"], PNG, "a.png", "image/png")).json()["id"]
+    second = (await upload(client, project["id"], PNG, "b.png", "image/png")).json()["id"]
+    third = (await upload(client, project["id"], PNG, "c.png", "image/png")).json()["id"]
+    raw = (await client.get("/backup")).content
+    await db.assets.delete_many({})
+
+    # 머리에 적힌 크기를 믿지 않고 풀어 보며 막는다.
+    monkeypatch.setattr(backup, "MAX_DATA_BYTES", 100)
+    res = await _restore(client, raw)
+    assert res.status_code == 413 and res.json()["code"] == "BACKUP_TOO_LARGE"
+    monkeypatch.undo()
+    monkeypatch.setattr(backup, "MAX_UNPACKED_BYTES", 50_000)
+    res = await _restore(client, _rezip(raw, extra=lambda a: a.writestr("files/bomb", b"\0" * 100_000)))
+    assert res.status_code == 413
+    monkeypatch.undo()
+
+    # 형식이 다른 파일·없는 파일은 되살리지 않고, 프로젝트당 개수 한도를 지킨다.
+    monkeypatch.setattr(backup, "MAX_PROJECT_ASSETS", 1)
+    res = await _restore(client, _rezip(raw, files={second: b"MZ-not-image", third: None}))
+    assert res.status_code == 200, res.text
+    assert res.json()["added"]["assets"] == 1
+    assert [a["_id"] async for a in db.assets.find({}, {"_id": 1})] == [ObjectId(first)]
+    assert (await client.get(f"/assets/{first}/file")).content == PNG
+
+
 class _Cursor:
     def __init__(self, rows):
         self.rows = rows
@@ -220,3 +299,35 @@ async def test_run_events_batches_to_sink():
     await events.drain()
     assert [(r, e["seq"], e["content"]) for r, e in stored] == [(run_id, 1, "a"), (run_id, 2, "b"), (run_id, 3, "c")]
     assert events.knows(run_id) and not events.knows(str(ObjectId()))
+
+
+async def test_same_key_creates_once_for_tasks_ledger_brands_conversations(client, login, db):
+    await login(client)
+    project = await make_project(client)
+    base = f"/projects/{project['id']}"
+    cases = [
+        (f"{base}/tasks", {"title": "포장", "date": "2026-12-09", "repeat": "none"}, "tasks"),
+        (f"{base}/ledger", {"type": "expense", "title": "은사", "amount": 3000, "date": "2026-12-08"}, "ledger_entries"),
+        ("/brands", {"name": "달빛공방"}, "brands"),
+        (f"{base}/conversations", {"title": "새 대화"}, "conversations"),
+    ]
+    for url, body, coll in cases:
+        before = await db[coll].count_documents({})
+        headers = {"Idempotency-Key": f"ax:test:{coll}"}
+        first = await client.post(url, json=body, headers=headers)
+        assert first.status_code in (200, 201), (url, first.text)
+        again = await client.post(url, json=body, headers=headers)
+        assert again.json()["id"] == first.json()["id"], url
+        assert await db[coll].count_documents({}) == before + 1, url
+
+
+async def test_docs_with_sections_matches_detail(client, login):
+    await login(client)
+    project = await make_project(client)
+    base = f"/projects/{project['id']}/docs"
+    created = await client.post(base, json={"template_id": "funding", "title": "펀딩"})
+    assert created.status_code == 201, created.text
+    listed = (await client.get(f"{base}/with-sections")).json()
+    detail = (await client.get(f"{base}/{created.json()['id']}")).json()
+    assert len(listed) == 1 and listed[0]["sections"] == detail["sections"]
+    assert listed[0]["progress"] == detail["progress"]

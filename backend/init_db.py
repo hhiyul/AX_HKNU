@@ -364,6 +364,7 @@ INDEXES = {
         ([("user_id", ASCENDING), ("updated_at", DESCENDING)], {}),
         ([("brand_id", ASCENDING), ("created_at", DESCENDING)], {}),
         ([("chip_refs", ASCENDING)], {}),
+        ([("file_refs", ASCENDING)], {}),
     ],
     "assets": [
         ([("user_id", ASCENDING), ("created_at", DESCENDING)], {}),
@@ -376,6 +377,7 @@ INDEXES = {
     "tasks": [
         ([("project_id", ASCENDING), ("date", ASCENDING)], {}),
         ([("user_id", ASCENDING), ("date", ASCENDING)], {}),
+        ([("source_doc_id", ASCENDING)], {}),
         # 같은 AI 제안은 일정 하나만
         ([("user_id", ASCENDING), ("source_proposal_id", ASCENDING)],
          {"unique": True, "partialFilterExpression": {"source_proposal_id": {"$type": "objectId"}}}),

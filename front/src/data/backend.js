@@ -4,10 +4,22 @@ import { api, BASE } from '../api/client.js'
 import { DOC_STEPS } from './docSteps.js'
 import { stepBlocks } from '../pages/docs/lib.js'
 import { applyServer } from './store.js'
+import { toast } from '../ui/overlay.jsx'
 import { anyProjectId, assetIdOf, register, sid } from './sync.js'
 
 const ts = (iso) => Date.parse(iso || '') || 0
-const idem = () => ({ 'Idempotency-Key': crypto.randomUUID() })
+// 같은 항목을 다시 보내도(연결이 끊겨 재시도) 한 번만 저장되게, 항목의 화면 id로 키를 만든다.
+const idem = (key) => ({ 'Idempotency-Key': key ? `ax:${key}`.slice(0, 100) : crypto.randomUUID() })
+// 목록은 한 번에 100개까지 오므로, 모자랄 때까지 이어서 받는다(101번째부터 안 보이던 문제)
+async function allPages(path) {
+  const out = []
+  for (let skip = 0; skip < 10000; skip += 100) {
+    const page = await api(`${path}${path.includes('?') ? '&' : '?'}limit=100&skip=${skip}`)
+    out.push(...page)
+    if (page.length < 100) break
+  }
+  return out
+}
 const str = (v, max) => String(v ?? '').trim().slice(0, max)
 const DATE = /^\d{4}-\d{2}-\d{2}$/
 const isDate = (v) => typeof v === 'string' && DATE.test(v)
@@ -55,7 +67,7 @@ register('brands', {
   imageType: 'logo',
   defaults: () => ({ artist: '', fields: [], intro: '', story: '', customer: '', voice: '', keywords: [], logo: null, images: [], colors: [], channels: [], contact: '' }),
   async load() {
-    const list = await api('/brands?limit=100')
+    const list = await allPages('/brands')
     return list.map((b) => ({
       sid: b.id,
       updatedAt: ts(b.updated_at),
@@ -81,7 +93,7 @@ register('brands', {
   },
   view: (b) => brandBody(b),
   async create(b) {
-    const r = await api('/brands', { method: 'POST', body: brandBody(b) })
+    const r = await api('/brands', { method: 'POST', body: brandBody(b), headers: idem(`brand:${b.id}`) })
     await api(`/brands/${r.id}`, { method: 'PATCH', body: { status: 'completed' } })
     return { sid: r.id }
   },
@@ -110,7 +122,7 @@ register('projects', {
     return !!b && !b._sid && !b._local
   },
   async load() {
-    const list = await api('/projects?limit=100')
+    const list = await allPages('/projects')
     return list.map((p) => ({
       sid: p.id,
       updatedAt: ts(p.updated_at),
@@ -130,7 +142,7 @@ register('projects', {
   },
   view: (p) => projectBody(p),
   async create(p) {
-    const r = await api('/projects', { method: 'POST', body: projectBody(p) })
+    const r = await api('/projects', { method: 'POST', body: projectBody(p), headers: idem(`project:${p.id}`) })
     return { sid: r.id, patch: { _rev: r.revision } }
   },
   async update(p) {
@@ -172,7 +184,12 @@ async function putProduct(ctx, id, body, revision) {
     return await api(`${P(ctx)}/products/${id}`, { method: 'PUT', body: { ...body, revision } })
   } catch (e) {
     // 백엔드의 등록 조건(재료·제작 과정·기본 판매가)이 모자라면 백엔드에는 작성 중으로 둔다
-    if (e.code === 'PRODUCT_INCOMPLETE' && body.status === 'registered') return api(`${P(ctx)}/products/${id}`, { method: 'PUT', body: { ...body, status: 'draft', revision } })
+    // 화면에도 알린다: 문서에 고를 수 있는 '등록 완료' 제품이 되려면 빠진 정보를 채워야 한다.
+    if (e.code === 'PRODUCT_INCOMPLETE' && body.status === 'registered') {
+      const r = await api(`${P(ctx)}/products/${id}`, { method: 'PUT', body: { ...body, status: 'draft', revision } })
+      toast(`작성 중으로 저장했어요. ${e.message}`, { tone: 'error' })
+      return { ...r, downgraded: true }
+    }
     throw e
   }
 }
@@ -232,13 +249,13 @@ register('products', {
   view: (p) => productBody(p),
   async create(p, ctx) {
     const body = productBody(p)
-    let r = await api(`${P(ctx)}/products`, { method: 'POST', body: { ...body, status: 'draft' } })
+    let r = await api(`${P(ctx)}/products`, { method: 'POST', body: { ...body, status: 'draft' }, headers: idem(`product:${p.id}`) })
     if (body.status === 'registered') r = await putProduct(ctx, r.id, body, r.revision)
-    return { sid: r.id, patch: { _rev: r.revision } }
+    return { sid: r.id, patch: { _rev: r.revision, ...(r.downgraded ? { status: 'draft' } : {}) } }
   },
   async update(p, ctx) {
     const r = await putProduct(ctx, p._sid, productBody(p), p._rev)
-    return { _rev: r.revision }
+    return { _rev: r.revision, ...(r.downgraded ? { status: 'draft' } : {}) }
   },
 })
 
@@ -310,7 +327,7 @@ register('productRecords', {
       paid_amount: paid,
       paid_date: paid ? r.date : null,
     }
-    const res = await api(`/projects/${project._sid}/products/${p._sid}/records`, { method: 'POST', body, headers: idem() })
+    const res = await api(`/projects/${project._sid}/products/${p._sid}/records`, { method: 'POST', body, headers: idem(`rec:${r.id}`) })
     if (entry) applyServer((d) => void (d.ledger = d.ledger.map((l) => (l.id === entry.id ? { ...l, syncedDeposits: (l.deposits || []).map((x) => x.id) } : l))))
     if (res.product) applyServer((d) => void (d.products = d.products.map((x) => (x.id === p.id ? { ...x, _rev: res.product.revision } : x))))
     return { sid: res.record.id }
@@ -346,7 +363,7 @@ register('ledger', {
   },
   view: ledgerView,
   async create(e, ctx) {
-    const r = await api(`${P(ctx)}/ledger`, { method: 'POST', body: ledgerView(e), headers: idem() })
+    const r = await api(`${P(ctx)}/ledger`, { method: 'POST', body: ledgerView(e), headers: idem(`ledger:${e.id}`) })
     return { sid: r.id, patch: { _rev: r.revision } }
   },
   async update(e, ctx) {
@@ -367,6 +384,7 @@ register('ledger', {
     const rec = (ctx.state.productRecords || []).find((r) => r.id === e.recordId)
     if (!rec?._sid || rec._sid.includes('~')) return
     const synced = new Set(e.syncedDeposits || [])
+    let failure = null
     const todo = (e.deposits || []).filter((d) => !synced.has(d.id) && Number(d.amount) >= 1)
     if (!todo.length) return
     const project = ctx.state.projects.find((p) => p.id === (e.projectId || rec.projectId))
@@ -375,11 +393,14 @@ register('ledger', {
       await api(`/projects/${project._sid}/sales/${rec._sid}/payments`, {
         method: 'POST',
         body: { amount: Math.round(Number(d.amount)), date: isDate(d.date) ? d.date : today(), note: str(d.memo, 500) },
-        headers: idem(),
-      }).catch((err) => console.warn('[sync] 입금', err.code, err.message))
-      synced.add(d.id)
+        headers: idem(`pay:${d.id}`),
+      }).then(
+        () => synced.add(d.id),
+        (err) => (failure ||= err),
+      )
     }
     applyServer((dd) => void (dd.ledger = dd.ledger.map((l) => (l.id === e.id ? { ...l, syncedDeposits: [...synced] } : l))))
+    if (failure) throw Object.assign(failure, { surface: true })
   },
 })
 
@@ -412,7 +433,7 @@ register('tasks', {
   view: taskView,
   async create(t, ctx) {
     const v = taskView(t)
-    let r = await api(`${P(ctx)}/tasks`, { method: 'POST', body: { title: v.title, date: v.date, note: v.note, repeat: 'none' }, headers: idem() })
+    let r = await api(`${P(ctx)}/tasks`, { method: 'POST', body: { title: v.title, date: v.date, note: v.note, repeat: 'none' }, headers: idem(`task:${t.id}`) })
     if (v.done) r = await api(`${P(ctx)}/tasks/${r.id}`, { method: 'PATCH', body: { done: true, revision: r.revision } })
     return { sid: r.id, patch: { _rev: r.revision } }
   },
@@ -449,7 +470,7 @@ register('references', {
   defaults: () => ({ body: '', fileName: '', fileType: '', size: 0, contact: null, label: '', docIds: [], deletedAt: null }),
   local: (r) => (r.kind === 'record' ? !r.projectId || !str(r.title, 200) : r.kind === 'contact' ? !str(r.title || r.contact?.name, 200) : true),
   async load(ctx) {
-    const [records, contacts] = await Promise.all([api(`${P(ctx)}/items/record?limit=100`), api(`${P(ctx)}/contacts`)])
+    const [records, contacts] = await Promise.all([allPages(`${P(ctx)}/items/record`), api(`${P(ctx)}/contacts`)])
     return [
       ...records.map((x) => ({
         sid: x.key,
@@ -481,12 +502,12 @@ register('references', {
     const psid = projectSidFor(r, ctx.state)
     const v = refView(r)
     if (v.kind === 'record') {
-      const x = await api(`/projects/${psid}/items/record`, { method: 'POST', body: { title: v.title, content: v.content }, headers: idem() })
+      const x = await api(`/projects/${psid}/items/record`, { method: 'POST', body: { title: v.title, content: v.content }, headers: idem(`ref:${r.id}`) })
       return { sid: x.key, patch: { _rev: x.revision, _psid: psid } }
     }
     const { kind, ...body } = v
     void kind
-    const c = await api(`/projects/${psid}/contacts`, { method: 'POST', body })
+    const c = await api(`/projects/${psid}/contacts`, { method: 'POST', body, headers: idem(`contact:${r.id}`) })
     return { sid: c.id, patch: { _rev: c.revision, _psid: psid } }
   },
   async update(r) {
@@ -582,13 +603,14 @@ register('docs', {
   defaults: () => ({ purpose: '', productIds: [], steps: {}, step: 1, status: 'draft', review: {}, images: [], deletedAt: null }),
   local: (d) => !TEMPLATE[d.kind] && d.kind !== 'sns',
   async load(ctx) {
+    // 문서 목록과 항목 내용을 한 번에 받는다(문서마다 상세를 따로 부르지 않음)
     const [list, trash, sns, snsTrash] = await Promise.all([
-      api(`${P(ctx)}/docs`),
-      api(`${P(ctx)}/docs?status=trash`).catch(() => []),
+      api(`${P(ctx)}/docs/with-sections`),
+      api(`${P(ctx)}/docs/with-sections?status=trash`).catch(() => []),
       api(`${P(ctx)}/sns-posts`),
       api(`${P(ctx)}/sns-posts?status=trash`).catch(() => []),
     ])
-    const full = await Promise.all([...list, ...trash].map((x) => api(`${P(ctx)}/docs/${x.id}`)))
+    const full = [...list, ...trash]
     const docs = full.map((doc) => {
       const kind = KIND_OF[doc.template_id] || 'funding'
       const steps = {}
@@ -644,7 +666,7 @@ register('docs', {
       const r = await api(`${P(ctx)}/sns-posts`, {
         method: 'POST',
         body: { product_ids: (d.productIds || []).map(real).filter(Boolean), purpose: '제품 소개', generate: false, conversation_id: real(d.convId) },
-        headers: idem(),
+        headers: idem(`sns:${d.id}`),
       })
       const s = await api(`${P(ctx)}/sns-posts/${r.id}`, { method: 'PUT', body: { ...snsBody(d), revision: r.revision } })
       return { sid: r.id, patch: { _rev: s.revision } }
@@ -652,7 +674,7 @@ register('docs', {
     const doc = await api(`${P(ctx)}/docs`, {
       method: 'POST',
       body: { template_id: TEMPLATE[d.kind], title: str(d.title, 200) || '새 문서', product_ids: (d.productIds || []).map(real).filter(Boolean) },
-      headers: idem(),
+      headers: idem(`doc:${d.id}`),
     })
     const base = { _rev: doc.revision, _title: doc.title, _sections: sectionsOf(doc), _order: order(doc) }
     const patch = await syncDocSections({ ...d, _sid: doc.id }, ctx, { sections: base._sections, order: base._order, rev: base._rev, title: base._title })
@@ -692,7 +714,7 @@ register('conversations', {
   },
   view: (c) => ({ title: convTitle(c) }),
   async create(c, ctx) {
-    const r = await api(`${P(ctx)}/conversations`, { method: 'POST', body: { title: convTitle(c) } })
+    const r = await api(`${P(ctx)}/conversations`, { method: 'POST', body: { title: convTitle(c) }, headers: idem(`conv:${c.id}`) })
     return { sid: r.id, patch: { _rev: r.revision } }
   },
   async update(c, ctx) {

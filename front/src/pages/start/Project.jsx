@@ -8,6 +8,7 @@ import { Button } from '../../ui/kit.jsx'
 import { toast } from '../../ui/overlay.jsx'
 import { Choices, Dialog, MiniShell, TextField, temp, toggle } from './parts.jsx'
 import './start.css'
+import { settle } from '../../data/sync.js'
 
 const PURPOSES = ['펀딩', 'SNS 홍보', '전시']
 const RESULTS = ['상세페이지', 'SNS 글', '사업계획서', '일정']
@@ -218,7 +219,7 @@ export function ProjectNew() {
       const p = add('projects', { brandId: brand.id, ...toProject(d) })
       selectProject(p.id)
       temp.clear('project-new')
-      toast('프로젝트를 만들었어요.')
+      await settle('프로젝트를 만들었어요.')
       go('/home')
     } catch (e) {
       setSaving(false)
@@ -273,7 +274,7 @@ export function ProjectEdit() {
     try {
       await simulate(600)
       patch('projects', project.id, toProject(d))
-      toast('프로젝트 정보를 저장했어요.')
+      await settle('프로젝트 정보를 저장했어요.')
       go('/home')
     } catch (e) {
       setSaving(false)
