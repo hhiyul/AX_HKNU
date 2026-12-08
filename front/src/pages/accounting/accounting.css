@@ -361,12 +361,36 @@
     flex-basis: 100%;
     text-align: left;
   }
-  .ac-table {
-    overflow-x: auto;
+  /* 표는 카드 목록으로: 내역 한 줄, 그 아래 구분·날짜, 오른쪽에 금액·상태 */
+  .ac-tr--head {
+    display: none;
   }
-  .ac-tr {
-    min-width: 760px;
-    padding: 0 16px;
+  .ac-tr--row {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      'id id amount'
+      'kind date state';
+    row-gap: 6px;
+    column-gap: 12px;
+    min-height: 0;
+    padding: 14px 16px;
+  }
+  .ac-tr--row .ac-id {
+    grid-area: id;
+  }
+  .ac-tr--row .ac-amount {
+    grid-area: amount;
+    text-align: right;
+  }
+  .ac-tr--row .ac-kind {
+    grid-area: kind;
+  }
+  .ac-tr--row .ac-date {
+    grid-area: date;
+  }
+  .ac-tr--row .ac-state {
+    grid-area: state;
+    text-align: right;
   }
   .ac-actions {
     flex-wrap: wrap;
