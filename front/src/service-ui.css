@@ -1393,9 +1393,10 @@ button.card:hover {
   background: var(--ax-bg-surface, #fff);
 }
 .doc-table .doc-table-cell:focus-within,
-.doc-table select:focus-visible {
+.doc-table select:focus-visible,
+.doc-extra-rewards input:focus-visible {
   outline: 2px solid var(--ax-button-fg-accent, #461c18);
-  outline-offset: 1px;
+  outline-offset: -2px;
 }
 .doc-table input,
 .doc-table select {
@@ -1413,7 +1414,8 @@ button.card:hover {
   border-radius: 6px;
   background: var(--ax-bg-surface, #fff);
 }
-.doc-table input:focus {
+.doc-table .doc-table-cell input:focus,
+.doc-table .doc-table-cell input:focus-visible {
   outline: none;
 }
 .doc-table input::placeholder {

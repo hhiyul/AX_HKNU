@@ -248,9 +248,14 @@ textarea.native-field {
 .native-field::placeholder {
   color: #888;
 }
+/* 칸 안쪽에 한 겹만: 바깥으로 나가면 부모의 overflow에 잘리고, 안쪽 입력칸의 테두리와 겹친다 */
 .input-shell:focus-within {
   outline: 2px solid #461c18;
-  outline-offset: 1px;
+  outline-offset: -2px;
+}
+.input-shell .native-field:focus,
+.input-shell .native-field:focus-visible {
+  outline: none;
 }
 .native-choice[aria-pressed="true"] {
   outline: none !important;
