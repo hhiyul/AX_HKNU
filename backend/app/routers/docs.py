@@ -42,6 +42,12 @@ async def list_docs(status: str = Query("active", pattern="^(active|trash)$"), w
     return to_api(await structured_docs.list_docs(ws.db, ws.project_id, status))
 
 
+@router.get("/with-sections", response_model=list[schema.DocOut])
+async def list_docs_with_sections(status: str = Query("active", pattern="^(active|trash)$"), ws: Workspace = Depends()):
+    """목록과 항목 내용을 한 번에. 화면이 문서마다 상세를 따로 부르지 않게 한다."""
+    return to_api(await structured_docs.list_docs(ws.db, ws.project_id, status, with_sections=True))
+
+
 @router.post("", response_model=schema.DocOut, status_code=201)
 async def create_doc(body: schema.DocCreate, once: Once = Depends(), ws: Workspace = Depends()):
     """새 문서는 한 번만 만든다. 화면은 Idempotency-Key를 붙여 중복 클릭을 하나로 처리한다."""

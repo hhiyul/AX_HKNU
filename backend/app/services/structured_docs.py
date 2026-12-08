@@ -55,9 +55,10 @@ async def _sections(db: AsyncDatabase, doc_id: ObjectId) -> dict[str, dict]:
     return {s["section_id"]: s async for s in db.doc_sections.find({"doc_id": doc_id})}
 
 
-async def doc_view(db: AsyncDatabase, doc: dict, with_sections: bool = True) -> dict:
+async def doc_view(db: AsyncDatabase, doc: dict, with_sections: bool = True, stored: dict | None = None) -> dict:
     template = templates.get(doc["template_id"], doc["template_version"])
-    stored = await _sections(db, doc["_id"])
+    if stored is None:
+        stored = await _sections(db, doc["_id"])
     last = template.section(doc.get("last_section_id") or "")
     view = {
         **{key: value for key, value in doc.items() if key != "user_id"},
@@ -109,10 +110,15 @@ async def create_doc(db: AsyncDatabase, user_id: ObjectId, project_id: ObjectId,
     return await doc_view(db, doc)
 
 
-async def list_docs(db: AsyncDatabase, project_id: ObjectId, status: str) -> list[dict]:
+async def list_docs(db: AsyncDatabase, project_id: ObjectId, status: str, with_sections: bool = False) -> list[dict]:
     query = {"project_id": project_id, "deleted_at": {"$ne": None} if status == "trash" else None}
-    cursor = db.structured_docs.find(query).sort("updated_at", -1)
-    return [await doc_view(db, doc, with_sections=False) async for doc in cursor]
+    docs = await db.structured_docs.find(query).sort("updated_at", -1).to_list(None)
+    # 문서마다 따로 읽지 않고 항목을 한 번에 읽는다.
+    by_doc: dict = {d["_id"]: {} for d in docs}
+    if docs:
+        async for section in db.doc_sections.find({"doc_id": {"$in": list(by_doc)}}):
+            by_doc[section["doc_id"]][section["section_id"]] = section
+    return [await doc_view(db, doc, with_sections=with_sections, stored=by_doc[doc["_id"]]) for doc in docs]
 
 
 async def get_doc(db: AsyncDatabase, project_id: ObjectId, doc_id: str, active: bool = False) -> dict:
@@ -227,7 +233,7 @@ async def compose(db: AsyncDatabase, project_id: ObjectId, doc_id: str) -> dict:
     }
 
 
-IMAGE_TYPES = ("image/png", "image/jpeg", "image/webp")
+IMAGE_TYPES = ("image/png", "image/jpeg", "image/webp", "image/gif")
 
 
 async def save_images(db: AsyncDatabase, user_id: ObjectId, project_id: ObjectId, doc_id: str, images: list, revision: int) -> dict:

@@ -42,7 +42,7 @@ flowchart LR
 | 폴더 | 내용 |
 |---|---|
 | `src/api/` | 백엔드 호출. `client.js`(fetch·오류·`/api` 주소)와 도메인별 파일(auth, chat, docs, home, ledger, library, products, sns, tasks, workspace) |
-| `src/data/` | `store.js`(화면 데이터), `sync.js`(동기화), `backend.js`(어댑터), `docSteps.js`(문서 종류·단계), `seed*`(demo 예시 데이터) |
+| `src/data/` | `store.js`(화면 데이터), `sync.js`(동기화), `backend.js`(어댑터), `docSteps.js`(문서 종류·단계), `notify.js`(알림 만들기), `seed*`(demo 예시 데이터) |
 | `src/lib/` | `router.js`(해시 라우터), `session.jsx`, `theme.js`(라이트·다크), `image.js`(사진 줄이기) |
 | `src/ui/` | `Shell.jsx`(레일·메뉴·본문 틀), `kit.jsx`(공통 부품), `overlay.jsx`(창·알림), `ContextAi.jsx`(다른 화면의 AI 도움 패널), `ProfileMenu.jsx`, `Avatar.jsx` |
 | `src/styles/` | `tokens.css`(색·글꼴·간격 토큰), `hf.css`(공통 스타일) |

@@ -3,13 +3,15 @@
 //   <ContextAiPanel open={open} onClose={() => setOpen(false)}
 //     kind="product" | "sns" | "accounting" | "doc" | "schedule"
 //     title="제품 소개 다듬기" field="제품 소개" original={text}
-//     request="(선택) 요청 문장" suggest={(text) => '(선택) 수정안'}
+//     request="(선택) 요청 문장" projectId={store 프로젝트 id} context={[{ label, value }]}
 //     onApply={(newText) => ...} />
-// 실제 AI 대신 1~2초 뒤 예시 수정안을 보여 준다. demo.failNext면 한 번 실패한다.
+// 서버 AI(/projects/:id/ai/suggest)가 수정안을 만든다. demo 모드에서만 예시 수정안(suggest 또는 아래 예시)을 보여 준다.
+// 칸 바로 아래에 붙이는 작은 버전은 <InlineAi .../> (일정·정산 입력 창 안에서 쓴다).
 import { useEffect, useState } from 'react'
+import { Sparkles } from 'lucide-react'
 import { Drawer, toast } from './overlay.jsx'
 import { Button } from './kit.jsx'
-import { simulate } from '../data/store.js'
+import { aiSuggest } from '../api/ai.js'
 import '../pages/ai/ai.css'
 
 const KIND_LABEL = { product: '제품 기본 정보', sns: 'SNS 글', accounting: '정산', doc: '문서', schedule: '일정' }
@@ -51,28 +53,38 @@ function exampleSuggest(text, kind) {
   return s
 }
 
-export default function ContextAiPanel({ open, onClose, kind = 'doc', title = 'AI 도움', field, original, request, suggest, onApply }) {
+export default function ContextAiPanel({ open, onClose, kind = 'doc', title = 'AI 도움', field, original, request, suggest, onApply, projectId, context }) {
   const [phase, setPhase] = useState('request') // request · loading · compare · error
   const [draft, setDraft] = useState('')
+  const [why, setWhy] = useState('')
 
   // 열 때마다 요청 단계부터
   useEffect(() => {
     if (open) {
       setPhase('request')
       setDraft('')
+      setWhy('')
     }
   }, [open])
 
   const ask = async () => {
     setPhase('loading')
     try {
-      await simulate(1000 + Math.random() * 1000)
-    } catch {
+      const r = await aiSuggest({
+        projectId,
+        kind,
+        field: field || title,
+        text: original || '',
+        request: request || REQUESTS[kind],
+        context,
+        fallback: (t) => (suggest ? suggest(t) : exampleSuggest(t, kind)),
+      })
+      setDraft(r.text)
+      setPhase('compare')
+    } catch (e) {
+      setWhy(e?.message || '')
       setPhase('error')
-      return
     }
-    setDraft(suggest ? suggest(original || '') : exampleSuggest(original, kind))
-    setPhase('compare')
   }
 
   const apply = () => {
@@ -85,7 +97,7 @@ export default function ContextAiPanel({ open, onClose, kind = 'doc', title = 'A
     request: '지금 작성 중인 항목을 기준으로 문장을 정리할게요.',
     loading: '지금 작성 중인 항목을 기준으로 수정안을 만들고 있어요.',
     compare: '기존 글과 수정안을 비교하고, 반영할 내용을 골라 주세요.',
-    error: '초안을 만들지 못했어요. 다시 시도하거나 직접 작성할 수 있어요.',
+    error: `초안을 만들지 못했어요. ${why ? `${why} ` : ''}다시 시도하거나 직접 작성할 수 있어요.`,
   }[phase]
 
   return (
@@ -126,5 +138,64 @@ export default function ContextAiPanel({ open, onClose, kind = 'doc', title = 'A
         </div>
       </div>
     </Drawer>
+  )
+}
+
+// 입력 창 안에 붙는 작은 'AI 도움': 버튼 → 수정안 → 반영/닫기. 반영 뒤에는 그 창에서 저장해야 남는다.
+export function InlineAi({ kind, field, text, request, context, projectId, onApply, label = 'AI 도움', disabled }) {
+  const [phase, setPhase] = useState('idle') // idle · loading · compare · error
+  const [draft, setDraft] = useState('')
+  const [why, setWhy] = useState('')
+
+  const ask = async () => {
+    setPhase('loading')
+    try {
+      const r = await aiSuggest({ projectId, kind, field, text, request: request || REQUESTS[kind], context, fallback: (t) => exampleSuggest(t, kind) })
+      setDraft(r.text)
+      setPhase('compare')
+    } catch (e) {
+      setWhy(e?.message || '')
+      setPhase('error')
+    }
+  }
+
+  return (
+    <div className="cai-inline">
+      {phase !== 'compare' && (
+        <Button size="sm" icon={Sparkles} className="cai-inline__btn" loading={phase === 'loading'} disabled={disabled || phase === 'loading'} onClick={ask}>
+          {phase === 'error' ? '다시 시도' : label}
+        </Button>
+      )}
+      <p className="sr-only" role="status" aria-live="polite">
+        {phase === 'loading' ? `${field} 수정안을 만들고 있어요.` : phase === 'compare' ? `${field} 수정안이 준비됐어요.` : ''}
+      </p>
+      {phase === 'error' && (
+        <p className="cai-inline__err t-13r" role="alert">
+          수정안을 만들지 못했어요. {why}
+        </p>
+      )}
+      {phase === 'compare' && (
+        <div className="cai-inline__box">
+          <p className="t-13r c-secondary">AI 수정안 · {field}</p>
+          <p className="cai-inline__text t-14r">{draft}</p>
+          <div className="cai-inline__acts">
+            <Button
+              size="sm"
+              variant="primary"
+              onClick={() => {
+                onApply?.(draft)
+                setPhase('idle')
+                toast('수정안을 넣었어요. 저장해야 내용이 남아요.')
+              }}
+            >
+              반영
+            </Button>
+            <Button size="sm" onClick={() => setPhase('idle')}>
+              닫기
+            </Button>
+          </div>
+        </div>
+      )}
+    </div>
   )
 }

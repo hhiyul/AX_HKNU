@@ -8,7 +8,7 @@ from app.config import get_settings
 PNG = b"\x89PNG\r\n\x1a\n" + b"image-data"
 JPEG = b"\xff\xd8\xff" + b"image-data"
 WEBP = b"RIFF\x00\x00\x00\x00WEBP" + b"image-data"
-MAX_SIZE = 2097152
+MAX_SIZE = 20 * 1024 * 1024
 
 
 async def create_brand(client):

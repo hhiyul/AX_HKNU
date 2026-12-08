@@ -1,10 +1,12 @@
 // 기타 수입·지출 추가(AC-02~06) / 수정(AC-14·15) 팝업
 import { useRef, useState } from 'react'
 import { Button, Input, today } from '../../ui/kit.jsx'
-import { Modal, toast } from '../../ui/overlay.jsx'
+import { Modal } from '../../ui/overlay.jsx'
 import { add, patch, simulate } from '../../data/store.js'
 import { AcField, InlineStatus, TypeChoice } from './parts.jsx'
 import { amountText, dot, parseAmount, parseDate, won } from './ledger.js'
+import { InlineAi } from '../../ui/ContextAi.jsx'
+import { settle } from '../../data/sync.js'
 
 export default function RecordModal({ entry, projectId, onClose }) {
   const editing = !!entry
@@ -54,12 +56,11 @@ export default function RecordModal({ entry, projectId, onClose }) {
     const data = { type, title: title.trim(), amount: n, date: parseDate(date), memo: memo.trim() }
     if (editing) {
       patch('ledger', entry.id, data)
-      toast('기록을 저장했어요.')
     } else {
       add('ledger', { projectId, productId: null, optionLabel: '', deposits: [], ...data })
-      toast(`${type === 'income' ? '기타 수입' : '기타 지출'} ${won(n)}을 저장했어요.`)
     }
     onClose()
+    settle(editing ? '기록을 저장했어요.' : `${type === 'income' ? '기타 수입' : '기타 지출'} ${won(n)}을 저장했어요.`)
   }
 
   const top = errors.amount?.top || (!errors.amount && (errors.title || errors.date))
@@ -105,6 +106,20 @@ export default function RecordModal({ entry, projectId, onClose }) {
             />
           )}
         </AcField>
+        <InlineAi
+          kind="accounting"
+          field="내역"
+          label="AI로 내역 이름 정리"
+          text={title}
+          projectId={entry?.projectId || projectId}
+          disabled={saving || (!title.trim() && !memo.trim())}
+          context={[
+            { label: '구분', value: type === 'income' ? '기타 수입' : '기타 지출' },
+            { label: '금액', value: amount },
+            { label: '메모', value: memo },
+          ]}
+          onApply={(t) => (setTitle(t), clear('title'))}
+        />
         <AcField label="금액(원, 필수)" error={errors.amount?.hint}>
           {({ id, invalid, describedBy }) => (
             <Input

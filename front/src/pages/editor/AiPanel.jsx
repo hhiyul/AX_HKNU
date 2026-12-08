@@ -4,7 +4,7 @@ import { LoaderCircle } from 'lucide-react'
 import { Button } from '../../ui/kit.jsx'
 import { go } from '../../lib/router.js'
 
-export default function AiPanel({ step, code, messages, busy, onSend, onCompare, onTask }) {
+export default function AiPanel({ step, code, messages, busy, onSend, onCompare, onTask, onRetry }) {
   const [text, setText] = useState('')
   const end = useRef(null)
   useEffect(() => {
@@ -33,6 +33,17 @@ export default function AiPanel({ step, code, messages, busy, onSend, onCompare,
             <p key={i} className="ed-ai__user t-14r">
               {m.text}
             </p>
+          ) : m.error ? (
+            <div key={i} className="ed-ai__answer">
+              <p className="t-14r" role="alert">
+                {m.text}
+              </p>
+              <div className="ed-row8">
+                <Button variant="primary" disabled={busy} onClick={() => onRetry?.(m)}>
+                  다시 시도
+                </Button>
+              </div>
+            </div>
           ) : (
             <div key={i} className="ed-ai__answer">
               <div className="ed-ai__bubble">

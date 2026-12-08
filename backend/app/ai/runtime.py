@@ -2,7 +2,7 @@
 import asyncio
 from dataclasses import dataclass, field
 
-from app.ai.events import RunEvents
+from app.ai.events import RunEvents, store_events
 from app.ai.provider import DemoProvider, OpenAIProvider, make_provider
 from app.config import get_settings
 
@@ -23,7 +23,9 @@ def get_runtime() -> Runtime:
     global _runtime
     if _runtime is None:
         settings = get_settings()
-        _runtime = Runtime(make_provider(settings), model=settings.openai_model)
+        # DB가 있으면 사건을 run_events에도 남겨, 다른 서버가 받은 스트림 요청도 이어 보낼 수 있게 한다.
+        events = RunEvents(sink=store_events if settings.mongo_details else None)
+        _runtime = Runtime(make_provider(settings), events=events, model=settings.openai_model)
     return _runtime
 
 

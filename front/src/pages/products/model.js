@@ -180,7 +180,9 @@ export function saveRecords(product, type, { date, memo, rows, reason, direction
     d.productRecords = d.productRecords || []
     const codes = d.productRecords.map((r) => r.code)
     const ledgerCodes = (d.ledger || []).map((l) => l.code)
-    for (const row of rows) {
+    // 일부 입금은 옵션별로 나누되, 반올림 차이는 마지막 줄에 몰아 합이 입력 금액과 같게 한다
+    let paidLeft = payment === 'partial' ? Math.round(toNum(paid)) : 0
+    rows.forEach((row, i) => {
       const o = product.options.find((x) => x.id === row.optionId)
       const rec = {
         id: uid('rec'),
@@ -205,7 +207,9 @@ export function saveRecords(product, type, { date, memo, rows, reason, direction
         const lcode = nextCode(ledgerCodes, 'A', date)
         ledgerCodes.push(lcode)
         // 일부 입금은 입력한 금액을 옵션별 판매 금액 비율로 나눈다
-        const deposit = payment === 'paid' ? amount : payment === 'partial' ? Math.min(amount, Math.round(amount * paidRatio)) : 0
+        const share = i === rows.length - 1 ? paidLeft : Math.round(amount * paidRatio)
+        const deposit = payment === 'paid' ? amount : payment === 'partial' ? Math.max(0, Math.min(amount, share, paidLeft)) : 0
+        if (payment === 'partial') paidLeft -= deposit
         d.ledger = [
           ...(d.ledger || []),
           {
@@ -229,7 +233,7 @@ export function saveRecords(product, type, { date, memo, rows, reason, direction
         rec.ledgerId = ledgerId
       }
       d.productRecords.push(rec)
-    }
+    })
     syncTotals(d, product.id)
     const p = d.products.find((x) => x.id === product.id)
     if (p) touchRecent(d, p, `${TYPE_LABEL[type]} 기록`)

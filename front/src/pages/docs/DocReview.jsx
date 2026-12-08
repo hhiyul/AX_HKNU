@@ -8,6 +8,7 @@ import { go } from '../../lib/router.js'
 import { DOC_KINDS } from '../../data/docSteps.js'
 import { Footer, Pick, Summary } from './parts.jsx'
 import { reviewState } from './lib.js'
+import { consistency } from './consistency.js'
 import { Missing } from './DocManage.jsx'
 import './docs.css'
 
@@ -37,6 +38,7 @@ const join = (xs) => xs.map((x) => x.name).join(' · ')
 
 function Review({ doc }) {
   const tasks = useStore((s) => alive(s.tasks)).filter((t) => t.source?.kind === 'doc' && t.source?.id === doc.id)
+  const products = useStore((s) => alive(s.products))
   const [cat, setCat] = useState(null)
   const [modal, setModal] = useState(null) // 'blocked' | 'tasks'
   const r = reviewState(doc)
@@ -44,7 +46,11 @@ function Review({ doc }) {
   const done = doc.status === 'done'
   const pending = r.missing.length + r.unsure.length + r.toCheck.length
   const optSkip = r.canComplete && r.optEmpty.length > 0
-  const counts = { missing: r.missing.length, diff: 0, money: 0, unsure: r.unsure.length }
+  const issues = consistency(doc, { products, tasks, today: today(), stepLabels: Object.fromEntries(r.items.map((x) => [x.label, x.key])) })
+  const issuesOf = (key, c) => issues.filter((x) => x.step === key && (!c || x.cat === c))
+  // 단계를 알 수 없는 문제(예: 지난 할 일)는 분류를 고르면 맨 위에 따로 보여 준다
+  const loose = issues.filter((x) => !x.step || !r.items.some((it) => it.key === x.step))
+  const counts = { missing: r.missing.length, diff: issues.filter((x) => x.cat === 'diff').length, money: issues.filter((x) => x.cat === 'money').length, unsure: r.unsure.length }
 
   const heading = r.canComplete
     ? optSkip
@@ -83,7 +89,9 @@ function Review({ doc }) {
       ? `직접 확인하지 않은 항목 ${r.toCheck.length}개가 남아 있어요.`
       : '확인할 정보가 남아 있어 완료할 수 없어요.'
 
-  const shown = cat ? r.items.filter((x) => x.state === cat) : r.items
+  const byIssue = cat === 'diff' || cat === 'money'
+  const shown = byIssue ? r.items.filter((x) => issuesOf(x.key, cat).length) : cat ? r.items.filter((x) => x.state === cat) : r.items
+  const looseShown = byIssue ? loose.filter((x) => x.cat === cat) : []
   const editPath = (x) => (doc.kind === 'sns' ? `/sns/${doc.id}` : `/docs/${doc.id}/edit/${x.i + 1}`)
 
   function toggle(x) {
@@ -111,9 +119,26 @@ function Review({ doc }) {
         </div>
 
         <div className="dc-stack">
-          {shown.length === 0 && (
+          {shown.length === 0 && looseShown.length === 0 && (
             <div className="dc-review">
               <p className="t-16r">이 분류에 해당하는 항목이 없어요.</p>
+            </div>
+          )}
+          {looseShown.length > 0 && (
+            <div className="dc-review">
+              <div className="dc-stack dc-gap-8 dc-grow">
+                <strong className="t-18s">연결한 할 일</strong>
+                <ul className="dc-issues">
+                  {looseShown.map((x, i) => (
+                    <li key={i} className="t-14r">
+                      {x.text}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+              <div className="dc-review__acts">
+                <Button onClick={() => go('/schedule?view=list')}>일정 보기</Button>
+              </div>
             </div>
           )}
           {shown.map((x) => {
@@ -126,6 +151,15 @@ function Review({ doc }) {
                     {x.code} · {x.name} ({x.required ? '필수' : '선택'})
                   </strong>
                   <span className="t-14r">{row.desc}</span>
+                  {issuesOf(x.key).length > 0 && (
+                    <ul className="dc-issues" aria-label="확인할 차이">
+                      {issuesOf(x.key, byIssue ? cat : null).map((it, i) => (
+                        <li key={i} className="t-14r">
+                          {it.cat === 'diff' ? '원본 정보 차이' : '일정·금액'} · {it.text}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                 </div>
                 <span className="dc-review__state">{row.state}</span>
                 <div className="dc-review__acts">

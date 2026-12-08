@@ -10,6 +10,7 @@ import { go, replace } from '../../lib/router.js'
 import { Footer, Photo, PhotoAddModal, StepBar, Summary, photoCaption } from './parts.jsx'
 import { buildOptions, firstTodo, optionLabel, registerProduct, stepDone, toNum } from './model.js'
 import './products.css'
+import { settle } from '../../data/sync.js'
 
 // 단계별 필수 항목: [키, 이름, 안내 문구]
 const NEEDS = {
@@ -150,7 +151,7 @@ export default function Register({ params, query }) {
     try {
       await simulate(700)
       registerProduct(draftId)
-      toast(`${p.name}을 등록했어요.`)
+      await settle(`${p.name}을 등록했어요.`)
       go(`/chat?product=${draftId}`)
     } catch (e) {
       setSaving(false)
@@ -275,7 +276,7 @@ function StepBasic({ p, set, errText }) {
         )}
       </Field>
 
-      {adding && <PhotoAddModal onClose={() => setAdding(false)} onAdd={(urls) => set({ photos: [...photos, ...urls] })} />}
+      {adding && <PhotoAddModal count={photos.length} onClose={() => setAdding(false)} onAdd={(urls) => set({ photos: [...photos, ...urls] })} />}
       <ContextAiPanel
         open={ai}
         onClose={() => setAi(false)}
@@ -283,6 +284,12 @@ function StepBasic({ p, set, errText }) {
         title="제작 의도 다듬기"
         field="제작 의도"
         original={p.summary}
+        projectId={p.projectId}
+        context={[
+          { label: '제품 이름', value: p.name },
+          { label: '소재', value: p.material },
+          { label: '제작 과정', value: p.process },
+        ]}
         onApply={(text) => {
           set({ summary: text })
           setAi(false)

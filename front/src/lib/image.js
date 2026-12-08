@@ -4,6 +4,11 @@ export function shrinkImage(file, { max = 1200, quality = 0.82 } = {}) {
     const reader = new FileReader()
     reader.onerror = () => reject(new Error('read'))
     reader.onload = () => {
+      // GIF는 줄이면 움직임이 사라지므로 그대로 둔다(서버가 20MB까지 받는다)
+      if (file.type === 'image/gif') {
+        if (file.size > 20 * 1024 * 1024) return reject(new Error('too-large'))
+        return resolve(reader.result)
+      }
       const img = new Image()
       img.onerror = () => reject(new Error('image'))
       img.onload = () => {

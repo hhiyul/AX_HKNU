@@ -1,10 +1,11 @@
 // 입금 추가(AC-08) · 입금액 오류(AC-09) 팝업
 import { useRef, useState } from 'react'
 import { Button, Input, today } from '../../ui/kit.jsx'
-import { Modal, toast } from '../../ui/overlay.jsx'
+import { Modal } from '../../ui/overlay.jsx'
 import { patch, simulate, uid } from '../../data/store.js'
 import { AcField, InlineStatus } from './parts.jsx'
 import { amountText, dot, parseAmount, parseDate, received, remaining, won } from './ledger.js'
+import { settle } from '../../data/sync.js'
 
 export default function PaymentModal({ sale, heading, onClose }) {
   const left = remaining(sale)
@@ -49,8 +50,8 @@ export default function PaymentModal({ sale, heading, onClose }) {
     patch('ledger', sale.id, (x) => ({
       deposits: [...(x.deposits || []), { id: uid('dep'), amount: n, date: parseDate(date), memo: '' }],
     }))
-    toast(`입금 ${won(n)}을 추가했어요.`)
     onClose()
+    settle(`입금 ${won(n)}을 추가했어요.`)
   }
 
   const top = errors.amount?.top || (!errors.amount && errors.date)

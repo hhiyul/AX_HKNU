@@ -12,7 +12,7 @@ from app.services.store import get_owned_asset
 from app.storage import file_path
 
 router = APIRouter(prefix="/assets", tags=["assets"])
-INLINE_TYPES = {"image/png", "image/jpeg", "image/webp"}
+INLINE_TYPES = {"image/png", "image/jpeg", "image/webp", "image/gif"}
 
 # 여기는 올린 파일만 다룬다. 기획 산출물(문서)은 /projects/{id}/items/document 에 있다.
 

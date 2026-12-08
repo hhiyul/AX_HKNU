@@ -22,7 +22,7 @@
 // ctx = { state, sid(id), item, projectSid, brandSid }
 import { api, ApiError, BASE } from '../api/client.js'
 import { toast } from '../ui/overlay.jsx'
-import { applyServer, freshSignedOut, getState, MODE, replaceState, setFlusher, setWriteHook } from './store.js'
+import { applyServer, flush, freshSignedOut, getState, MODE, replaceState, setFlusher, setWriteHook } from './store.js'
 import { emptySeed } from './seed.js'
 
 const ORDER = []
@@ -81,7 +81,7 @@ const kMeta = new Map() // coll:id → 보조 저장소 사본 JSON
 const kMetaKey = new Map() // coll:id → 보조 저장소 키
 const failed = new Map() // coll:id:kind → 실패한 시점의 값(같은 값이면 다시 보내지 않음)
 let kUser = null // 보조 저장소의 사용자 상태 JSON
-let kProfile = null // { name, theme, avatar }
+let kProfile = null // { name, theme, avatar, onboarding }
 
 function resetKnown() {
   for (const m of [sidMap, kServer, kDeleted, kMeta, kMetaKey, failed]) m.clear()
@@ -203,6 +203,8 @@ function nextOp() {
     if (theme && theme !== kProfile.theme && ['light', 'dark', 'system'].includes(theme) && !skip('user', 'theme', theme))
       return { kind: 'profile', field: 'theme', sig: theme }
     if ((u.avatar || null) !== kProfile.avatar && !skip('user', 'avatar', u.avatar || '')) return { kind: 'profile', field: 'avatar', sig: u.avatar || '' }
+    const onb = onboardingBody(s.session?.onboarding)
+    if (onb && J(onb) !== kProfile.onboarding && !skip('user', 'onboarding', J(onb))) return { kind: 'profile', field: 'onboarding', sig: J(onb) }
   }
 
   for (const coll of ORDER) {
@@ -265,6 +267,8 @@ function userState(s) {
     currentBrandId: s.currentBrandId,
     recent: s.recent || [],
     phone: s.user?.phone || '',
+    // 예시 프로필 이미지(preset:01 등)는 서버 사진이 아니라 여기에 남긴다
+    avatarPreset: s.user?.avatar?.startsWith('preset:') ? s.user.avatar : null,
   })
 }
 
@@ -312,6 +316,7 @@ async function execute(op) {
     } catch (e) {
       uploadFailed.add(op.url)
       console.warn('[sync] upload', e)
+      reportFailure(e, `사진을 올리지 못했어요. ${e.message || ''} 다른 사진으로 다시 올려 주세요.`.trim())
     }
     return
   }
@@ -324,6 +329,7 @@ async function execute(op) {
         // 백엔드가 받을 수 없는 값이면 이 항목은 보조 저장소에만 둔다
         console.warn('[sync] create → 보조 저장소에만', op.coll, e.code, e.message)
         patchItem(op.coll, item.id, () => ({ _local: true }))
+        reportFailure(e, `서버에 저장하지 못해 계정 보조 저장소에만 두었어요. ${e.message || ''}`.trim())
         return
       }
       throw e
@@ -367,10 +373,19 @@ async function execute(op) {
     const oldKey = kMetaKey.get(k)
     if (oldKey && oldKey !== op.metaKey) await api(`/ui-meta/${op.coll}/${oldKey}`, { method: 'DELETE' })
     await api(`/ui-meta/${op.coll}/${op.metaKey}`, { method: 'PUT', body: { data: op.data } })
-    kMeta.set(k, op.sig)
     kMetaKey.set(k, op.metaKey)
+    // 뒤따르는 저장(판매 입금 등)이 실패하면 표시를 남기지 않아 다음에 다시 보낸다
     if (a.afterMeta) await a.afterMeta(findItem(op.coll, item.id) || item, ctxFor(item))
+    kMeta.set(k, op.sig)
   }
+}
+
+// 시작하기에서 고른 값(창작 분야·활동 단계·처음 할 일)은 계정 정보에 저장한다
+function onboardingBody(o) {
+  if (!o) return null
+  const pick = (v, n) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, n) : null)
+  const body = { field: pick(o.field, 40), status: pick(o.status, 40), goal: pick(o.goal, 60) }
+  return body.field || body.status || body.goal ? body : null
 }
 
 async function execProfile(op) {
@@ -382,6 +397,9 @@ async function execProfile(op) {
     const theme = getState().settings.theme
     await api('/profile', { method: 'PATCH', body: { theme } })
     kProfile.theme = theme
+  } else if (op.field === 'onboarding') {
+    await api('/profile', { method: 'PATCH', body: { onboarding: JSON.parse(op.sig) } })
+    kProfile.onboarding = op.sig
   } else if (op.field === 'avatar') {
     const v = u.avatar || null
     if (!v) {
@@ -396,6 +414,8 @@ async function execProfile(op) {
       kProfile.avatar = url
       applyServer((d) => void (d.user = { ...d.user, avatar: url }))
     } else {
+      // 예시 이미지를 고르면 예전에 올린 사진을 지워 다시 로그인해도 예시 이미지가 보이게 한다
+      if (kProfile.avatar && !kProfile.avatar.startsWith('preset:')) await api('/profile/photo', { method: 'DELETE' })
       kProfile.avatar = v
     }
   }
@@ -409,6 +429,29 @@ let errorSeq = 0
 let lastError = null
 let offlineToast = false
 const idleWaiters = []
+let lastToast = { text: '', at: 0 }
+
+// 다시 보내도 소용없는 실패(서버가 거절함): 화면에 알리고, 기다리던 저장(flush)도 실패로 끝낸다
+function reportFailure(err, text) {
+  errorSeq += 1
+  lastError = err
+  const now = Date.now()
+  if (text === lastToast.text && now - lastToast.at < 4000) return
+  lastToast = { text, at: now }
+  toast(text, { tone: 'error' })
+}
+
+// 저장 버튼 뒤: 실제로 저장될 때까지 기다렸다가 성공일 때만 완료 안내를 띄운다.
+// 실패 안내는 쓰기 줄이 이미 띄웠으므로 여기서는 false만 돌려준다.
+export async function settle(okText) {
+  try {
+    await flush()
+  } catch {
+    return false
+  }
+  if (okText) toast(okText)
+  return true
+}
 
 function schedule(delay = 350) {
   if (timer) clearTimeout(timer)
@@ -442,10 +485,11 @@ async function pump() {
         if (err instanceof ApiError && err.status > 0 && err.status < 500) {
           failed.set(op.kind === 'profile' ? `user:${op.field}` : `${k}:${op.kind}`, op.sig)
           console.warn('[sync]', op.kind, op.coll || op.field, err.code, err.message)
-          if (err.status === 409 && op.coll) reloadColl(op.coll).catch(() => {})
-          else if (op.kind !== 'meta') {
-            errorSeq += 1
-            lastError = err
+          if (err.status === 409 && op.coll) {
+            reloadColl(op.coll).catch(() => {})
+            reportFailure(err, '다른 곳에서 먼저 바뀐 내용이 있어 최신 내용으로 다시 불러왔어요. 확인하고 다시 저장해 주세요.')
+          } else if (op.kind !== 'meta' || err.surface) {
+            reportFailure(err, `저장하지 못했어요. ${err.message || ''}`.trim())
           }
           continue
         }
@@ -493,7 +537,7 @@ async function loadMeta() {
   return out
 }
 
-async function loadCollection(coll, state, meta) {
+async function loadCollection(coll, state, meta, failures = []) {
   const a = adapters[coll]
   let entries = []
   if (a.load) {
@@ -506,6 +550,7 @@ async function loadCollection(coll, state, meta) {
             .map((p) =>
               a.load({ ...ctxBase, project: p, projectSid: p._sid }).catch((e) => {
                 console.warn('[sync] load', coll, p._sid, e)
+                if (!(e instanceof ApiError && e.status === 404)) failures.push(e)
                 return []
               }),
             ),
@@ -515,6 +560,7 @@ async function loadCollection(coll, state, meta) {
       } else entries = await a.load(ctxBase)
     } catch (e) {
       console.warn('[sync] load', coll, e)
+      failures.push(e)
     }
   }
   const metas = meta[coll] || {}
@@ -588,8 +634,17 @@ const mapUser = (u, extra = {}) => ({
   phone: extra.phone || '',
 })
 
+let lastRawUser = null
+
+// 불러오기가 실패해 멈춘 화면에서 '다시 불러오기'
+export function retryLoad() {
+  if (lastRawUser) return startSession(lastRawUser)
+}
+
 export async function startSession(rawUser) {
+  lastRawUser = rawUser
   resetKnown()
+  const failures = []
   const base = emptySeed({})
   const user = mapUser(rawUser)
   replaceState({
@@ -603,31 +658,38 @@ export async function startSession(rawUser) {
     meta = await loadMeta()
   } catch (e) {
     console.warn('[sync] ui-meta', e)
+    failures.push(e)
   }
   const us = meta._user?.state?.data || {}
   let state = getState()
   const loaded = {}
   for (const coll of ORDER.filter((c) => adapters[c].scope !== 'project')) {
-    const rows = await loadCollection(coll, state, meta)
+    const rows = await loadCollection(coll, state, meta, failures)
     loaded[coll] = rows
     state = { ...state, [coll]: rows.map((r) => r.item) }
   }
   await Promise.all(
     ORDER.filter((c) => adapters[c].scope === 'project').map(async (coll) => {
-      loaded[coll] = await loadCollection(coll, state, meta)
+      loaded[coll] = await loadCollection(coll, state, meta, failures)
     }),
   )
   for (const coll of ORDER) {
     const a = adapters[coll]
     if (a.finalize && loaded[coll]) a.finalize(loaded[coll].map((r) => r.item), { ...state, ...Object.fromEntries(Object.entries(loaded).map(([c, rows]) => [c, rows.map((r) => r.item)])) })
   }
+  // 일부라도 못 불러왔으면 빈 화면으로 시작하지 않는다(빈 값이 저장돼 있던 내용을 덮어쓰지 않게)
+  if (failures.length) {
+    if (failures.some((e) => e instanceof ApiError && e.status === 401)) return
+    applyServer((d) => void (d.sync = { status: 'failed', pending: 0, error: failures[0]?.message || null }))
+    return
+  }
   for (const [coll, rows] of Object.entries(loaded)) rememberLoaded(coll, rows)
   applyServer((d) => {
     for (const [coll, rows] of Object.entries(loaded)) d[coll] = rows.map((r) => r.item)
-    d.user = { ...d.user, phone: us.phone || '' }
+    d.user = { ...d.user, phone: us.phone || '', avatar: d.user.avatar || us.avatarPreset || null }
     if (us.settings) d.settings = { ...d.settings, ...us.settings }
     if (rawUser.theme) d.settings = { ...d.settings, theme: rawUser.theme }
-    d.session = { ...d.session, onboarding: us.onboarding || undefined }
+    d.session = { ...d.session, onboarding: rawUser.onboarding || us.onboarding || undefined }
     d.recent = us.recent || []
     const projects = d.projects.filter((p) => !p.deletedAt)
     d.currentProjectId = projects.some((p) => p.id === us.currentProjectId) ? us.currentProjectId : null
@@ -638,7 +700,8 @@ export async function startSession(rawUser) {
   const now = getState()
   for (const coll of ORDER) rememberMeta(coll, now[coll] || [], now)
   kUser = meta._user?.state ? J(userState(now)) : null
-  kProfile = { name: now.user.name, theme: rawUser.theme || 'system', avatar: now.user.avatar }
+  const savedOnb = onboardingBody(rawUser.onboarding)
+  kProfile = { name: now.user.name, theme: rawUser.theme || 'system', avatar: now.user.avatar, onboarding: savedOnb ? J(savedOnb) : null }
   schedule(50)
 }
 

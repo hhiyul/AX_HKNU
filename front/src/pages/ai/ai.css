@@ -1276,6 +1276,41 @@
   gap: 16px;
 }
 
+/* 입력 창 안의 작은 'AI 도움' (InlineAi) */
+.cai-inline {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  word-break: keep-all;
+}
+.cai-inline__err {
+  margin: 0;
+  color: var(--ax-text-accent);
+}
+.cai-inline__box {
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 16px;
+  border: 1px solid var(--ax-border-subtle);
+  border-radius: 8px;
+  background: var(--ax-bg-subtle);
+}
+.cai-inline__box p {
+  margin: 0;
+}
+.cai-inline__text {
+  white-space: pre-wrap;
+  color: var(--ax-text-primary);
+  line-height: 1.7;
+}
+.cai-inline__acts {
+  display: flex;
+  gap: 8px;
+}
+
 .ai-files {
   display: flex;
   flex-wrap: wrap;

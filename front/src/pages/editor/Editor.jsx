@@ -164,11 +164,20 @@ function Editor({ doc, stepNo, imageId }) {
   // AI 어시
   const target = aiTarget(step)
   const stepMsgs = msgs[step.key] || []
-  async function ask(text) {
+  const proposal = [...stepMsgs].reverse().find((m) => m.proposal)?.proposal
+  async function ask(text, { retry } = {}) {
     const key = step.key
-    setMsgs((m) => ({ ...m, [key]: [...(m[key] || []), { role: 'user', text }] }))
+    setMsgs((m) => {
+      const list = (m[key] || []).filter((x) => !x.error)
+      return { ...m, [key]: retry ? list : [...list, { role: 'user', text }] }
+    })
     setBusy(key)
-    const answer = await askAi(step)
+    let answer
+    try {
+      answer = await askAi({ step, target, value, doc, products: docProducts, request: text })
+    } catch (e) {
+      answer = { role: 'assistant', error: true, request: text, text: `수정안을 만들지 못했어요. ${e?.message || '잠시 후 다시 시도해 주세요.'}` }
+    }
     setMsgs((m) => ({ ...m, [key]: [...(m[key] || []), answer] }))
     setBusy(null)
   }
@@ -337,7 +346,7 @@ function Editor({ doc, stepNo, imageId }) {
       width="full"
       head={false}
       className="ed-main"
-      aside={<AiPanel step={step} code={code} messages={stepMsgs} busy={busy === step.key} onSend={ask} onCompare={() => setDialog({ type: 'compare' })} onTask={aiTask} />}
+      aside={<AiPanel step={step} code={code} messages={stepMsgs} busy={busy === step.key} onSend={ask} onCompare={() => setDialog({ type: 'compare' })} onTask={aiTask} onRetry={(m) => ask(m.request, { retry: true })} />}
     >
       <div className="ed-col">
         <header className="ed-head">
@@ -454,9 +463,9 @@ function Editor({ doc, stepNo, imageId }) {
           code={code || step.label}
           intro={step.key === 'intro'}
           before={typeof value[target.key] === 'string' ? value[target.key].trim() : ''}
-          after={proposalFor(step, target, value[target.key])}
+          after={proposal ?? proposalFor(step, target, value[target.key])}
           onClose={() => setDialog(null)}
-          onApply={() => applyAi(proposalFor(step, target, value[target.key]))}
+          onApply={() => applyAi(proposal ?? proposalFor(step, target, value[target.key]))}
         />
       )}
       {dialog?.type === 'source' && <SourceChangeDialog change={dialog.change} onClose={() => setDialog(null)} onKeep={keepSource} onFix={fixSource} />}

@@ -17,7 +17,7 @@ from app.services.store import conflict, not_found, parse_object_id, recent_push
 
 logger = logging.getLogger(__name__)
 
-IMAGE_TYPES = ("image/png", "image/jpeg", "image/webp")
+IMAGE_TYPES = ("image/png", "image/jpeg", "image/webp", "image/gif")
 LENGTH_GUIDE = {"짧게": "3~4문장", "보통": "6~8문장", "길게": "10~14문장"}
 MAX_DEFAULT_IMAGES = 10
 

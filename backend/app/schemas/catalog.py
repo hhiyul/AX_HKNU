@@ -13,6 +13,7 @@ class Option(RequestModel):
     size: Text = ""
     color: Text = ""
     sale_price: Won | None = None  # None inherits base; 0 is an actual free price.
+    cost: Won | None = None  # 옵션별 제작원가. None이면 기본 제작원가를 따른다.
     initial_quantity: Quantity | None = None
     produced_quantity: Quantity | None = None
     sold_quantity: Quantity | None = None

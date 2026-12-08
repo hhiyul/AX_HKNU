@@ -6,6 +6,7 @@ import { simulate, useStore } from '../../data/store.js'
 import { replace } from '../../lib/router.js'
 import { WonInput, NumInput } from './Register.jsx'
 import { productStats, saveRecords, toNum } from './model.js'
+import { settle } from '../../data/sync.js'
 
 const COPY = {
   make: {
@@ -102,6 +103,7 @@ export default function RecordModal({ product, type, onClose }) {
         reason,
         rows: rows.filter((r) => r.q > 0).map((r) => ({ optionId: r.o.id, quantity: r.q, unitPrice: r.unit })),
       })
+      await settle()
       replace(`/products/${product.id}/record/${type}?saved=${groupId}`)
     } catch (e) {
       setBusy(false)

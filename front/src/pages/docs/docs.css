@@ -662,6 +662,18 @@
   }
 }
 
+/* 문서 검토: 원본 정보 차이 · 일정·금액 불일치 (consistency.js) */
+.dc-issues {
+  margin: 4px 0 0;
+  padding: 0 0 0 18px;
+  color: var(--ax-text-accent);
+  line-height: 1.7;
+  word-break: keep-all;
+}
+.dc-issues li + li {
+  margin-top: 2px;
+}
+
 /* 태블릿 가로부터 왼쪽 메뉴가 서랍으로 접히므로 고정 줄도 화면 전체 폭 */
 @media (max-width: 1279px) {
   .dc-footer {
