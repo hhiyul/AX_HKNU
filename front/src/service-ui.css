@@ -1254,3 +1254,9 @@ button.card:hover {
 .transaction-evidence-add:focus-within {
   outline: 2px solid var(--ax-button-fg-accent, #461c18);
 }
+
+/* 제품·게시 사진: 잘리지 않게 원본 비율, 남는 칸은 흰 바탕(어두운 화면에서도 흰색) */
+.photo-fit {
+  object-fit: contain;
+  background: var(--ax-photo-bg, #fff);
+}

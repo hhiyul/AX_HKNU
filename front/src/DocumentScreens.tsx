@@ -175,7 +175,8 @@ export function SnsEditor({
         <img
           src={fields.image}
           alt="게시 이미지"
-          style={{ width: 276, height: 276, objectFit: "cover" }}
+          className="photo-fit"
+          style={{ width: 276, height: 276 }}
         />
       )}
       <PageActions>

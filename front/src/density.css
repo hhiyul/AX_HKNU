@@ -1454,7 +1454,8 @@
 .document-product-options img {
   width: 40px;
   height: 40px;
-  object-fit: cover;
+  object-fit: contain;
+  background: var(--ax-photo-bg, #fff);
   border-radius: 4px;
 }
 .document-product-options strong {
@@ -1540,7 +1541,8 @@
   display: block;
   width: 100%;
   height: 180px;
-  object-fit: cover;
+  object-fit: contain;
+  background: var(--ax-photo-bg, #fff);
 }
 .document-image-grid > button > span {
   display: block;
@@ -1703,7 +1705,8 @@
   display: block;
   width: 100%;
   max-height: 260px;
-  object-fit: cover;
+  object-fit: contain;
+  background: var(--ax-photo-bg, #fff);
   margin-top: 16px;
 }
 .sns-preview-post p {
@@ -1855,7 +1858,8 @@
 .product-photo img {
   width: 100%;
   aspect-ratio: 1;
-  object-fit: cover;
+  object-fit: contain;
+  background: var(--ax-photo-bg, #fff);
   border-radius: 6px;
 }
 .product-photo figcaption {
@@ -2235,7 +2239,8 @@
   width: 40px;
   height: 40px;
   border-radius: 4px;
-  object-fit: cover;
+  object-fit: contain;
+  background: var(--ax-photo-bg, #fff);
 }
 .project-home-empty {
   font-size: 14px;

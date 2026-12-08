@@ -103,12 +103,12 @@ export default function ProductWizard({
               <div className="row">
                 {f.image && (
                   <img
+                    className="photo-fit"
                     src={f.image}
                     alt="등록할 제품"
                     style={{
                       width: 276,
                       height: 276,
-                      objectFit: "cover",
                       borderRadius: 8,
                     }}
                   />

@@ -44,7 +44,8 @@ export default function ImageEditor({
     const quarter = Math.abs(rotation) % 180 === 90,
       iw = quarter ? im.height : im.width,
       ih = quarter ? im.width : im.height;
-    const scale = Math.max(canvas.width / iw, canvas.height / ih) * zoom;
+    // 원본 비율 그대로 칸 안에 다 들어가게(남는 곳은 흰 바탕). 확대하면 그만큼 잘린다.
+    const scale = Math.min(canvas.width / iw, canvas.height / ih) * zoom;
     ctx.drawImage(
       im,
       (-im.width * scale) / 2,
@@ -80,7 +81,8 @@ export default function ImageEditor({
               style={{
                 width: "100%",
                 height: "100%",
-                objectFit: "cover",
+                objectFit: "contain",
+                background: "var(--ax-photo-bg, #fff)",
                 transform: `rotate(${rotation}deg) scale(${zoom})`,
                 filter: `brightness(${brightness}%)`,
               }}
