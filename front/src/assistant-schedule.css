@@ -813,3 +813,40 @@
     font-size: 16px;
   }
 }
+.assistant-sources {
+  margin-top: 14px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--ax-text-tertiary, #666);
+  word-break: keep-all;
+}
+.schedule-list-heading {
+  margin: 8px 0 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ax-text-secondary, #484848);
+}
+.schedule-list-heading.overdue {
+  color: #b3261e;
+}
+.sns-schedule {
+  margin: 24px 0;
+}
+.sns-schedule .row {
+  align-items: flex-end;
+  gap: 12px;
+}
+.reference-detail-list {
+  display: grid;
+  grid-template-columns: 96px 1fr;
+  gap: 10px 16px;
+  margin: 0;
+  line-height: 1.7;
+  word-break: keep-all;
+}
+.reference-detail-list > div {
+  display: contents;
+}
+.reference-detail-list dd {
+  margin: 0;
+}

@@ -445,7 +445,9 @@ export function BrandHome({
             {data.groups[group].length > 4 && (
               <button
                 className="overview-attention-more"
-                onClick={() => nav(group === "review" ? "docs" : "schedule")}
+                onClick={() =>
+                  nav(group === "review" ? "docs" : "schedule-list")
+                }
               >
                 {data.groups[group].length - 4}개 더 보기 →
               </button>

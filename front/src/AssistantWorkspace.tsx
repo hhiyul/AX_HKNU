@@ -2,6 +2,7 @@ import { workspaceDate, addDays } from "./workspaceData";
 import { useEffect, useRef, useState } from "react";
 import { Button, Field, Modal } from "./components";
 import { DEMO, askAi } from "./server";
+import { ChatText, plainChatText } from "./chatText";
 import {
   brandEntries,
   saveEntry,
@@ -10,7 +11,62 @@ import {
   type Store,
   type Entry,
 } from "./model";
-type Message = { role: string; text: string; proposalId?: string; images?: string[] };
+type Message = {
+  role: string;
+  text: string;
+  proposalId?: string;
+  images?: string[];
+  sources?: string[];
+};
+const KIND_LABEL: Record<string, string> = {
+  product: "제품",
+  document: "문서",
+  reference: "참고 자료",
+};
+// 참고 범위에서 고른 자료(고른 적 없으면 전부). 참고 자료를 먼저, 그다음 제품·문서.
+export function chosenReferences(state: Store): Entry[] {
+  const pool = state.entries.filter(
+    (e) =>
+      e.brandId === state.activeBrandId &&
+      ["product", "document", "reference"].includes(e.kind) &&
+      !e.deleted,
+  );
+  const raw = state.drafts[`${state.activeBrandId}:references`]?.ids;
+  let ids: string[] | null = null;
+  try {
+    ids = raw === undefined ? null : JSON.parse(raw);
+  } catch {
+    ids = null;
+  }
+  const order = ["reference", "product", "document"];
+  return pool
+    .filter((e) => !ids || ids.includes(e.id))
+    .sort(
+      (a, b) =>
+        order.indexOf(a.kind) - order.indexOf(b.kind) ||
+        (b.updated || b.created).localeCompare(a.updated || a.created),
+    );
+}
+function referenceContext(refs: Entry[]): string {
+  const lines: string[] = [];
+  let size = 0;
+  for (const e of refs.slice(0, 12)) {
+    const body =
+      e.kind === "reference"
+        ? [e.fields.유형, e.fields.URL, e.fields.내용].filter(Boolean).join(" · ")
+        : e.kind === "product"
+          ? [e.fields.소재, e.fields.기본판매가 && `${e.fields.기본판매가}원`]
+              .filter(Boolean)
+              .join(" · ")
+          : e.fields.양식 || "";
+    const line = `- ${KIND_LABEL[e.kind]} '${e.name}'${body ? `: ${body.replace(/\s+/g, " ").slice(0, 400)}` : ""}`;
+    if (size + line.length > 3000) break;
+    lines.push(line);
+    size += line.length;
+  }
+  return lines.length ? `[참고 자료 · 사용자가 고른 자료]\n${lines.join("\n")}` : "";
+}
+const sourceNames = (refs: Entry[]) => [...new Set(refs.map((e) => e.name))].slice(0, 12);
 
 // 채팅에 붙이는 사진: 한 번에 4장까지, 긴 변 1280px JPEG로 줄여 대화에 함께 둔다.
 const MAX_PHOTOS = 4;
@@ -62,7 +118,7 @@ export default function AssistantWorkspace({
   notify: (s: string) => void;
   task: (s?: string) => void;
   references: () => void;
-  sns: () => void;
+  sns: (convId?: string, projectId?: string, note?: string) => void;
   funding: () => void;
   schedule: (date?: string) => void;
 }) {
@@ -77,6 +133,7 @@ export default function AssistantWorkspace({
       brandEntries(state, "product").find(
         (e) => e.id === state.selected.product,
       ) || brandEntries(state, "product")[0];
+  const refs = chosenReferences(state);
   const key = `${state.activeBrandId}:chat-input`,
     text = state.drafts[key]?.text || "";
   const messages: Message[] = JSON.parse(current?.fields.messages || "[]");
@@ -155,6 +212,10 @@ export default function AssistantWorkspace({
       void askServer(id, brandId, prompt, sent, token, images);
       return;
     }
+    const named =
+      refs.find((e) => prompt.includes(e.name)) ||
+      refs.find((e) => e.kind === "reference");
+    const used = named ? [named, ...refs.filter((e) => e !== named)] : refs;
     setTimeout(() => {
       if (token !== generation.current) return;
       const wantsTasks = /할 일|일정|준비할 일|다음.*작업/.test(prompt);
@@ -178,7 +239,7 @@ export default function AssistantWorkspace({
         : [];
       const answer = wantsTasks
         ? "확인할 내용을 두 가지 할 일로 정리했어요.\n내용과 날짜는 AI 제안이에요. 등록 전에 바꾸고, 필요한 할 일만 선택할 수 있어요."
-        : `${brand?.name || "브랜드"}의 ${product?.name || "제품"} 정보를 바탕으로 정리했어요.\n\n1. 제품의 특징과 제작 의도\n${product?.fields.제작의도 || brand?.fields["한 줄 소개"] || "재료와 제작 과정에서 전하고 싶은 가치를 소개해 주세요."}\n\n2. 준비할 내용\n제품 사진과 옵션, 가격을 확인하고 제작·검수·포장 순서로 준비하면 좋아요.\n\n3. 다음 작업\n확인한 내용을 문서로 만들거나, 날짜를 정해 일정에 연결할 수 있어요.`;
+        : `${brand?.name || "브랜드"}의 ${named?.name || product?.name || "제품"} 자료를 바탕으로 정리했어요.\n\n${named?.fields.내용 ? `자료에서 확인한 내용\n${named.fields.내용.slice(0, 300)}\n\n` : ""}1. 제품의 특징과 제작 의도\n${product?.fields.제작의도 || brand?.fields["한 줄 소개"] || "재료와 제작 과정에서 전하고 싶은 가치를 소개해 주세요."}\n\n2. 준비할 내용\n제품 사진과 옵션, 가격을 확인하고 제작·검수·포장 순서로 준비하면 좋아요.\n\n3. 다음 작업\n확인한 내용을 문서로 만들거나, 날짜를 정해 일정에 연결할 수 있어요.`;
       mutate((s) =>
         s.activeBrandId !== brandId
           ? s
@@ -190,6 +251,7 @@ export default function AssistantWorkspace({
                   {
                     role: "assistant",
                     text: answer,
+                    sources: sourceNames(used),
                     ...(wantsTasks ? { proposalId: nextTasks[0].id } : {}),
                   },
                 ]),
@@ -212,6 +274,9 @@ export default function AssistantWorkspace({
     images: string[] = [],
   ) => {
     const wantsTasks = /할 일|일정|준비할 일|다음.*작업/.test(prompt);
+    const used = [...refs].sort(
+      (a, b) => Number(prompt.includes(b.name)) - Number(prompt.includes(a.name)),
+    );
     const context = [
       "[작업 정보]",
       brand && `브랜드: ${brand.name}${brand.fields["한 줄 소개"] ? ` · ${brand.fields["한 줄 소개"]}` : ""}`,
@@ -219,6 +284,7 @@ export default function AssistantWorkspace({
       product &&
         `제품: ${product.name}${product.fields.기본판매가 ? ` · 판매가 ${product.fields.기본판매가}원` : ""}`,
       `오늘: ${workspaceDate()}`,
+      referenceContext(used),
       wantsTasks &&
         "할 일을 제안할 때는 답변 끝에 한 줄에 하나씩 '- 할 일 | YYYY-MM-DD | 설명' 형식으로 2~5개 적어 주세요.",
     ]
@@ -272,7 +338,12 @@ export default function AssistantWorkspace({
         serverProjectId: projectId,
         messages: JSON.stringify([
           ...sent,
-          { role: "assistant", text: answer, ...(nextTasks.length ? { proposalId: nextTasks[0].id } : {}) },
+          {
+            role: "assistant",
+            text: answer,
+            sources: sourceNames(used),
+            ...(nextTasks.length ? { proposalId: nextTasks[0].id } : {}),
+          },
         ]),
         ...(nextTasks.length ? { taskProposals: JSON.stringify(nextTasks) } : {}),
       });
@@ -460,7 +531,7 @@ export default function AssistantWorkspace({
                     <p>리워드와 제작 계획의 초안을 준비해요.</p>
                     <span>제품 선택으로 →</span>
                   </button>
-                  <button onClick={sns}>
+                  <button onClick={() => sns(current?.id, project?.id)}>
                     <strong>SNS 글 작성</strong>
                     <p>목적과 말투에 맞는 게시글을 준비해요.</p>
                     <span>SNS 초안 준비 →</span>
@@ -490,14 +561,20 @@ export default function AssistantWorkspace({
                       ))}
                     </span>
                   )}
-                  {m.text}
+                  {m.role === "assistant" ? <ChatText text={m.text} /> : m.text}
                 </div>
+                {m.role === "assistant" && !!m.sources?.length && (
+                  <p className="assistant-sources">
+                    참고한 자료 · {m.sources.slice(0, 4).join(", ")}
+                    {m.sources.length > 4 ? ` 외 ${m.sources.length - 4}개` : ""}
+                  </p>
+                )}
                 {m.role === "assistant" && (
                   <div className="assistant-message-actions">
                     <button
                       onClick={() =>
                         navigator.clipboard
-                          .writeText(m.text)
+                          .writeText(plainChatText(m.text))
                           .then(() => notify("복사했어요."))
                           .catch(() => notify("복사 권한을 확인해 주세요."))
                       }
@@ -513,22 +590,34 @@ export default function AssistantWorkspace({
                     </button>
                     <button
                       onClick={() => {
-                        mutate((s) =>
-                          saveEntry(
+                        const name = `${current?.name || "AI 대화"} 답변`;
+                        mutate((s) => ({
+                          ...saveEntry(
                             s,
-                            "document",
+                            "reference",
                             {
-                              본문: m.text,
-                              양식: "AI 대화",
-                              status: "작성 중",
+                              자료이름: name,
+                              유형: "기록",
+                              내용: plainChatText(m.text),
+                              projectId: project?.id || "",
                             },
-                            current?.name || "AI 대화 문서",
+                            name,
                           ),
+                          selected: s.selected,
+                        }));
+                        notify(
+                          "참고 자료에 저장했어요. 다음 대화와 문서 작성에서 다시 쓸 수 있어요.",
                         );
-                        notify("문서에 저장했어요.");
                       }}
                     >
-                      문서로 저장
+                      자료로 저장
+                    </button>
+                    <button
+                      onClick={() =>
+                        sns(current?.id, project?.id, plainChatText(m.text).slice(0, 800))
+                      }
+                    >
+                      SNS 글로 쓰기
                     </button>
                   </div>
                 )}
@@ -665,7 +754,11 @@ export default function AssistantWorkspace({
                       />
                     </>
                   )}
-                  <span>선택한 자료만 참고</span>
+                  <span>
+                    {refs.length
+                      ? `자료 ${refs.length}개 참고 중`
+                      : "참고할 자료를 골라 주세요"}
+                  </span>
                 </div>
                 <Button
                   primary
