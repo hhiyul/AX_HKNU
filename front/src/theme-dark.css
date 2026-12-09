@@ -696,6 +696,34 @@
 :root[data-theme="dark"] .document-preview-paper .not-written {
   color: #9e958d;
 }
+:root[data-theme="dark"] .project-home-memos {
+  border: 1px solid #4b4740;
+  background: #1c1c1c;
+}
+:root[data-theme="dark"] .project-home-memo-help {
+  color: #b0aaa6;
+}
+:root[data-theme="dark"] .project-home-memo-form textarea {
+  border: 1px solid #4b4740;
+  background: #1c1c1c;
+  color: #d9d9d9;
+}
+:root[data-theme="dark"] .project-home-memo-form textarea:focus-visible {
+  outline: 2px solid #d8948d;
+}
+:root[data-theme="dark"] .project-home-memo-list li {
+  background: #262420;
+}
+:root[data-theme="dark"] .project-home-memo-list span {
+  color: #b0aaa6;
+}
+:root[data-theme="dark"] .project-home-memo-list button {
+  color: #b0aaa6;
+}
+:root[data-theme="dark"] .project-home-memo-list button:hover {
+  background: #322f2b;
+  color: #ff8585;
+}
 /* account-flow.css */
 :root[data-theme="dark"] .auth-page {
   background: #272521;

@@ -2389,3 +2389,88 @@
   height: 200px;
   object-fit: contain;
 }
+
+/* 프로젝트 홈 메모 보드 */
+.project-home-memos {
+  margin-top: 28px;
+  padding: 20px 24px;
+  border: 1px solid #e3e0dc;
+  border-radius: 8px;
+  background: white;
+}
+.project-home-memos h2 {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.project-home-memo-help {
+  margin: 0 0 12px;
+  color: #756e68;
+  font-size: 14px;
+}
+.project-home-memo-form {
+  display: flex;
+  gap: 10px;
+  align-items: flex-end;
+}
+.project-home-memo-form textarea {
+  flex: 1;
+  min-height: 64px;
+  padding: 10px 12px;
+  border: 1px solid #e3e0dc;
+  border-radius: 8px;
+  background: white;
+  color: #222;
+  font: inherit;
+  line-height: 1.6;
+  resize: vertical;
+}
+.project-home-memo-form textarea:focus-visible {
+  outline: 2px solid #461c18;
+  outline-offset: -2px;
+}
+.project-home-memo-list {
+  list-style: none;
+  margin: 14px 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 10px;
+}
+.project-home-memo-list li {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: #faf7f2;
+}
+.project-home-memo-list p {
+  margin: 0;
+  white-space: pre-wrap;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+}
+.project-home-memo-list span {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: #756e68;
+  font-size: 13px;
+}
+.project-home-memo-list button {
+  margin-left: auto;
+  display: inline-flex;
+  padding: 6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #756e68;
+  cursor: pointer;
+}
+.project-home-memo-list button:hover {
+  background: #efe9e1;
+  color: #900;
+}
