@@ -10,6 +10,15 @@ import {
 } from "lucide-react";
 import { Button, Field, PageHeader, PageActions, fileData } from "./components";
 import { saveEntry, valueOf, type Store, type Fields } from "./model";
+import { DEMO, suggest } from "./server";
+import { workspaceDate, addDays } from "./workspaceData";
+const TONES = ["따뜻한", "담백한", "경쾌한", "전문적인"];
+const TONE_LINES: Record<string, [string, string]> = {
+  따뜻한: ["오늘은 정성껏 준비한 이야기를 들려드릴게요.", "따뜻한 관심 늘 고맙습니다."],
+  담백한: ["준비한 소식을 전합니다.", "자세한 내용은 프로필 링크에서 확인해 주세요."],
+  경쾌한: ["반가운 소식 들고 왔어요!", "많이 구경하러 와 주세요!"],
+  전문적인: ["제작 과정과 사양을 정리해 안내드립니다.", "문의는 메시지로 남겨 주시면 확인 후 답변드립니다."],
+};
 import ImageEditor from "./ImageEditor";
 export default function SnsWorkflow({
   state,
@@ -17,14 +26,19 @@ export default function SnsWorkflow({
   screen,
   go,
   notify,
+  task,
+  openChat,
 }: {
   state: Store;
   mutate: (fn: (s: Store) => Store) => void;
   screen: string;
   go: (s: string) => void;
   notify: (s: string) => void;
+  task: (name: string, date: string, projectId: string) => void;
+  openChat: (id: string) => void;
 }) {
   const [editingImage, setEditingImage] = useState(false);
+  const [busy, setBusy] = useState(false);
   const brand = state.brands.find((b) => b.id === state.activeBrandId),
     doc = state.entries.find(
       (e) =>
@@ -46,13 +60,51 @@ export default function SnsWorkflow({
       ...s,
       drafts: { ...s.drafts, [scope]: { ...f, ...s.drafts[scope], ...patch } },
     }));
-  const generate = () => {
+  const tone =
+    f.tone ||
+    valueOf(brand?.fields || {}, "브랜드 말투")
+      .split(", ")
+      .find((t) => TONES.includes(t)) ||
+    "따뜻한";
+  const convId = f.convId || doc?.fields.convId || "";
+  const generate = async () => {
+    if (busy) return;
     const purpose = f.purpose || "제품 소개",
-      body = chosen.length
+      [intro, outro] = TONE_LINES[tone] || TONE_LINES.따뜻한,
+      base = chosen.length
         ? `${brand?.name}의 ${chosen.map((e) => e.name).join(", ")}를 소개해요.\n\n${chosen.map((e) => `${e.name}\n${valueOf(e.fields, "제작 의도", "제작의도", "제품 설명", "제품설명") || ""}\n${valueOf(e.fields, "소재")}${valueOf(e.fields, "크기") ? ` · ${valueOf(e.fields, "크기")}` : ""}\n${Number(valueOf(e.fields, "기본 판매가", "기본판매가") || 0).toLocaleString()}원`).join("\n\n")}\n\n${f.안내사항 || "주문과 제작 기간이 궁금하다면 메시지로 문의해 주세요."}`
         : `${brand?.name}의 ${purpose}을 전합니다.\n\n${brand?.fields["한 줄 소개"] || ""}\n${f.안내사항 || "작업실에서 준비하고 있는 이야기를 차근차근 전할게요."}`;
+    let body = `${intro}\n\n${base}\n\n${outro}`,
+      fromAi = false;
+    if (!DEMO && state.activeBrandId) {
+      setBusy(true);
+      notify("목적과 말투에 맞춰 AI가 초안을 쓰고 있어요.");
+      try {
+        body = await suggest({
+          brandId: state.activeBrandId,
+          projectId: f.projectId || doc?.projectId || undefined,
+          kind: "sns",
+          field: "SNS 본문",
+          text: base,
+          request: `'${purpose}' 목적의 SNS 게시글로, '${tone}' 말투에 맞게 다듬어 주세요. 적힌 사실(제품명·가격·소재·일정)은 바꾸지 말고, 해시태그는 넣지 마세요.`,
+          context: [
+            { label: "브랜드", value: brand?.name || "" },
+            { label: "브랜드 소개", value: brand?.fields["한 줄 소개"] || "" },
+            { label: "글 목적", value: purpose },
+            { label: "말투", value: tone },
+            { label: "추가 안내", value: f.안내사항 || "" },
+          ],
+        });
+        fromAi = true;
+      } catch {
+        notify("AI 초안을 받지 못해 등록한 정보로 기본 초안을 만들었어요.");
+      } finally {
+        setBusy(false);
+      }
+    }
     change({
       양식: "SNS 글",
+      tone,
       문서명: f.문서명 || `${brand?.name} ${purpose}`,
       "SNS 본문": body,
       해시태그: [
@@ -65,8 +117,10 @@ export default function SnsWorkflow({
         .join(" "),
     });
     go("179:22592");
-    notify("등록된 정보를 바탕으로 예시 초안을 준비했어요.");
+    if (fromAi || DEMO)
+      notify(`'${purpose}' 목적, '${tone}' 말투로 초안을 준비했어요. 확인하고 고쳐 주세요.`);
   };
+  const postDate = f.게시일 || addDays(workspaceDate(), 1);
   if (editingImage)
     return (
       <ImageEditor
@@ -85,11 +139,38 @@ export default function SnsWorkflow({
           description={doc?.name || f.문서명}
         />
         <p>저장한 글은 문서 관리에서 다시 열어 수정할 수 있어요.</p>
+        <section className="card stack sns-schedule">
+          <h2>게시할 날짜를 일정에 넣어 둘까요?</h2>
+          <p className="muted">
+            SNS에 바로 올라가지는 않아요. 날짜를 정해 두면 그날 할 일로 알려 드려요.
+          </p>
+          <div className="row">
+            <Field
+              label="게시할 날짜"
+              type="date"
+              value={postDate}
+              onChange={(v) => change({ 게시일: v })}
+            />
+            <Button
+              primary
+              onClick={() =>
+                task(
+                  `SNS 게시 · ${doc?.name || f.문서명 || "SNS 글"}`,
+                  postDate,
+                  doc?.projectId || f.projectId || "",
+                )
+              }
+            >
+              일정에 추가
+            </Button>
+          </div>
+        </section>
         <PageActions>
           <Button onClick={() => go("179:22592")}>계속 수정</Button>
-          <Button primary onClick={() => go("179:27446")}>
-            문서 목록 보기
-          </Button>
+          {convId && (
+            <Button onClick={() => openChat(convId)}>대화로 돌아가기</Button>
+          )}
+          <Button onClick={() => go("179:27446")}>문서 목록 보기</Button>
         </PageActions>
       </div>
     );
@@ -98,9 +179,16 @@ export default function SnsWorkflow({
     <div className="page sns-workspace">
       <PageHeader
         title={setup ? "SNS 글 작성" : f.문서명 || doc?.name || "SNS 글 편집"}
-        description={`${brand?.name || "브랜드"} · ${setup ? "목적과 참고 제품을 고르고 초안을 준비해요." : "내용을 확인하고 문서에 저장하세요."}`}
+        description={`${brand?.name || "브랜드"} · ${setup ? "목적과 말투, 참고 제품을 고르고 초안을 준비해요." : `${f.purpose || "제품 소개"} · ${tone} 말투 · 내용을 확인하고 문서에 저장하세요.`}`}
         actions={
-          !setup && (
+          setup ? (
+            convId ? (
+              <Button onClick={() => openChat(convId)}>
+                <ArrowLeft size={15} />
+                대화로 돌아가기
+              </Button>
+            ) : null
+          ) : (
             <Button onClick={() => go("179:22547")}>
               <ArrowLeft size={15} />
               작성 설정
@@ -126,6 +214,20 @@ export default function SnsWorkflow({
                   onClick={() => change({ purpose: p })}
                 >
                   {p}
+                </Button>
+              ))}
+            </div>
+          </fieldset>
+          <fieldset className="sns-purpose">
+            <legend>어떤 말투로 쓸까요?</legend>
+            <div className="row">
+              {TONES.map((t) => (
+                <Button
+                  key={t}
+                  aria-pressed={tone === t}
+                  onClick={() => change({ tone: t })}
+                >
+                  {t}
                 </Button>
               ))}
             </div>
@@ -169,9 +271,9 @@ export default function SnsWorkflow({
           />
           <PageActions>
             <Button onClick={() => go("179:22592")}>직접 작성</Button>
-            <Button primary onClick={generate}>
+            <Button primary onClick={generate} disabled={busy}>
               <Sparkles size={15} />
-              초안 만들기
+              {busy ? "초안을 쓰는 중…" : "초안 만들기"}
             </Button>
           </PageActions>
         </div>
@@ -300,9 +402,9 @@ export default function SnsWorkflow({
               </p>
               <small>{f.해시태그}</small>
             </div>
-            <Button onClick={generate}>
+            <Button onClick={generate} disabled={busy}>
               <Sparkles size={15} />
-              정보로 초안 다시 만들기
+              {busy ? "초안을 쓰는 중…" : "목적·말투로 초안 다시 만들기"}
             </Button>
           </aside>
         </div>

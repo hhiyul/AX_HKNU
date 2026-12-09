@@ -63,6 +63,7 @@ import BrandRegistrationFields from "./BrandRegistrationFields";
 import {
   Button,
   PageHeader,
+  PageActions,
   Field,
   Modal,
   Empty,
@@ -514,7 +515,12 @@ export default function App() {
     draftSet(k);
     go(forms[k]);
   };
-  const startSns = (brandId = state.activeBrandId, projectId = "") => {
+  const startSns = (
+    brandId = state.activeBrandId,
+    projectId = "",
+    convId = "",
+    note = "",
+  ) => {
     if (!brandId) return;
     mutate((s) => ({
       ...s,
@@ -524,6 +530,8 @@ export default function App() {
         [`${brandId}:document:new`]: {
           양식: "SNS 글",
           projectId,
+          ...(convId ? { convId } : {}),
+          ...(note ? { 안내사항: note } : {}),
           ...(projectId
             ? {
                 문서명: `${s.entries.find((e) => e.id === projectId)?.name || "프로젝트"} SNS 글`,
@@ -1400,6 +1408,26 @@ ${last.proposal}`,
         go(routes.docs);
         return;
       }
+      if (/연결된 할 일 확인/.test(both)) {
+        const doc = state.entries.find(
+          (e) => e.id === state.selected.document,
+        );
+        mutate((s) => ({
+          ...s,
+          drafts: {
+            ...s.drafts,
+            [`${s.activeBrandId}:calendar`]: {
+              ...s.drafts[`${s.activeBrandId}:calendar`],
+              project: doc?.projectId || "",
+              scope: "all",
+              trash: "false",
+              view: "목록",
+            },
+          },
+        }));
+        go("184:15862");
+        return;
+      }
       if (
         /양식|펀딩 상세페이지|프로젝트 사업계획서|브랜드 사업계획서/.test(
           both,
@@ -1490,7 +1518,13 @@ ${last.proposal}`,
           setError("문서 내용을 작성해 주세요.");
           return;
         }
-        commit("document", { status: "작성 완료" }, "179:34960");
+        commit(
+          "document",
+          { status: "작성 완료" },
+          /사업계획서/.test(valueOf({ ...selected?.fields, ...fields }, "양식"))
+            ? "179:34983"
+            : "179:34960",
+        );
         return;
       }
       if (/항목 저장|Save state/.test(both)) {
@@ -1688,6 +1722,20 @@ ${last.proposal}`,
     "직접 만든 칠보 장신구로 일상에 작은 색을 더하는 공방입니다.":
       valueOf(brand?.fields || {}, "한 줄 소개") ||
       "브랜드 소개는 브랜드 정보에서 추가할 수 있어요.",
+    ...(() => {
+      const docName =
+        state.entries.find(
+          (e) =>
+            e.id === state.selected.document &&
+            e.brandId === state.activeBrandId,
+        )?.name || valueOf(fields, "문서명");
+      return docName
+        ? {
+            "칠보 팔찌 펀딩 상세페이지": docName,
+            "칠보 팔찌 제품 사업계획서": docName,
+          }
+        : {};
+    })(),
     "칠보 팔찌 컬렉션":
       state.entries.find((e) => e.id === state.selected.project)?.name ||
       brand?.name ||
@@ -1830,6 +1878,7 @@ ${last.proposal}`,
           }
           sections={sections}
           back={() => go(documentOrigin)}
+          list={() => go(routes.docs)}
           exportFile={(format) =>
             action("Action / 다운로드", `${format} 내려받기`, "handoff-preview")
           }
@@ -2040,7 +2089,11 @@ ${last.proposal}`,
               onPreview={() => go("179:35007")}
               onComplete={() => {
                 savePatch({ status: "작성 완료" });
-                go("179:35007");
+                go(
+                  /사업계획서/.test(valueOf(docFields, "양식"))
+                    ? "179:34983"
+                    : "179:34960",
+                );
               }}
             />
           )}
@@ -2156,6 +2209,25 @@ ${last.proposal}`,
           platform={() => go(HOME)}
           create={(kind) => create(kind)}
           nav={(key) => {
+            if (key === "schedule-list") {
+              mutate((s) => ({
+                ...s,
+                drafts: {
+                  ...s.drafts,
+                  [`${s.activeBrandId}:calendar`]: {
+                    ...s.drafts[`${s.activeBrandId}:calendar`],
+                    project: "",
+                    scope: "all",
+                    trash: "false",
+                    view: "목록",
+                    month: workspaceDate().slice(0, 7),
+                    day: workspaceDate(),
+                  },
+                },
+              }));
+              go("184:15862");
+              return;
+            }
             if (key === "schedule")
               mutate((s) => ({
                 ...s,
@@ -2411,57 +2483,142 @@ ${last.proposal}`,
           notify={notify}
         />
       );
-    if (screen === "179:27862")
+    if (screen === "179:27862") {
+      const refType = fields.유형 || "파일";
+      const refProject =
+        fields.projectId ?? (state.selected.project || "");
+      const projects = brandEntries(state, "project");
       return (
-        <div className="page">
-          <h1>참고 자료 추가</h1>
+        <div className="page form-page reference-form">
+          <PageHeader
+            title="참고 자료 추가"
+            description="작업에 쓰는 파일·기록·거래처를 프로젝트에 모아 두면 AI 대화와 문서 작성에서 다시 쓸 수 있어요."
+          />
+          <fieldset className="sns-purpose">
+            <legend>어떤 자료인가요?</legend>
+            <div className="row">
+              {[
+                ["파일", "견적서·사진·메모 파일"],
+                ["기록", "회의 메모·아이디어·조사 내용"],
+                ["거래처", "공방·업체·판매처 연락처"],
+              ].map(([t, hint]) => (
+                <Button
+                  key={t}
+                  aria-pressed={refType === t}
+                  title={hint}
+                  onClick={() => changeField("유형", t)}
+                >
+                  {t}
+                </Button>
+              ))}
+            </div>
+          </fieldset>
+          <label className="field">
+            <span>연결할 프로젝트</span>
+            <select
+              value={refProject}
+              onChange={(e) => changeField("projectId", e.target.value)}
+            >
+              <option value="">브랜드 공통</option>
+              {projects.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          </label>
           <Field
-            label="자료 이름"
+            label={refType === "거래처" ? "거래처 이름" : "자료 이름"}
+            required
             value={fields.자료이름 || ""}
             onChange={(v) => changeField("자료이름", v)}
+            placeholder={
+              refType === "거래처"
+                ? "예: 성수 포장재 상사"
+                : refType === "기록"
+                  ? "예: 12월 펀딩 준비 회의 메모"
+                  : "예: 칠보 재료 견적서"
+            }
           />
+          {refType !== "거래처" && (
+            <Field
+              label="링크"
+              value={fields.URL || ""}
+              onChange={(v) => changeField("URL", v)}
+              placeholder="https://"
+            />
+          )}
           <Field
-            label="URL"
-            value={fields.URL || ""}
-            onChange={(v) => changeField("URL", v)}
-          />
-          <Field
-            label="내용"
+            label={refType === "거래처" ? "연락처·메모" : "내용"}
             value={fields.내용 || ""}
             onChange={(v) => changeField("내용", v)}
             multiline
+            placeholder={
+              refType === "거래처"
+                ? "담당자, 연락처, 거래 조건 등을 적어 주세요."
+                : "AI가 참고할 내용을 적어 주세요. 텍스트 파일을 고르면 내용이 채워져요."
+            }
           />
-          <label className="btn">
-            참고 파일 추가
-            <input
-              type="file"
-              onChange={async (e) => {
-                const file = e.target.files?.[0];
-                if (file) {
-                  changeField("파일명", file.name);
-                  if (file.type.startsWith("text/"))
-                    changeField("내용", await file.text());
-                  notify("참고 파일 정보를 추가했어요.");
+          {refType === "파일" && (
+            <div className="row">
+              <label className="btn">
+                참고 파일 고르기
+                <input
+                  className="sr-only"
+                  type="file"
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    if (file) {
+                      changeField("파일명", file.name);
+                      if (!fields.자료이름)
+                        changeField("자료이름", file.name.replace(/\.[^.]+$/, ""));
+                      if (file.type.startsWith("text/") || /\.(md|csv|txt)$/i.test(file.name))
+                        changeField("내용", await file.text());
+                      notify("참고 파일 정보를 추가했어요.");
+                    }
+                  }}
+                />
+              </label>
+              <span className="muted">
+                {fields.파일명 || "아직 고른 파일이 없어요."}
+              </span>
+            </div>
+          )}
+          <PageActions>
+            <Button onClick={() => go("179:27478")}>취소</Button>
+            <Button
+              primary
+              onClick={() => {
+                if (!fields.자료이름) {
+                  notify(
+                    refType === "거래처"
+                      ? "거래처 이름을 입력해 주세요."
+                      : "자료 이름을 입력해 주세요.",
+                  );
+                  return;
                 }
+                mutate((s) =>
+                  saveEntry(
+                    s,
+                    "reference",
+                    { ...fields, 유형: refType, projectId: refProject },
+                    fields.자료이름,
+                  ),
+                );
+                go("179:27478");
+                notify(
+                  refType === "거래처"
+                    ? "거래처를 저장했어요. 정산에서 거래처로 고를 수 있어요."
+                    : "참고 자료를 저장했어요. AI 대화에서 바로 참고할 수 있어요.",
+                );
               }}
-            />
-          </label>
-          <Button
-            primary
-            onClick={() => {
-              if (!fields.자료이름) {
-                notify("자료 이름을 입력해 주세요.");
-                return;
-              }
-              mutate((s) => saveEntry(s, "reference", fields, fields.자료이름));
-              go("179:27478");
-              notify("참고 자료를 저장했어요.");
-            }}
-          >
-            자료 저장
-          </Button>
+            >
+              자료 저장
+            </Button>
+          </PageActions>
         </div>
       );
+    }
     if (["179:22547", "179:22592", "179:22634"].includes(screen))
       return (
         <SnsWorkflow
@@ -2470,6 +2627,11 @@ ${last.proposal}`,
           screen={screen}
           go={go}
           notify={notify}
+          task={(name, date, projectId) => taskModal(name, date, projectId)}
+          openChat={(id) => {
+            mutate((s) => ({ ...s, selected: { ...s.selected, chat: id } }));
+            go("179:22099");
+          }}
         />
       );
     if (kind === "schedule" && !/SAI-/.test(current?.name || ""))
@@ -2519,7 +2681,14 @@ ${last.proposal}`,
           notify={notify}
           task={taskModal}
           references={() => setModal("references")}
-          sns={() => startSns()}
+          sns={(convId, projectId, note) =>
+            startSns(
+              state.activeBrandId,
+              projectId || "",
+              convId || "",
+              note || "",
+            )
+          }
           funding={() => brand && launchHomeTask("funding", brand.id)}
           schedule={(date) => {
             if (date)
@@ -3004,38 +3173,175 @@ ${last.proposal}`,
               </div>
             </>
           )}
-          {modal === "quantity" && (
-            <>
-              <Field
-                label="수량"
-                type="number"
-                value={modalFields.amount || ""}
-                onChange={(v) => setModalFields({ ...modalFields, amount: v })}
-              />
-              <p>현재 재고 {selected ? stock(selected) : 0}개</p>
-              <Button
-                primary
-                onClick={() => {
-                  try {
-                    if (!modalFields.amount)
-                      throw Error("수량을 입력해 주세요.");
-                    const next = recordQuantity(
-                      state,
-                      selected?.id || "",
-                      modalFields.mode as "sold",
-                      Number(modalFields.amount),
-                    );
-                    mutate(() => next);
-                    setModal("");
-                    notify("수량 기록을 저장했어요.");
-                  } catch (e) {
-                    notify((e as Error).message);
-                  }
-                }}
-              >
-                기록 저장
-              </Button>
-            </>
+          {modal === "quantity" &&
+            (() => {
+              const sale = modalFields.mode === "sold";
+              const unit = Number(
+                valueOf(
+                  selected?.fields || {},
+                  "기본 판매가",
+                  "기본판매가",
+                  "판매가격",
+                  "판매가",
+                ) || 0,
+              );
+              const qty = Number(modalFields.amount || 0);
+              const money =
+                modalFields.money ?? (unit && qty > 0 ? String(unit * qty) : "");
+              const ledger = sale && modalFields.ledger !== "off";
+              return (
+                <>
+                  <Field
+                    label={sale ? "판매 수량" : "수량"}
+                    type="number"
+                    value={modalFields.amount || ""}
+                    onChange={(v) =>
+                      setModalFields({ ...modalFields, amount: v })
+                    }
+                  />
+                  <p>현재 재고 {selected ? stock(selected) : 0}개</p>
+                  {sale && (
+                    <>
+                      <label className="row">
+                        <input
+                          type="checkbox"
+                          checked={ledger}
+                          onChange={(e) =>
+                            setModalFields({
+                              ...modalFields,
+                              ledger: e.target.checked ? "on" : "off",
+                            })
+                          }
+                        />
+                        정산에 판매 수입으로 함께 기록
+                      </label>
+                      {ledger && (
+                        <>
+                          <Field
+                            label="판매 금액(원)"
+                            type="number"
+                            value={money}
+                            onChange={(v) =>
+                              setModalFields({ ...modalFields, money: v })
+                            }
+                            description={
+                              unit
+                                ? `기본 판매가 ${unit.toLocaleString()}원 × 수량으로 채웠어요. 할인했다면 고쳐 주세요.`
+                                : "받을 금액을 적어 주세요."
+                            }
+                          />
+                          <label className="row">
+                            <input
+                              type="checkbox"
+                              checked={modalFields.unpaid !== "true"}
+                              onChange={(e) =>
+                                setModalFields({
+                                  ...modalFields,
+                                  unpaid: e.target.checked ? "" : "true",
+                                })
+                              }
+                            />
+                            이미 입금받았어요
+                          </label>
+                        </>
+                      )}
+                    </>
+                  )}
+                  <Button
+                    primary
+                    onClick={() => {
+                      try {
+                        if (!modalFields.amount)
+                          throw Error("수량을 입력해 주세요.");
+                        if (ledger && !(Number(money) > 0))
+                          throw Error("판매 금액을 입력해 주세요.");
+                        const before = selected ? stock(selected) : 0;
+                        let next = recordQuantity(
+                          state,
+                          selected?.id || "",
+                          modalFields.mode as "sold",
+                          Number(modalFields.amount),
+                        );
+                        if (ledger && selected)
+                          next = {
+                            ...saveEntry(
+                              next,
+                              "accounting",
+                              {
+                                유형: "수입",
+                                금액: String(Number(money)),
+                                입금액:
+                                  modalFields.unpaid === "true"
+                                    ? "0"
+                                    : String(Number(money)),
+                                날짜: workspaceDate(),
+                                내용: `${selected.name} ${qty}개 판매`,
+                                제품: selected.id,
+                                projectId: selected.projectId || "",
+                              },
+                              `${selected.name} 판매 ${qty}개`,
+                            ),
+                            selected: next.selected,
+                          };
+                        mutate(() => next);
+                        if (sale) {
+                          setModalFields({
+                            name: selected?.name || "",
+                            qty: String(qty),
+                            before: String(before),
+                            after: String(before - qty),
+                            money: ledger ? String(Number(money)) : "",
+                            unpaid: modalFields.unpaid || "",
+                          });
+                          setModal("sale-done");
+                        } else {
+                          setModal("");
+                          notify("수량 기록을 저장했어요.");
+                        }
+                      } catch (e) {
+                        notify((e as Error).message);
+                      }
+                    }}
+                  >
+                    기록 저장
+                  </Button>
+                </>
+              );
+            })()}
+          {modal === "sale-done" && (
+            <div className="stack">
+              <p>
+                <strong>{modalFields.name}</strong> {modalFields.qty}개 판매를
+                기록했어요.
+              </p>
+              <ul>
+                <li>
+                  재고 {modalFields.before}개 → {modalFields.after}개
+                </li>
+                {modalFields.money ? (
+                  <li>
+                    정산에 수입 {Number(modalFields.money).toLocaleString()}원 ·{" "}
+                    {modalFields.unpaid === "true" ? "미입금" : "입금 완료"}
+                  </li>
+                ) : (
+                  <li>정산에는 기록하지 않았어요.</li>
+                )}
+              </ul>
+              <div className="row">
+                <Button onClick={() => setModal("")}>닫기</Button>
+                {modalFields.money && (
+                  <Button
+                    primary
+                    onClick={() => {
+                      setModal("");
+                      go(routes.accounting);
+                    }}
+                  >
+                    정산에서 확인
+                  </Button>
+                )}
+              </div>
+            </div>
           )}
           {modal === "delete" && (
             <>
@@ -3097,19 +3403,34 @@ ${last.proposal}`,
           {modal === "reference-detail" && (
             <div className="stack">
               <h3>{modalFields.name}</h3>
-              <dl>
-                {Object.entries(modalFields)
-                  .filter(
-                    ([k, v]) =>
-                      !["id", "name", "image", "file"].includes(k) &&
-                      !v.startsWith("data:"),
-                  )
+              <dl className="reference-detail-list">
+                {(
+                  [
+                    ["유형", modalFields.유형 || "기록"],
+                    [
+                      "프로젝트",
+                      state.entries.find(
+                        (p) =>
+                          p.id ===
+                          state.entries.find((e) => e.id === modalFields.id)
+                            ?.projectId,
+                      )?.name || "브랜드 공통",
+                    ],
+                    ["링크", modalFields.URL],
+                    ["파일", modalFields.파일명],
+                    [
+                      modalFields.유형 === "거래처" ? "연락처·메모" : "내용",
+                      modalFields.내용,
+                    ],
+                  ] as [string, string | undefined][]
+                )
+                  .filter(([, v]) => v && !v.startsWith("data:"))
                   .map(([k, v]) => (
                     <div key={k}>
                       <dt>
                         <strong>{k}</strong>
                       </dt>
-                      <dd>{v || "미입력"}</dd>
+                      <dd style={{ whiteSpace: "pre-wrap" }}>{v}</dd>
                     </div>
                   ))}
               </dl>
@@ -3129,11 +3450,47 @@ ${last.proposal}`,
                   원본 파일 내려받기
                 </a>
               )}
+              <div className="row">
+                <Button onClick={() => setModal("")}>닫기</Button>
+                <Button
+                  primary
+                  onClick={() => {
+                    const id = modalFields.id,
+                      name = modalFields.name;
+                    mutate((s): Store => {
+                      const key = `${s.activeBrandId}:references`;
+                      const raw = s.drafts[key]?.ids;
+                      const ids: string[] | null = raw ? JSON.parse(raw) : null;
+                      return {
+                        ...s,
+                        selected: { ...s.selected, chat: undefined },
+                        drafts: {
+                          ...s.drafts,
+                          ...(ids && !ids.includes(id)
+                            ? {
+                                [key]: {
+                                  ids: JSON.stringify([...ids, id]),
+                                } as Fields,
+                              }
+                            : {}),
+                          [`${s.activeBrandId}:chat-input`]: {
+                            text: `'${name}' 자료를 바탕으로 `,
+                          },
+                        },
+                      };
+                    });
+                    setModal("");
+                    go(routes.chat);
+                  }}
+                >
+                  이 자료로 AI에게 묻기
+                </Button>
+              </div>
             </div>
           )}
           {modal === "references" && (
             <>
-              <p>현재 브랜드의 자료만 참고해요.</p>
+              <p>AI가 답할 때 참고할 자료를 골라요. 현재 브랜드의 자료만 보여요.</p>
               {state.entries
                 .filter(
                   (e) =>
@@ -3186,6 +3543,10 @@ ${last.proposal}`,
                       }
                     />
                     {e.name}
+                    <small className="muted">
+                      {" "}
+                      · {e.kind === "product" ? "제품" : e.kind === "document" ? "문서" : valueOf(e.fields, "유형") || "참고 자료"}
+                    </small>
                   </label>
                 ))}
               <Button
@@ -3277,6 +3638,7 @@ function modalTitle(m: string) {
         option: "옵션 추가",
         task: "할 일",
         quantity: "수량 기록",
+        "sale-done": "판매 기록 완료",
         delete: "삭제 확인",
         "product-picker": "연결 제품 선택",
         references: "참고 자료",
@@ -3314,6 +3676,9 @@ function EntryList({
   notify: (s: string) => void;
   go: (s: string) => void;
 }) {
+  const matches = (e: Entry, t: string) =>
+    ["전체", "휴지통"].includes(t) ||
+    (kind === "reference" ? (e.fields.유형 || "기록") === t : e.status === t);
   const all = brandEntries(state, kind, filter === "휴지통"),
     items = [...all]
       .sort((a, b) =>
@@ -3322,9 +3687,7 @@ function EntryList({
       .filter((e) =>
         `${e.name} ${Object.values(e.fields).join(" ")}`.includes(search),
       )
-      .filter(
-        (e) => ["전체", "휴지통"].includes(filter) || e.status === filter,
-      );
+      .filter((e) => matches(e, filter));
   return (
     <div className="page collection-page">
       <header className="collection-heading">
@@ -3386,12 +3749,15 @@ function EntryList({
           />
         </label>
         <div className="tabs">
-          {[
-            "전체",
-            "작성 중",
-            kind === "document" ? "작성 완료" : "등록 완료",
-            "휴지통",
-          ].map((t) => (
+          {(kind === "reference"
+            ? ["전체", "파일", "기록", "거래처", "휴지통"]
+            : [
+                "전체",
+                "작성 중",
+                kind === "document" ? "작성 완료" : "등록 완료",
+                "휴지통",
+              ]
+          ).map((t) => (
             <button
               className={filter === t ? "active" : ""}
               onClick={() => setFilter(t)}
@@ -3399,8 +3765,8 @@ function EntryList({
             >
               {t}{" "}
               {
-                brandEntries(state, kind, t === "휴지통").filter(
-                  (e) => ["전체", "휴지통"].includes(t) || e.status === t,
+                brandEntries(state, kind, t === "휴지통").filter((e) =>
+                  matches(e, t),
                 ).length
               }
             </button>
@@ -3450,7 +3816,9 @@ function EntryList({
                   <p className="muted">
                     {kind === "product"
                       ? `기본 판매가 ${Number(valueOf(e.fields, "기본 판매가", "판매가격", "판매가") || 0).toLocaleString()}원`
-                      : e.fields.양식 || e.fields.목적 || ""}
+                      : kind === "reference"
+                        ? `${e.fields.유형 || "기록"} · ${state.entries.find((p) => p.id === e.projectId)?.name || "브랜드 공통"}`
+                        : e.fields.양식 || e.fields.목적 || ""}
                   </p>
                 </td>
                 {kind === "product" ? (
@@ -3836,6 +4204,78 @@ function Calendar({
         (a.fields.날짜 || "").localeCompare(b.fields.날짜 || "") ||
         a.name.localeCompare(b.name),
     );
+  const overdueItems =
+    view === "목록" && scope === "all" && !trash
+      ? scopedItems
+          .filter(
+            (e) =>
+              !!e.fields.날짜 && e.fields.날짜 < today && e.status !== "완료",
+          )
+          .sort((a, b) => a.fields.날짜.localeCompare(b.fields.날짜))
+      : [];
+  if (overdueItems.length) {
+    const late = new Set(overdueItems.map((e) => e.id));
+    listItems.splice(
+      0,
+      listItems.length,
+      ...listItems.filter((e) => !late.has(e.id)),
+    );
+  }
+  const renderRow = (e: Entry) => (
+                  <div
+                    className="schedule-list-item"
+                    key={e.id}
+                    style={scheduleColorStyle(e.fields.color)}
+                  >
+                    <button
+                      onClick={() => {
+                        if (e.fields.날짜) setDay(e.fields.날짜);
+                        open(e);
+                      }}
+                    >
+                      <span className="schedule-list-date">
+                        {e.fields.날짜 || "날짜 미정"}
+                      </span>
+                      <span className="schedule-list-copy">
+                        <strong>{e.name}</strong>
+                        <span>
+                          {e.status}
+                          {e.projectId
+                            ? ` · ${state.entries.find((p) => p.id === e.projectId)?.name || "프로젝트"}`
+                            : " · 브랜드 공통"}
+                        </span>
+                      </span>
+                      <span className="schedule-list-arrow" aria-hidden="true">
+                        ›
+                      </span>
+                    </button>
+                    {trash ? (
+                      <Button
+                        onClick={() => {
+                          mutate((s) =>
+                            updateEntry(s, e.id, { deleted: false }),
+                          );
+                          notify("할 일을 복원했어요.");
+                        }}
+                      >
+                        복원
+                      </Button>
+                    ) : (
+                      <input
+                        aria-label={`${e.name} 완료`}
+                        type="checkbox"
+                        checked={e.status === "완료"}
+                        onChange={(ev) =>
+                          mutate((s) =>
+                            updateEntry(s, e.id, {
+                              status: ev.target.checked ? "완료" : "예정",
+                            }),
+                          )
+                        }
+                      />
+                    )}
+                  </div>
+  );
   const scopeChange = (value: string) => {
     update("scope", value === "trash" ? "all" : value);
     if (value === "trash") setTrash(!trash);
@@ -3930,61 +4370,18 @@ function Calendar({
             scope === "common" ||
             trash ? (
               <div className="schedule-list">
-                {listItems.map((e) => (
-                  <div
-                    className="schedule-list-item"
-                    key={e.id}
-                    style={scheduleColorStyle(e.fields.color)}
-                  >
-                    <button
-                      onClick={() => {
-                        if (e.fields.날짜) setDay(e.fields.날짜);
-                        open(e);
-                      }}
-                    >
-                      <span className="schedule-list-date">
-                        {e.fields.날짜 || "날짜 미정"}
-                      </span>
-                      <span className="schedule-list-copy">
-                        <strong>{e.name}</strong>
-                        <span>
-                          {e.status}
-                          {e.projectId
-                            ? ` · ${state.entries.find((p) => p.id === e.projectId)?.name || "프로젝트"}`
-                            : " · 브랜드 공통"}
-                        </span>
-                      </span>
-                      <span className="schedule-list-arrow" aria-hidden="true">
-                        ›
-                      </span>
-                    </button>
-                    {trash ? (
-                      <Button
-                        onClick={() => {
-                          mutate((s) =>
-                            updateEntry(s, e.id, { deleted: false }),
-                          );
-                          notify("할 일을 복원했어요.");
-                        }}
-                      >
-                        복원
-                      </Button>
-                    ) : (
-                      <input
-                        aria-label={`${e.name} 완료`}
-                        type="checkbox"
-                        checked={e.status === "완료"}
-                        onChange={(ev) =>
-                          mutate((s) =>
-                            updateEntry(s, e.id, {
-                              status: ev.target.checked ? "완료" : "예정",
-                            }),
-                          )
-                        }
-                      />
-                    )}
-                  </div>
-                ))}
+                {overdueItems.length > 0 && (
+                  <>
+                    <h3 className="schedule-list-heading overdue">
+                      기한 지난 할 일 {overdueItems.length}
+                    </h3>
+                    {overdueItems.map(renderRow)}
+                    <h3 className="schedule-list-heading">
+                      {mo}월 할 일
+                    </h3>
+                  </>
+                )}
+                {listItems.map(renderRow)}
                 {!listItems.length && (
                   <p className="schedule-empty">등록된 할 일이 없어요.</p>
                 )}
@@ -4236,6 +4633,11 @@ function Accounting({
                   e.fields.유형 === "수입" &&
                   Number(e.fields.금액) > Number(e.fields.입금액 || 0)),
             )
+            .sort(
+              (a, b) =>
+                (b.fields.날짜 || "").localeCompare(a.fields.날짜 || "") ||
+                (b.updated || b.created).localeCompare(a.updated || a.created),
+            )
             .map((e) => (
               <tr
                 key={e.id}
@@ -4450,7 +4852,7 @@ function TransactionForm({
           ))}
         </select>
         {!contacts.length && (
-          <small>참고 자료의 '자료 추가'에서 거래처를 먼저 추가해 주세요.</small>
+          <small>문서 관리 › 참고 자료에서 '거래처'로 추가하면 여기서 고를 수 있어요.</small>
         )}
       </label>
       <div className="field transaction-evidence">

@@ -19,6 +19,7 @@ export default function DocumentPreview({
   projectName,
   sections,
   back,
+  list,
   exportFile,
 }: {
   entry?: Entry;
@@ -26,6 +27,7 @@ export default function DocumentPreview({
   projectName: string;
   sections: { id: string; name: string }[];
   back: () => void;
+  list?: () => void;
   exportFile: (format: "Word" | "PDF" | "텍스트(.md)") => void;
 }) {
   const [groups, setGroups] = useState<
@@ -87,10 +89,13 @@ export default function DocumentPreview({
         title="미리보기·다운로드"
         description="현재 문서에 작성한 내용으로 확인해요."
         actions={
-          <Button onClick={back}>
-            <ArrowLeft size={15} />
-            문서로 돌아가기
-          </Button>
+          <>
+            <Button onClick={back}>
+              <ArrowLeft size={15} />
+              문서로 돌아가기
+            </Button>
+            {list && <Button onClick={list}>문서 목록</Button>}
+          </>
         }
       />
       <div className="document-preview-toolbar">
