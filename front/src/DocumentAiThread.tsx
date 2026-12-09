@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import { AlertCircle, Loader2 } from "lucide-react";
 import { Button } from "./components";
+import { ChatText } from "./chatText";
 
 export interface AiMessage {
   role: "user" | "ai";
@@ -68,7 +69,7 @@ export default function DocumentAiThread({
             ) : (
               <p>
                 {m.error && <AlertCircle size={16} aria-hidden="true" />}
-                {m.text}
+                <ChatText text={m.text} />
               </p>
             )}
             {m.proposal && <blockquote>{m.proposal}</blockquote>}

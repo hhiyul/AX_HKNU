@@ -2,6 +2,7 @@ import { workspaceDate, addDays } from "./workspaceData";
 import { useEffect, useRef, useState } from "react";
 import { Button, Field, Modal } from "./components";
 import { DEMO, askAi } from "./server";
+import { ChatText, plainChatText } from "./chatText";
 import {
   brandEntries,
   saveEntry,
@@ -65,7 +66,7 @@ function referenceContext(refs: Entry[]): string {
   }
   return lines.length ? `[참고 자료 · 사용자가 고른 자료]\n${lines.join("\n")}` : "";
 }
-const sourceNames = (refs: Entry[]) => refs.slice(0, 12).map((e) => e.name);
+const sourceNames = (refs: Entry[]) => [...new Set(refs.map((e) => e.name))].slice(0, 12);
 
 // 채팅에 붙이는 사진: 한 번에 4장까지, 긴 변 1280px JPEG로 줄여 대화에 함께 둔다.
 const MAX_PHOTOS = 4;
@@ -560,7 +561,7 @@ export default function AssistantWorkspace({
                       ))}
                     </span>
                   )}
-                  {m.text}
+                  {m.role === "assistant" ? <ChatText text={m.text} /> : m.text}
                 </div>
                 {m.role === "assistant" && !!m.sources?.length && (
                   <p className="assistant-sources">
@@ -573,7 +574,7 @@ export default function AssistantWorkspace({
                     <button
                       onClick={() =>
                         navigator.clipboard
-                          .writeText(m.text)
+                          .writeText(plainChatText(m.text))
                           .then(() => notify("복사했어요."))
                           .catch(() => notify("복사 권한을 확인해 주세요."))
                       }
@@ -597,7 +598,7 @@ export default function AssistantWorkspace({
                             {
                               자료이름: name,
                               유형: "기록",
-                              내용: m.text,
+                              내용: plainChatText(m.text),
                               projectId: project?.id || "",
                             },
                             name,
@@ -613,7 +614,7 @@ export default function AssistantWorkspace({
                     </button>
                     <button
                       onClick={() =>
-                        sns(current?.id, project?.id, m.text.slice(0, 800))
+                        sns(current?.id, project?.id, plainChatText(m.text).slice(0, 800))
                       }
                     >
                       SNS 글로 쓰기
