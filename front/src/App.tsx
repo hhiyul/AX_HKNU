@@ -1043,6 +1043,11 @@ ${last.proposal}`,
         .catch(() => notify("브라우저에서 복사를 허용해 주세요."));
       return;
     }
+    // '미리보기·다운로드'는 내려받기 전에 미리보기 화면부터 연다
+    if (/미리보기/.test(t) && /다운로드/.test(t)) {
+      go("179:35007");
+      return;
+    }
     if (/Word|텍스트|\.md/.test(both) && /내려받기|다운로드/.test(both)) {
       const title = selected?.name || fields.문서명 || "AX STUDIO 문서";
       const body = Object.entries({ ...selected?.fields, ...fields })
@@ -1564,10 +1569,6 @@ ${last.proposal}`,
       sequence(1);
       return;
     }
-    if (/저장|적용|확인/.test(both)) {
-      notify("변경 내용을 저장했어요.");
-      return;
-    }
     const candidates = catalog.filter(
       (s) => s.id !== screen && s.name.includes(t) && t.length > 3,
     );
@@ -1579,6 +1580,16 @@ ${last.proposal}`,
     const resolved = previewAction(screen, name, text, catalog);
     if (resolved) {
       perform(resolved);
+      return;
+    }
+    // 'DOC-14 문서 정보 저장 안내'의 확인은 안내를 닫고 문서로 돌아간다
+    if (screen === "179:34472" && /^확인$/.test(t)) {
+      go(documentOrigin);
+      return;
+    }
+    // 정해 둔 동작이 없는 저장·확인 버튼만 일반 안내(정해 둔 이동·상태가 먼저)
+    if (/저장|적용|확인/.test(both)) {
+      notify("변경 내용을 저장했어요.");
       return;
     }
     window.dispatchEvent(
@@ -2267,6 +2278,29 @@ ${last.proposal}`,
               },
             }));
             go("179:27912");
+          }}
+          saveMemos={(value) => {
+            const projectId = state.selected.project;
+            if (!projectId) return;
+            mutate((s) => {
+              const project = s.entries.find(
+                (e) => e.id === projectId && e.brandId === s.activeBrandId,
+              );
+              if (!project) return s;
+              const next = updateEntry(s, projectId, {
+                fields: { ...project.fields, 메모보드: value },
+              });
+              const key = `${s.activeBrandId}:project:${projectId}`;
+              return next.drafts[key]
+                ? {
+                    ...next,
+                    drafts: {
+                      ...next.drafts,
+                      [key]: { ...next.drafts[key], 메모보드: value },
+                    },
+                  }
+                : next;
+            });
           }}
           link={(ids) => {
             const projectId = state.selected.project;

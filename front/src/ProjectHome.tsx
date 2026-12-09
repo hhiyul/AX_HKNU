@@ -6,6 +6,8 @@ import {
   ArrowRight,
   CalendarDays,
   MessageSquare,
+  StickyNote,
+  Trash2,
 } from "lucide-react";
 import { Button, Modal, PageHeader } from "./components";
 import { brandEntries, stock, valueOf, type Entry, type Store } from "./model";
@@ -18,6 +20,7 @@ export default function ProjectHome({
   edit,
   start,
   link,
+  saveMemos,
 }: {
   entry?: Entry;
   state: Store;
@@ -25,6 +28,7 @@ export default function ProjectHome({
   edit: () => void;
   start: (kind: "document" | "sns" | "task") => void;
   link: (ids: string[]) => void;
+  saveMemos: (value: string) => void;
 }) {
   const [choosing, setChoosing] = useState(false),
     [chosen, setChosen] = useState<string[]>([]);
@@ -220,6 +224,11 @@ export default function ProjectHome({
           </aside>
         </div>
       )}
+      <MemoBoard
+        key={entry.id}
+        value={entry.fields.메모보드 || ""}
+        save={saveMemos}
+      />
       {choosing && (
         <Modal title="연결 제품 선택" onClose={() => setChoosing(false)}>
           <p>이 프로젝트에서 사용할 제품을 선택하세요.</p>
@@ -259,5 +268,95 @@ export default function ProjectHome({
         </Modal>
       )}
     </div>
+  );
+}
+
+interface Memo {
+  id: string;
+  text: string;
+  created: string;
+}
+const readMemos = (value: string): Memo[] => {
+  try {
+    const list = JSON.parse(value || "[]");
+    return Array.isArray(list)
+      ? list.filter((m) => m && typeof m.text === "string")
+      : [];
+  } catch {
+    return value.trim()
+      ? [{ id: "memo-old", text: value.trim(), created: "" }]
+      : [];
+  }
+};
+// 프로젝트 홈의 메모 보드(Figma 프로젝트 홈). 프로젝트 정보에 함께 저장한다.
+function MemoBoard({
+  value,
+  save,
+}: {
+  value: string;
+  save: (value: string) => void;
+}) {
+  const memos = readMemos(value);
+  const [text, setText] = useState("");
+  const write = (next: Memo[]) => save(next.length ? JSON.stringify(next) : "");
+  const add = () => {
+    const body = text.trim();
+    if (!body) return;
+    write([
+      { id: crypto.randomUUID(), text: body, created: workspaceDate() },
+      ...memos,
+    ]);
+    setText("");
+  };
+  return (
+    <section className="project-home-memos" aria-labelledby="project-memo-title">
+      <div className="project-home-section-heading">
+        <h2 id="project-memo-title">
+          <StickyNote size={18} aria-hidden="true" /> 메모 보드{" "}
+          <span>{memos.length}</span>
+        </h2>
+      </div>
+      <p className="project-home-memo-help">
+        이 프로젝트에서 다시 확인할 내용을 남겨 주세요.
+      </p>
+      <div className="project-home-memo-form">
+        <label htmlFor="project-memo-input" className="sr-only">
+          메모
+        </label>
+        <textarea
+          id="project-memo-input"
+          value={text}
+          maxLength={1000}
+          placeholder="메모를 남겨보세요."
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) add();
+          }}
+        />
+        <Button onClick={add} disabled={!text.trim()}>
+          <Plus size={15} />
+          메모 추가
+        </Button>
+      </div>
+      {memos.length > 0 && (
+        <ul className="project-home-memo-list">
+          {memos.map((m) => (
+            <li key={m.id}>
+              <p>{m.text}</p>
+              <span>
+                {m.created && <time dateTime={m.created}>{m.created}</time>}
+                <button
+                  type="button"
+                  aria-label="메모 삭제"
+                  onClick={() => write(memos.filter((x) => x.id !== m.id))}
+                >
+                  <Trash2 size={15} aria-hidden="true" />
+                </button>
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
