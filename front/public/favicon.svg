@@ -1,0 +1,48 @@
+<svg width="250" height="250" viewBox="0 0 250 250" fill="none" xmlns="http://www.w3.org/2000/svg">
+<!-- Figma 2김도경_AX · COVER · Favicon_light(77:31778) / Favicon_dark(77:31784). 브라우저가 어두운 모드면 dark를 보여줌 -->
+<style>
+  .dark { display: none; }
+  @media (prefers-color-scheme: dark) {
+    .light { display: none; }
+    .dark { display: inline; }
+  }
+</style>
+<g class="light">
+<rect width="250" height="250" fill="white"/>
+<g filter="url(#filter0_dii_0_1)">
+<circle cx="121.372" cy="125" r="106.773" fill="white" fill-opacity="0.32" shape-rendering="crispEdges"/>
+</g>
+<path d="M142.02 84.0162L166.122 118.326L190.225 84.0162H205.473L173.993 128.286L204.49 171.327H189.241L166.122 138.247L143.003 171.327H127.632L158.129 128.286L126.648 84.0162H142.02Z" fill="black"/>
+<path d="M78.7129 84.0162H91.748L125.688 171.327H111.178L101.955 147.593H68.2602L59.1603 171.327H44.5266L78.7129 84.0162ZM99.2493 137.386L85.2304 99.1418L70.7197 137.386H99.2493Z" fill="black"/>
+</g>
+<g class="dark">
+<rect width="250" height="250" fill="black"/>
+<path d="M142.02 84.0162L166.122 118.326L190.225 84.0162H205.473L173.993 128.286L204.49 171.327H189.241L166.122 138.247L143.003 171.327H127.632L158.129 128.286L126.648 84.0162H142.02Z" fill="white"/>
+<path d="M78.7129 84.0162H91.748L125.688 171.327H111.178L101.955 147.593H68.2602L59.1603 171.327H44.5266L78.7129 84.0162ZM99.2493 137.386L85.2304 99.1418L70.7197 137.386H99.2493Z" fill="white"/>
+</g>
+<defs>
+<filter id="filter0_dii_0_1" x="9.89883" y="13.5272" width="228.946" height="228.946" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+<feFlood flood-opacity="0" result="BackgroundImageFix"/>
+<feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="hardAlpha"/>
+<feOffset dx="3" dy="3"/>
+<feGaussianBlur stdDeviation="3.85"/>
+<feComposite in2="hardAlpha" operator="out"/>
+<feColorMatrix type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.07 0"/>
+<feBlend mode="normal" in2="BackgroundImageFix" result="effect1_dropShadow_0_1"/>
+<feBlend mode="normal" in="SourceGraphic" in2="BackgroundImageFix" result="shape"/>
+<feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="hardAlpha"/>
+<feOffset dx="-3" dy="-4"/>
+<feGaussianBlur stdDeviation="6.6"/>
+<feComposite in2="hardAlpha" operator="arithmetic" k2="-1" k3="1"/>
+<feColorMatrix type="matrix" values="0 0 0 0 0.952449 0 0 0 0 0.021375 0 0 0 0 0.021375 0 0 0 0.66 0"/>
+<feBlend mode="normal" in2="shape" result="effect2_innerShadow_0_1"/>
+<feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="hardAlpha"/>
+<feOffset dx="10" dy="4"/>
+<feGaussianBlur stdDeviation="2"/>
+<feComposite in2="hardAlpha" operator="arithmetic" k2="-1" k3="1"/>
+<feColorMatrix type="matrix" values="0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 0.25 0"/>
+<feBlend mode="normal" in2="effect2_innerShadow_0_1" result="effect3_innerShadow_0_1"/>
+<feBlend mode="normal" in="effect3_innerShadow_0_1" in2="effect1_dropShadow_0_1" result="effect3_innerShadow_0_1"/>
+</filter>
+</defs>
+</svg>
